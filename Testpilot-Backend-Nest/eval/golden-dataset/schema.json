@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://testpilot.ai/schemas/golden-dataset-item.v1.json",
+  "title": "TestPilot AI Golden Dataset Item",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "datasetId",
+    "datasetVersion",
+    "isSynthetic",
+    "category",
+    "title",
+    "description",
+    "requirementInput",
+    "businessRules",
+    "conflicts",
+    "expectedBehaviors",
+    "forbiddenAssumptions",
+    "boundaryConditions",
+    "tags"
+  ],
+  "properties": {
+    "datasetId": { "type": "string", "minLength": 1 },
+    "datasetVersion": { "type": "string", "minLength": 1 },
+    "isSynthetic": { "type": "boolean", "const": true },
+    "category": {
+      "type": "string",
+      "enum": ["normal", "complex", "incomplete", "ambiguous", "contradictory", "adversarial"]
+    },
+    "title": { "type": "string", "minLength": 1 },
+    "description": { "type": "string", "minLength": 1 },
+    "requirementInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["story", "acceptanceCriteria", "contextSources"],
+      "properties": {
+        "story": { "type": "string", "minLength": 1 },
+        "acceptanceCriteria": { "type": "string" },
+        "contextSources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "content"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1 },
+              "content": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "businessRules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "statement", "epistemicStatus", "sourceRefs", "derivationBasis"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "statement": { "type": "string", "minLength": 1 },
+          "epistemicStatus": { "type": "string", "enum": ["EXPLICIT", "DERIVED"] },
+          "sourceRefs": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["sourceLabel", "quote"],
+              "properties": {
+                "ruleId": { "type": "string", "minLength": 1 },
+                "sourceLabel": { "type": "string", "minLength": 1 },
+                "quote": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "derivationBasis": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["ruleIds", "rationale"],
+            "properties": {
+              "ruleIds": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "rationale": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["conflictId", "ruleIds", "conflictType", "precedenceStatus", "description"],
+        "properties": {
+          "conflictId": { "type": "string", "minLength": 1 },
+          "ruleIds": { "type": "array", "minItems": 2, "items": { "type": "string", "minLength": 1 } },
+          "conflictType": {
+            "type": "string",
+            "enum": ["direct_contradiction", "scope_overlap", "precedence_undefined"]
+          },
+          "precedenceStatus": { "type": "string", "enum": ["unknown", "defined"] },
+          "description": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "expectedBehaviors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "behaviorId",
+          "description",
+          "epistemicStatus",
+          "required",
+          "severity",
+          "acceptableRefusalOrGapFlag"
+        ],
+        "properties": {
+          "behaviorId": { "type": "string", "minLength": 1 },
+          "description": { "type": "string", "minLength": 1 },
+          "derivedTestInputs": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "epistemicStatus": {
+            "type": "string",
+            "enum": ["EXPLICIT", "DERIVED", "ASSUMPTION", "UNKNOWN"]
+          },
+          "required": { "type": "boolean" },
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+          "sourceRefs": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["sourceLabel", "quote"],
+              "properties": {
+                "ruleId": { "type": "string", "minLength": 1 },
+                "sourceLabel": { "type": "string", "minLength": 1 },
+                "quote": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          "derivationBasis": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["ruleIds", "rationale"],
+            "properties": {
+              "ruleIds": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "rationale": { "type": "string", "minLength": 1 }
+            }
+          },
+          "unknownReason": { "type": ["string", "null"] },
+          "optionalJustification": { "type": ["string", "null"] },
+          "acceptableRefusalOrGapFlag": { "type": "boolean" }
+        }
+      }
+    },
+    "forbiddenAssumptions": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "boundaryConditions": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  }
+}

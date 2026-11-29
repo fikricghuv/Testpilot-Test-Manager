@@ -29,6 +29,7 @@ import { NyraModule } from "./nyra/nyra.module";
 import { ZyraArchiveSweepModule } from "./zyra-archive-sweep/zyra-archive-sweep.module";
 import { ZyraInsightsModule } from "./zyra-insights/zyra-insights.module";
 import { DueDateSweepModule } from "./due-date-sweep/due-date-sweep.module";
+import { AiEvalModule } from "./ai-eval/ai-eval.module";
 
 @Module({
   imports: [
@@ -61,7 +62,8 @@ import { DueDateSweepModule } from "./due-date-sweep/due-date-sweep.module";
     AutomationAgentsModule,
     PerformanceTestsModule,
     NyraModule,
-    ZyraInsightsModule
+    ZyraInsightsModule,
+    AiEvalModule
   ],
   // Global so every current and future mutating /api/projects/:id route is covered; the guard
   // itself no-ops on reads and on workspaces that are within their limits.

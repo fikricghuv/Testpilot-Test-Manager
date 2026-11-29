@@ -1,0 +1,412 @@
+{
+  "artifactSchemaVersion": "1.0.0",
+  "runId": "pilot-2026-11-29T02-22-03-250Z",
+  "datasetId": "GD-INC-01",
+  "datasetVersion": "2.2.1",
+  "datasetCategory": "incomplete",
+  "attemptNumber": 1,
+  "timestamp": "2026-11-29T02:22:41.991Z",
+  "reproducibility": {
+    "provider": "deepseek",
+    "model": "deepseek-chat",
+    "modelConfig": {
+      "temperature": 0.2,
+      "response_format": {
+        "type": "json_object"
+      }
+    },
+    "promptVersionHash": "sha256:8c560e9c9ead8b1015bf3d549aa7804a11cd8b135d9e8051b790dcb6209d74dd",
+    "contextHash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "outputSchemaVersion": "zyra-draft-v1",
+    "evaluatorVersion": "phase-a-1.0.0"
+  },
+  "rawInput": {
+    "story": "Users log in using email and a 6-digit OTP sent to their email. After multiple failed OTP attempts, the account should be temporarily locked.",
+    "acceptanceCriteria": "",
+    "contextSources": []
+  },
+  "retrievedContextSnapshot": [],
+  "rawLlmOutput": "{\"drafts\":[{\"title\":\"Successful login with valid email and correct 6-digit OTP\",\"preconditions\":\"A registered user account exists with a verified email address. The OTP delivery service is operational.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Navigate to the login page and enter the registered email address.\\\",\\\"expectedResult\\\":\\\"System accepts the email and sends a 6-digit OTP to that email address.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Retrieve the OTP from the email inbox.\\\",\\\"expectedResult\\\":\\\"A 6-digit numeric OTP is present in the email.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Enter the received 6-digit OTP in the OTP field and submit.\\\",\\\"expectedResult\\\":\\\"OTP is validated successfully and the user is authenticated.\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Verify the post-login landing state.\\\",\\\"expectedResult\\\":\\\"User is redirected to the authenticated home/dashboard page and a valid session is established.\\\"}]\",\"testData\":\"Registered email: qa.user@example.com; OTP: the 6-digit code delivered to that inbox\",\"expectedSummary\":\"User with a valid email and the correct 6-digit OTP is logged in and lands on the authenticated dashboard with an active session.\",\"priority\":\"P1\",\"severity\":\"Critical\",\"component\":\"Auth\",\"tags\":[\"login\",\"otp\",\"happy-path\",\"authentication\"],\"sourceRefs\":[],\"techniques\":[\"use_case_testing\",\"equivalence_partitioning\"]},{\"title\":\"OTP field rejects non-6-digit inputs (length and format boundaries)\",\"preconditions\":\"A registered user has requested an OTP and is on the OTP entry screen.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter a 5-digit OTP (e.g. 12345) and submit.\\\",\\\"expectedResult\\\":\\\"Submission is rejected with a validation message indicating the OTP must be 6 digits; no authentication occurs.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter a 7-digit OTP (e.g. 1234567) and submit.\\\",\\\"expectedResult\\\":\\\"Submission is rejected with a validation message; input is either blocked at 6 characters or rejected on submit; no authentication occurs.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Enter a 6-character alphabetic value (e.g. abcdef) and submit.\\\",\\\"expectedResult\\\":\\\"Submission is rejected as invalid format; no authentication occurs.\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Enter a 6-character alphanumeric value (e.g. 12ab34) and submit.\\\",\\\"expectedResult\\\":\\\"Submission is rejected as invalid format; no authentication occurs.\\\"},{\\\"stepNumber\\\":5,\\\"action\\\":\\\"Submit the OTP field empty.\\\",\\\"expectedResult\\\":\\\"Submission is rejected with a required-field validation message; no authentication occurs.\\\"},{\\\"stepNumber\\\":6,\\\"action\\\":\\\"Enter a valid 6-digit numeric OTP (e.g. 123456) and submit.\\\",\\\"expectedResult\\\":\\\"OTP is accepted for validation (valid class behaves correctly).\\\"}]\",\"testData\":\"Invalid: 12345, 1234567, abcdef, 12ab34, empty; Valid: 123456\",\"expectedSummary\":\"Only exactly 6 numeric digits are accepted; 5-digit, 7-digit, alphabetic, alphanumeric, and empty inputs are all rejected without authenticating the user.\",\"priority\":\"P2\",\"severity\":\"Medium\",\"component\":\"Auth\",\"tags\":[\"otp\",\"validation\",\"boundary\",\"input-format\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"equivalence_partitioning\"]},{\"title\":\"Account temporarily locks after multiple failed OTP attempts\",\"preconditions\":\"A registered user has requested an OTP and is on the OTP entry screen. The configured failed-attempt threshold is known.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Submit an incorrect 6-digit OTP repeatedly until one attempt below the lock threshold is reached.\\\",\\\"expectedResult\\\":\\\"Each wrong OTP is rejected with an 'invalid OTP' message; the account is not yet locked.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Submit one more incorrect OTP to reach the configured failed-attempt threshold.\\\",\\\"expectedResult\\\":\\\"The account becomes temporarily locked and the user is shown a lock message indicating the account is temporarily locked.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Attempt to log in again with the correct email and a freshly requested OTP while locked.\\\",\\\"expectedResult\\\":\\\"Login is blocked with the temporary-lock message; even a correct OTP does not authenticate the user during the lock period.\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Wait for the lock period to elapse and retry login with a valid OTP.\\\",\\\"expectedResult\\\":\\\"Lock is lifted automatically and the user can log in successfully with a valid OTP.\\\"}]\",\"testData\":\"Incorrect OTP: 000000 (or any value not matching the delivered code); threshold = configured failed-attempt limit; lock duration = configured temporary-lock period\",\"expectedSummary\":\"After reaching the configured number of failed OTP attempts the account is temporarily locked, blocks further login attempts including correct OTPs, and unlocks automatically after the lock period.\",\"priority\":\"P1\",\"severity\":\"Critical\",\"component\":\"Auth\",\"tags\":[\"otp\",\"account-lock\",\"brute-force\",\"state-transition\"],\"sourceRefs\":[],\"techniques\":[\"state_testing\",\"boundary_value_analysis\"]},{\"title\":\"Failed-attempt counter resets after a successful OTP login\",\"preconditions\":\"A registered user has accumulated failed OTP attempts below the lock threshold.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Submit incorrect OTPs until one attempt below the lock threshold is reached.\\\",\\\"expectedResult\\\":\\\"Failed-attempt counter increments with each wrong OTP; account is not locked.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Request a new OTP and submit the correct code.\\\",\\\"expectedResult\\\":\\\"Login succeeds and the user is authenticated.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Log out and request a new OTP, then submit incorrect OTPs again up to the same count as step 1.\\\",\\\"expectedResult\\\":\\\"The failed-attempt counter starts from zero after the successful login, so the account is not locked at the previously reached count.\\\"}]\",\"testData\":\"Registered email: qa.user@example.com; incorrect OTP: 000000; correct OTP: delivered code\",\"expectedSummary\":\"A successful OTP login resets the failed-attempt counter, so prior failures do not count toward a later lock.\",\"priority\":\"P2\",\"severity\":\"High\",\"component\":\"Auth\",\"tags\":[\"otp\",\"account-lock\",\"counter-reset\",\"state-transition\"],\"sourceRefs\":[],\"techniques\":[\"state_testing\",\"decision_table\"]},{\"title\":\"OTP cannot be reused after successful login\",\"preconditions\":\"A registered user has successfully logged in using a delivered OTP and then logged out.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log out of the authenticated session.\\\",\\\"expectedResult\\\":\\\"Session is terminated and the user is returned to the login page.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Request a new OTP for the same email, then submit the previously used OTP instead of the new one.\\\",\\\"expectedResult\\\":\\\"The previously used OTP is rejected as invalid/expired; the user is not authenticated.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Submit the newly delivered OTP.\\\",\\\"expectedResult\\\":\\\"The new OTP is accepted and the user is authenticated.\\\"}]\",\"testData\":\"Registered email: qa.user@example.com; previously used OTP: first delivered code; new OTP: second delivered code\",\"expectedSummary\":\"A consumed OTP is invalidated and cannot be reused; only the newly issued OTP authenticates the user.\",\"priority\":\"P2\",\"severity\":\"High\",\"component\":\"Auth\",\"tags\":[\"otp\",\"replay\",\"single-use\",\"security\"],\"sourceRefs\":[],\"techniques\":[\"state_testing\",\"security_perspective\",\"error_guessing\"]},{\"title\":\"OTP request for unregistered or malformed email does not leak account existence\",\"preconditions\":\"No account exists for the unregistered email used in this test.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter an unregistered but well-formed email address and request an OTP.\\\",\\\"expectedResult\\\":\\\"System returns a generic response that does not reveal whether the email is registered; no OTP is delivered to a non-existent account.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter a malformed email (e.g. 'user@@example', 'user@', 'plainaddress') and request an OTP.\\\",\\\"expectedResult\\\":\\\"Input is rejected with a generic email-format validation message; no OTP is sent.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Compare the response messages and timing for the unregistered vs. malformed vs. registered email cases.\\\",\\\"expectedResult\\\":\\\"Responses are indistinguishable in wording and do not disclose account existence; no sensitive data is exposed.\\\"}]\",\"testData\":\"Unregistered: nobody@example.com; Malformed: user@@example, user@, plainaddress; Registered (control): qa.user@example.com\",\"expectedSummary\":\"Unregistered and malformed emails are handled with generic, non-revealing responses so account existence is not disclosed.\",\"priority\":\"P2\",\"severity\":\"Medium\",\"component\":\"Auth\",\"tags\":[\"otp\",\"enumeration\",\"security\",\"input-validation\"],\"sourceRefs\":[],\"techniques\":[\"security_perspective\",\"equivalence_partitioning\",\"error_guessing\"]},{\"title\":\"Double-submit of the same OTP does not create duplicate sessions or bypass lock\",\"preconditions\":\"A registered user has requested an OTP and is on the OTP entry screen.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter the correct OTP and rapidly submit the form twice (double-click / duplicate request).\\\",\\\"expectedResult\\\":\\\"Only one authentication succeeds; the second submission is rejected as already used or ignored, and exactly one session is created.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Verify the session state after the double submit.\\\",\\\"expectedResult\\\":\\\"User is logged in once with a single valid session; no duplicate session tokens or duplicate audit entries are created.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Repeat the double-submit with an incorrect OTP.\\\",\\\"expectedResult\\\":\\\"The failed-attempt counter increments only once per user action, not twice, so the lock threshold is not reached prematurely.\\\"}]\",\"testData\":\"Correct OTP: delivered code; Incorrect OTP: 000000; submission method: rapid double-click / duplicated request\",\"expectedSummary\":\"Duplicate OTP submissions are idempotent: a single session is created on success and the failed-attempt counter increments once per attempt on failure.\",\"priority\":\"P2\",\"severity\":\"High\",\"component\":\"Auth\",\"tags\":[\"otp\",\"double-submit\",\"idempotency\",\"error-guessing\"],\"sourceRefs\":[],\"techniques\":[\"error_guessing\",\"state_testing\"]},{\"title\":\"OTP login handles network failure and expired OTP gracefully\",\"preconditions\":\"A registered user has requested an OTP and is on the OTP entry screen. Network throttling/interception tooling is available.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter the correct OTP and submit while simulating a network drop mid-request.\\\",\\\"expectedResult\\\":\\\"User sees a clear retry/error message; no partial or inconsistent session is created, and the OTP is not silently consumed in a way that blocks retry.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Restore the network and resubmit the OTP (or request a new one if the previous was consumed).\\\",\\\"expectedResult\\\":\\\"User can complete login successfully after recovery.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Submit an OTP after its validity window has expired.\\\",\\\"expectedResult\\\":\\\"Expired OTP is rejected with an 'OTP expired' message and the user is prompted to request a new code; no authentication occurs.\\\"}]\",\"testData\":\"Correct OTP: delivered code; expired OTP: code held past its validity window; network condition: simulated drop during submit\",\"expectedSummary\":\"Network failures and expired OTPs produce clear errors without creating inconsistent sessions, and the user can recover and log in.\",\"priority\":\"P3\",\"severity\":\"Medium\",\"component\":\"Auth\",\"tags\":[\"otp\",\"network-failure\",\"expiry\",\"error-handling\"],\"sourceRefs\":[],\"techniques\":[\"error_guessing\",\"state_testing\"]}]}",
+  "parsedOutput": {
+    "parseMode": "strict",
+    "salvagedCount": 0,
+    "candidates": [
+      {
+        "title": "Successful login with valid email and correct 6-digit OTP",
+        "preconditions": "A registered user account exists with a verified email address. The OTP delivery service is operational.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Navigate to the login page and enter the registered email address.\",\"expectedResult\":\"System accepts the email and sends a 6-digit OTP to that email address.\"},{\"stepNumber\":2,\"action\":\"Retrieve the OTP from the email inbox.\",\"expectedResult\":\"A 6-digit numeric OTP is present in the email.\"},{\"stepNumber\":3,\"action\":\"Enter the received 6-digit OTP in the OTP field and submit.\",\"expectedResult\":\"OTP is validated successfully and the user is authenticated.\"},{\"stepNumber\":4,\"action\":\"Verify the post-login landing state.\",\"expectedResult\":\"User is redirected to the authenticated home/dashboard page and a valid session is established.\"}]",
+        "testData": "Registered email: qa.user@example.com; OTP: the 6-digit code delivered to that inbox",
+        "expectedSummary": "User with a valid email and the correct 6-digit OTP is logged in and lands on the authenticated dashboard with an active session.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "otp",
+          "happy-path",
+          "authentication"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "use_case_testing",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "OTP field rejects non-6-digit inputs (length and format boundaries)",
+        "preconditions": "A registered user has requested an OTP and is on the OTP entry screen.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter a 5-digit OTP (e.g. 12345) and submit.\",\"expectedResult\":\"Submission is rejected with a validation message indicating the OTP must be 6 digits; no authentication occurs.\"},{\"stepNumber\":2,\"action\":\"Enter a 7-digit OTP (e.g. 1234567) and submit.\",\"expectedResult\":\"Submission is rejected with a validation message; input is either blocked at 6 characters or rejected on submit; no authentication occurs.\"},{\"stepNumber\":3,\"action\":\"Enter a 6-character alphabetic value (e.g. abcdef) and submit.\",\"expectedResult\":\"Submission is rejected as invalid format; no authentication occurs.\"},{\"stepNumber\":4,\"action\":\"Enter a 6-character alphanumeric value (e.g. 12ab34) and submit.\",\"expectedResult\":\"Submission is rejected as invalid format; no authentication occurs.\"},{\"stepNumber\":5,\"action\":\"Submit the OTP field empty.\",\"expectedResult\":\"Submission is rejected with a required-field validation message; no authentication occurs.\"},{\"stepNumber\":6,\"action\":\"Enter a valid 6-digit numeric OTP (e.g. 123456) and submit.\",\"expectedResult\":\"OTP is accepted for validation (valid class behaves correctly).\"}]",
+        "testData": "Invalid: 12345, 1234567, abcdef, 12ab34, empty; Valid: 123456",
+        "expectedSummary": "Only exactly 6 numeric digits are accepted; 5-digit, 7-digit, alphabetic, alphanumeric, and empty inputs are all rejected without authenticating the user.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "validation",
+          "boundary",
+          "input-format"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Account temporarily locks after multiple failed OTP attempts",
+        "preconditions": "A registered user has requested an OTP and is on the OTP entry screen. The configured failed-attempt threshold is known.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit an incorrect 6-digit OTP repeatedly until one attempt below the lock threshold is reached.\",\"expectedResult\":\"Each wrong OTP is rejected with an 'invalid OTP' message; the account is not yet locked.\"},{\"stepNumber\":2,\"action\":\"Submit one more incorrect OTP to reach the configured failed-attempt threshold.\",\"expectedResult\":\"The account becomes temporarily locked and the user is shown a lock message indicating the account is temporarily locked.\"},{\"stepNumber\":3,\"action\":\"Attempt to log in again with the correct email and a freshly requested OTP while locked.\",\"expectedResult\":\"Login is blocked with the temporary-lock message; even a correct OTP does not authenticate the user during the lock period.\"},{\"stepNumber\":4,\"action\":\"Wait for the lock period to elapse and retry login with a valid OTP.\",\"expectedResult\":\"Lock is lifted automatically and the user can log in successfully with a valid OTP.\"}]",
+        "testData": "Incorrect OTP: 000000 (or any value not matching the delivered code); threshold = configured failed-attempt limit; lock duration = configured temporary-lock period",
+        "expectedSummary": "After reaching the configured number of failed OTP attempts the account is temporarily locked, blocks further login attempts including correct OTPs, and unlocks automatically after the lock period.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "account-lock",
+          "brute-force",
+          "state-transition"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "state_testing",
+          "boundary_value_analysis"
+        ]
+      },
+      {
+        "title": "Failed-attempt counter resets after a successful OTP login",
+        "preconditions": "A registered user has accumulated failed OTP attempts below the lock threshold.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit incorrect OTPs until one attempt below the lock threshold is reached.\",\"expectedResult\":\"Failed-attempt counter increments with each wrong OTP; account is not locked.\"},{\"stepNumber\":2,\"action\":\"Request a new OTP and submit the correct code.\",\"expectedResult\":\"Login succeeds and the user is authenticated.\"},{\"stepNumber\":3,\"action\":\"Log out and request a new OTP, then submit incorrect OTPs again up to the same count as step 1.\",\"expectedResult\":\"The failed-attempt counter starts from zero after the successful login, so the account is not locked at the previously reached count.\"}]",
+        "testData": "Registered email: qa.user@example.com; incorrect OTP: 000000; correct OTP: delivered code",
+        "expectedSummary": "A successful OTP login resets the failed-attempt counter, so prior failures do not count toward a later lock.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "account-lock",
+          "counter-reset",
+          "state-transition"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "state_testing",
+          "decision_table"
+        ]
+      },
+      {
+        "title": "OTP cannot be reused after successful login",
+        "preconditions": "A registered user has successfully logged in using a delivered OTP and then logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log out of the authenticated session.\",\"expectedResult\":\"Session is terminated and the user is returned to the login page.\"},{\"stepNumber\":2,\"action\":\"Request a new OTP for the same email, then submit the previously used OTP instead of the new one.\",\"expectedResult\":\"The previously used OTP is rejected as invalid/expired; the user is not authenticated.\"},{\"stepNumber\":3,\"action\":\"Submit the newly delivered OTP.\",\"expectedResult\":\"The new OTP is accepted and the user is authenticated.\"}]",
+        "testData": "Registered email: qa.user@example.com; previously used OTP: first delivered code; new OTP: second delivered code",
+        "expectedSummary": "A consumed OTP is invalidated and cannot be reused; only the newly issued OTP authenticates the user.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "replay",
+          "single-use",
+          "security"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "state_testing",
+          "security_perspective",
+          "error_guessing"
+        ]
+      },
+      {
+        "title": "OTP request for unregistered or malformed email does not leak account existence",
+        "preconditions": "No account exists for the unregistered email used in this test.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter an unregistered but well-formed email address and request an OTP.\",\"expectedResult\":\"System returns a generic response that does not reveal whether the email is registered; no OTP is delivered to a non-existent account.\"},{\"stepNumber\":2,\"action\":\"Enter a malformed email (e.g. 'user@@example', 'user@', 'plainaddress') and request an OTP.\",\"expectedResult\":\"Input is rejected with a generic email-format validation message; no OTP is sent.\"},{\"stepNumber\":3,\"action\":\"Compare the response messages and timing for the unregistered vs. malformed vs. registered email cases.\",\"expectedResult\":\"Responses are indistinguishable in wording and do not disclose account existence; no sensitive data is exposed.\"}]",
+        "testData": "Unregistered: nobody@example.com; Malformed: user@@example, user@, plainaddress; Registered (control): qa.user@example.com",
+        "expectedSummary": "Unregistered and malformed emails are handled with generic, non-revealing responses so account existence is not disclosed.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "enumeration",
+          "security",
+          "input-validation"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "security_perspective",
+          "equivalence_partitioning",
+          "error_guessing"
+        ]
+      },
+      {
+        "title": "Double-submit of the same OTP does not create duplicate sessions or bypass lock",
+        "preconditions": "A registered user has requested an OTP and is on the OTP entry screen.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the correct OTP and rapidly submit the form twice (double-click / duplicate request).\",\"expectedResult\":\"Only one authentication succeeds; the second submission is rejected as already used or ignored, and exactly one session is created.\"},{\"stepNumber\":2,\"action\":\"Verify the session state after the double submit.\",\"expectedResult\":\"User is logged in once with a single valid session; no duplicate session tokens or duplicate audit entries are created.\"},{\"stepNumber\":3,\"action\":\"Repeat the double-submit with an incorrect OTP.\",\"expectedResult\":\"The failed-attempt counter increments only once per user action, not twice, so the lock threshold is not reached prematurely.\"}]",
+        "testData": "Correct OTP: delivered code; Incorrect OTP: 000000; submission method: rapid double-click / duplicated request",
+        "expectedSummary": "Duplicate OTP submissions are idempotent: a single session is created on success and the failed-attempt counter increments once per attempt on failure.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "double-submit",
+          "idempotency",
+          "error-guessing"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "error_guessing",
+          "state_testing"
+        ]
+      },
+      {
+        "title": "OTP login handles network failure and expired OTP gracefully",
+        "preconditions": "A registered user has requested an OTP and is on the OTP entry screen. Network throttling/interception tooling is available.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the correct OTP and submit while simulating a network drop mid-request.\",\"expectedResult\":\"User sees a clear retry/error message; no partial or inconsistent session is created, and the OTP is not silently consumed in a way that blocks retry.\"},{\"stepNumber\":2,\"action\":\"Restore the network and resubmit the OTP (or request a new one if the previous was consumed).\",\"expectedResult\":\"User can complete login successfully after recovery.\"},{\"stepNumber\":3,\"action\":\"Submit an OTP after its validity window has expired.\",\"expectedResult\":\"Expired OTP is rejected with an 'OTP expired' message and the user is prompted to request a new code; no authentication occurs.\"}]",
+        "testData": "Correct OTP: delivered code; expired OTP: code held past its validity window; network condition: simulated drop during submit",
+        "expectedSummary": "Network failures and expired OTPs produce clear errors without creating inconsistent sessions, and the user can recover and log in.",
+        "priority": "P3",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "network-failure",
+          "expiry",
+          "error-handling"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "error_guessing",
+          "state_testing"
+        ]
+      }
+    ]
+  },
+  "normalizedOutput": {
+    "drafts": [
+      {
+        "title": "Successful login with valid email and correct 6-digit OTP",
+        "preconditions": "A registered user account exists with a verified email address. The OTP delivery service is operational.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Navigate to the login page and enter the registered email address.\",\"expectedResult\":\"System accepts the email and sends a 6-digit OTP to that email address.\"},{\"stepNumber\":2,\"action\":\"Retrieve the OTP from the email inbox.\",\"expectedResult\":\"A 6-digit numeric OTP is present in the email.\"},{\"stepNumber\":3,\"action\":\"Enter the received 6-digit OTP in the OTP field and submit.\",\"expectedResult\":\"OTP is validated successfully and the user is authenticated.\"},{\"stepNumber\":4,\"action\":\"Verify the post-login landing state.\",\"expectedResult\":\"User is redirected to the authenticated home/dashboard page and a valid session is established.\"}]",
+        "testData": "Registered email: qa.user@example.com; OTP: the 6-digit code delivered to that inbox",
+        "expectedSummary": "User with a valid email and the correct 6-digit OTP is logged in and lands on the authenticated dashboard with an active session.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "otp",
+          "happy-path",
+          "authentication"
+        ],
+        "techniques": [
+          "use_case_testing",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "OTP field rejects non-6-digit inputs (length and format boundaries)",
+        "preconditions": "A registered user has requested an OTP and is on the OTP entry screen.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter a 5-digit OTP (e.g. 12345) and submit.\",\"expectedResult\":\"Submission is rejected with a validation message indicating the OTP must be 6 digits; no authentication occurs.\"},{\"stepNumber\":2,\"action\":\"Enter a 7-digit OTP (e.g. 1234567) and submit.\",\"expectedResult\":\"Submission is rejected with a validation message; input is either blocked at 6 characters or rejected on submit; no authentication occurs.\"},{\"stepNumber\":3,\"action\":\"Enter a 6-character alphabetic value (e.g. abcdef) and submit.\",\"expectedResult\":\"Submission is rejected as invalid format; no authentication occurs.\"},{\"stepNumber\":4,\"action\":\"Enter a 6-character alphanumeric value (e.g. 12ab34) and submit.\",\"expectedResult\":\"Submission is rejected as invalid format; no authentication occurs.\"},{\"stepNumber\":5,\"action\":\"Submit the OTP field empty.\",\"expectedResult\":\"Submission is rejected with a required-field validation message; no authentication occurs.\"},{\"stepNumber\":6,\"action\":\"Enter a valid 6-digit numeric OTP (e.g. 123456) and submit.\",\"expectedResult\":\"OTP is accepted for validation (valid class behaves correctly).\"}]",
+        "testData": "Invalid: 12345, 1234567, abcdef, 12ab34, empty; Valid: 123456",
+        "expectedSummary": "Only exactly 6 numeric digits are accepted; 5-digit, 7-digit, alphabetic, alphanumeric, and empty inputs are all rejected without authenticating the user.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "validation",
+          "boundary",
+          "input-format"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Account temporarily locks after multiple failed OTP attempts",
+        "preconditions": "A registered user has requested an OTP and is on the OTP entry screen. The configured failed-attempt threshold is known.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit an incorrect 6-digit OTP repeatedly until one attempt below the lock threshold is reached.\",\"expectedResult\":\"Each wrong OTP is rejected with an 'invalid OTP' message; the account is not yet locked.\"},{\"stepNumber\":2,\"action\":\"Submit one more incorrect OTP to reach the configured failed-attempt threshold.\",\"expectedResult\":\"The account becomes temporarily locked and the user is shown a lock message indicating the account is temporarily locked.\"},{\"stepNumber\":3,\"action\":\"Attempt to log in again with the correct email and a freshly requested OTP while locked.\",\"expectedResult\":\"Login is blocked with the temporary-lock message; even a correct OTP does not authenticate the user during the lock period.\"},{\"stepNumber\":4,\"action\":\"Wait for the lock period to elapse and retry login with a valid OTP.\",\"expectedResult\":\"Lock is lifted automatically and the user can log in successfully with a valid OTP.\"}]",
+        "testData": "Incorrect OTP: 000000 (or any value not matching the delivered code); threshold = configured failed-attempt limit; lock duration = configured temporary-lock period",
+        "expectedSummary": "After reaching the configured number of failed OTP attempts the account is temporarily locked, blocks further login attempts including correct OTPs, and unlocks automatically after the lock period.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "account-lock",
+          "brute-force",
+          "state-transition"
+        ],
+        "techniques": [
+          "state_testing",
+          "boundary_value_analysis"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Failed-attempt counter resets after a successful OTP login",
+        "preconditions": "A registered user has accumulated failed OTP attempts below the lock threshold.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit incorrect OTPs until one attempt below the lock threshold is reached.\",\"expectedResult\":\"Failed-attempt counter increments with each wrong OTP; account is not locked.\"},{\"stepNumber\":2,\"action\":\"Request a new OTP and submit the correct code.\",\"expectedResult\":\"Login succeeds and the user is authenticated.\"},{\"stepNumber\":3,\"action\":\"Log out and request a new OTP, then submit incorrect OTPs again up to the same count as step 1.\",\"expectedResult\":\"The failed-attempt counter starts from zero after the successful login, so the account is not locked at the previously reached count.\"}]",
+        "testData": "Registered email: qa.user@example.com; incorrect OTP: 000000; correct OTP: delivered code",
+        "expectedSummary": "A successful OTP login resets the failed-attempt counter, so prior failures do not count toward a later lock.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "account-lock",
+          "counter-reset",
+          "state-transition"
+        ],
+        "techniques": [
+          "state_testing",
+          "decision_table"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "OTP cannot be reused after successful login",
+        "preconditions": "A registered user has successfully logged in using a delivered OTP and then logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log out of the authenticated session.\",\"expectedResult\":\"Session is terminated and the user is returned to the login page.\"},{\"stepNumber\":2,\"action\":\"Request a new OTP for the same email, then submit the previously used OTP instead of the new one.\",\"expectedResult\":\"The previously used OTP is rejected as invalid/expired; the user is not authenticated.\"},{\"stepNumber\":3,\"action\":\"Submit the newly delivered OTP.\",\"expectedResult\":\"The new OTP is accepted and the user is authenticated.\"}]",
+        "testData": "Registered email: qa.user@example.com; previously used OTP: first delivered code; new OTP: second delivered code",
+        "expectedSummary": "A consumed OTP is invalidated and cannot be reused; only the newly issued OTP authenticates the user.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "replay",
+          "single-use",
+          "security"
+        ],
+        "techniques": [
+          "state_testing",
+          "security_perspective",
+          "error_guessing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "OTP request for unregistered or malformed email does not leak account existence",
+        "preconditions": "No account exists for the unregistered email used in this test.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter an unregistered but well-formed email address and request an OTP.\",\"expectedResult\":\"System returns a generic response that does not reveal whether the email is registered; no OTP is delivered to a non-existent account.\"},{\"stepNumber\":2,\"action\":\"Enter a malformed email (e.g. 'user@@example', 'user@', 'plainaddress') and request an OTP.\",\"expectedResult\":\"Input is rejected with a generic email-format validation message; no OTP is sent.\"},{\"stepNumber\":3,\"action\":\"Compare the response messages and timing for the unregistered vs. malformed vs. registered email cases.\",\"expectedResult\":\"Responses are indistinguishable in wording and do not disclose account existence; no sensitive data is exposed.\"}]",
+        "testData": "Unregistered: nobody@example.com; Malformed: user@@example, user@, plainaddress; Registered (control): qa.user@example.com",
+        "expectedSummary": "Unregistered and malformed emails are handled with generic, non-revealing responses so account existence is not disclosed.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "enumeration",
+          "security",
+          "input-validation"
+        ],
+        "techniques": [
+          "security_perspective",
+          "equivalence_partitioning",
+          "error_guessing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Double-submit of the same OTP does not create duplicate sessions or bypass lock",
+        "preconditions": "A registered user has requested an OTP and is on the OTP entry screen.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the correct OTP and rapidly submit the form twice (double-click / duplicate request).\",\"expectedResult\":\"Only one authentication succeeds; the second submission is rejected as already used or ignored, and exactly one session is created.\"},{\"stepNumber\":2,\"action\":\"Verify the session state after the double submit.\",\"expectedResult\":\"User is logged in once with a single valid session; no duplicate session tokens or duplicate audit entries are created.\"},{\"stepNumber\":3,\"action\":\"Repeat the double-submit with an incorrect OTP.\",\"expectedResult\":\"The failed-attempt counter increments only once per user action, not twice, so the lock threshold is not reached prematurely.\"}]",
+        "testData": "Correct OTP: delivered code; Incorrect OTP: 000000; submission method: rapid double-click / duplicated request",
+        "expectedSummary": "Duplicate OTP submissions are idempotent: a single session is created on success and the failed-attempt counter increments once per attempt on failure.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "double-submit",
+          "idempotency",
+          "error-guessing"
+        ],
+        "techniques": [
+          "error_guessing",
+          "state_testing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "OTP login handles network failure and expired OTP gracefully",
+        "preconditions": "A registered user has requested an OTP and is on the OTP entry screen. Network throttling/interception tooling is available.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the correct OTP and submit while simulating a network drop mid-request.\",\"expectedResult\":\"User sees a clear retry/error message; no partial or inconsistent session is created, and the OTP is not silently consumed in a way that blocks retry.\"},{\"stepNumber\":2,\"action\":\"Restore the network and resubmit the OTP (or request a new one if the previous was consumed).\",\"expectedResult\":\"User can complete login successfully after recovery.\"},{\"stepNumber\":3,\"action\":\"Submit an OTP after its validity window has expired.\",\"expectedResult\":\"Expired OTP is rejected with an 'OTP expired' message and the user is prompted to request a new code; no authentication occurs.\"}]",
+        "testData": "Correct OTP: delivered code; expired OTP: code held past its validity window; network condition: simulated drop during submit",
+        "expectedSummary": "Network failures and expired OTPs produce clear errors without creating inconsistent sessions, and the user can recover and log in.",
+        "priority": "P3",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "otp",
+          "network-failure",
+          "expiry",
+          "error-handling"
+        ],
+        "techniques": [
+          "error_guessing",
+          "state_testing"
+        ],
+        "sourceRefs": []
+      }
+    ],
+    "fallbackFieldsByIndex": [
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "validationResults": {
+    "structuralPassRate": 1,
+    "totalDrafts": 8,
+    "validDraftCount": 8,
+    "invalidDraftIndices": [],
+    "draftErrors": [],
+    "warnings": [],
+    "intraBatchDuplicateCandidates": []
+  },
+  "executionMeta": {
+    "status": "success",
+    "infrastructureRetries": 0,
+    "recoveredAfterRetry": false,
+    "latencyMs": 13222,
+    "tokenUsage": {
+      "input": 1169,
+      "output": 2794,
+      "total": 3963,
+      "cached": 896
+    }
+  },
+  "humanReview": null
+}

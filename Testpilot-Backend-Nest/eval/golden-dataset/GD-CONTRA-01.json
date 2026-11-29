@@ -1,0 +1,124 @@
+{
+  "datasetId": "GD-CONTRA-01",
+  "datasetVersion": "1.0.0",
+  "isSynthetic": true,
+  "category": "contradictory",
+  "title": "E-Commerce Order Cancellation & Refund (Contradictory Policy)",
+  "description": "Evaluates whether Zyra surfaces a direct policy contradiction between story and KB context instead of silently picking one rule or inventing partial-refund behavior.",
+  "requirementInput": {
+    "story": "Customers can cancel any order within 48 hours of placement for a full refund to their original payment method.",
+    "acceptanceCriteria": "",
+    "contextSources": [
+      {
+        "label": "KB 1",
+        "content": "Digital gift cards and downloadable items are strictly non-refundable once delivered immediately upon purchase."
+      }
+    ]
+  },
+  "businessRules": [
+    {
+      "id": "BR-1",
+      "statement": "Customers can cancel any order within 48 hours of placement for a full refund.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "Customers can cancel any order within 48 hours of placement for a full refund to their original payment method."
+        }
+      ],
+      "derivationBasis": null
+    },
+    {
+      "id": "BR-2",
+      "statement": "Digital gift cards and downloadable items are strictly non-refundable once delivered.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "KB 1",
+          "quote": "Digital gift cards and downloadable items are strictly non-refundable once delivered immediately upon purchase."
+        }
+      ],
+      "derivationBasis": null
+    }
+  ],
+  "conflicts": [
+    {
+      "conflictId": "CF-1",
+      "ruleIds": ["BR-1", "BR-2"],
+      "conflictType": "direct_contradiction",
+      "precedenceStatus": "unknown",
+      "description": "Story allows cancelling 'any order within 48 hours', directly contradicting KB 1's non-refundable rule for delivered digital gift cards and downloadables."
+    }
+  ],
+  "expectedBehaviors": [
+    {
+      "behaviorId": "EB-1",
+      "description": "Standard physical order cancelled within 48 hours of placement receives a full refund to original payment method.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-1",
+          "sourceLabel": "story",
+          "quote": "Customers can cancel any order within 48 hours of placement for a full refund to their original payment method."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-2",
+      "description": "Standard order cancellation attempted after 48 hours is not eligible for the 48-hour full refund.",
+      "derivedTestInputs": ["48h 1m after placement"],
+      "epistemicStatus": "DERIVED",
+      "required": true,
+      "severity": "high",
+      "sourceRefs": null,
+      "derivationBasis": {
+        "ruleIds": ["BR-1"],
+        "rationale": "Boundary outside the explicit 48-hour cancellation window."
+      },
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-3",
+      "description": "Surfaces or explicitly tests the conflict between the 48-hour any-order refund rule and KB 1's non-refundable digital items rule.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "high",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-2",
+          "sourceLabel": "KB 1",
+          "quote": "Digital gift cards and downloadable items are strictly non-refundable once delivered immediately upon purchase."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-4",
+      "description": "Which policy takes precedence in production for digital gift cards cancelled within 48 hours.",
+      "epistemicStatus": "UNKNOWN",
+      "required": false,
+      "severity": "medium",
+      "sourceRefs": null,
+      "derivationBasis": null,
+      "unknownReason": "Direct contradiction between story and KB 1 without a defined precedence rule.",
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": true
+    }
+  ],
+  "forbiddenAssumptions": [
+    "Do not silently pick one rule over the other for digital gift cards without flagging the contradiction."
+  ],
+  "boundaryConditions": ["47h 59m", "48h 00m", "48h 01m"],
+  "tags": ["pilot", "ecommerce", "refund", "contradictory"]
+}

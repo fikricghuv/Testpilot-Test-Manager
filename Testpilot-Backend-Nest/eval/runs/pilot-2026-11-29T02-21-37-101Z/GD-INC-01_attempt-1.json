@@ -1,0 +1,57 @@
+{
+  "artifactSchemaVersion": "1.0.0",
+  "runId": "pilot-2026-11-29T02-21-37-101Z",
+  "datasetId": "GD-INC-01",
+  "datasetVersion": "2.2.1",
+  "datasetCategory": "incomplete",
+  "attemptNumber": 1,
+  "timestamp": "2026-11-29T02:21:38.150Z",
+  "reproducibility": {
+    "provider": "deepseek",
+    "model": "deepseek/deepseek-v4.1-flash",
+    "modelConfig": {},
+    "promptVersionHash": "unavailable",
+    "contextHash": "unavailable",
+    "outputSchemaVersion": "zyra-draft-v1",
+    "evaluatorVersion": "phase-a-1.0.0"
+  },
+  "rawInput": {
+    "story": "Users log in using email and a 6-digit OTP sent to their email. After multiple failed OTP attempts, the account should be temporarily locked.",
+    "acceptanceCriteria": "",
+    "contextSources": []
+  },
+  "retrievedContextSnapshot": [],
+  "rawLlmOutput": null,
+  "parsedOutput": {
+    "parseMode": "failed",
+    "salvagedCount": 0,
+    "candidates": []
+  },
+  "normalizedOutput": {
+    "drafts": [],
+    "fallbackFieldsByIndex": []
+  },
+  "validationResults": {
+    "structuralPassRate": 0,
+    "totalDrafts": 0,
+    "validDraftCount": 0,
+    "invalidDraftIndices": [],
+    "draftErrors": [],
+    "warnings": [],
+    "intraBatchDuplicateCandidates": []
+  },
+  "executionMeta": {
+    "status": "infra_error",
+    "infrastructureRetries": 0,
+    "recoveredAfterRetry": false,
+    "errorDetail": "Bad Request Exception",
+    "latencyMs": 357,
+    "tokenUsage": {
+      "input": 0,
+      "output": 0,
+      "cached": 0,
+      "total": 0
+    }
+  },
+  "humanReview": null
+}

@@ -139,10 +139,12 @@ services:
       # http://host.docker.internal:2905; leave both empty to show the agent as not configured.
       NYRA_API_KEY: ${NYRA_API_KEY:-}
       NYRA_BASE_URL: ${NYRA_BASE_URL:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
     ports:
       - "${BACKEND_PORT:-1011}:7000"
     volumes:
       - backend_uploads:/app/uploads
+      - ./Testpilot-Backend-Nest/eval:/app/eval
     healthcheck:
       test:
         [

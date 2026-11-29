@@ -1,0 +1,49 @@
+{
+  "evaluationRunId": "eval-2026-11-29T05-23-37-617Z",
+  "datasetVersion": "1.0.0",
+  "datasetItemIds": [
+    "GD-SIMPLE-01"
+  ],
+  "provider": "deepseek",
+  "model": "deepseek-chat",
+  "repetitionCount": 1,
+  "evaluationConfig": {
+    "requestedCount": 8,
+    "outputSchemaVersion": "zyra-draft-v1",
+    "evaluatorVersion": "phase-2-1.0.0",
+    "contextMode": "pinned_dataset_context",
+    "appVersion": "0.1.0",
+    "gitCommitSha": "unavailable"
+  },
+  "accounting": {
+    "datasetItemCount": 1,
+    "repetitionCount": 1,
+    "evaluationAttemptCount": 1,
+    "infrastructureRetryCount": 0,
+    "uniqueFailedItemIds": [],
+    "failedAttemptCount": 0,
+    "recoveredAttemptCount": 0,
+    "unrecoveredFailuresByLayer": {
+      "infra": 0,
+      "model_generation": 0,
+      "json_parse": 0,
+      "structural_validation": 0,
+      "normalization_fallback": 0,
+      "semantic_correctness": 0
+    },
+    "hardFailTriggered": false
+  },
+  "artifacts": [
+    {
+      "datasetId": "GD-SIMPLE-01",
+      "attemptNumber": 1,
+      "relativePath": "items/GD-SIMPLE-01/attempt-001.json",
+      "status": "success",
+      "failureLayer": null,
+      "artifactSha256": "sha256:a8b1f7ea5726e010ac1699c23aaf3a25578bd9a5a7f644615f7968c871cbf2af"
+    }
+  ],
+  "status": "completed",
+  "startedAt": "2026-11-29T05:23:37.629Z",
+  "completedAt": "2026-11-29T05:23:46.920Z"
+}

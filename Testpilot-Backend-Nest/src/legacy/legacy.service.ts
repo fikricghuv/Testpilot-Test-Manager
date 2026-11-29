@@ -340,10 +340,21 @@ type ZyraAiUsage = {
   cached: number;
 };
 
+type ZyraEvalParseMeta = {
+  rawContent: string | null;
+  parseMode: "strict" | "repaired" | "salvaged" | "failed";
+  parsedCandidates: unknown[];
+  salvagedCount: number;
+  fallbackFieldsByIndex: string[][];
+  finishReason?: string | null;
+  providerRequestId?: string | null;
+};
+
 type ZyraAiResult = {
   drafts: Body[];
   usage: ZyraAiUsage;
   requestId?: string;
+  evalMeta?: ZyraEvalParseMeta;
 };
 
 type ZyraChatDecision = {
@@ -22762,6 +22773,79 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     if (!res.rows[0]) throw new NotFoundException({ error: "Notification not found" });
   }
 
+  /**
+   * Isolated dry-run entry point for the AI Evaluation Framework (Phase A).
+   * Calls generateZyraWithProvider() directly inside runWithoutZyraDraftSink() so it never
+   * writes to testcases, ai_generation_requests, zyra_chat_messages, or zyra_token_usage.
+   */
+  async runZyraGenerationDryRun(params: {
+    provider: string;
+    model: string;
+    apiKey: string;
+    baseUrl?: string | null;
+    authHeaderName?: string | null;
+    authScheme?: string | null;
+    story: string;
+    acceptanceCriteria?: string;
+    contextSources?: Array<{ label: string; content: string }>;
+    requestedCount?: number;
+  }): Promise<{
+    aiResult: ZyraAiResult;
+    promptVersionHash: string;
+    contextHash: string;
+    modelConfig: Record<string, unknown>;
+    latencyMs: number;
+  }> {
+    const contextSources = params.contextSources || [];
+    const knowledge = contextSources.map((s) => ({ title: s.label, content: s.content }));
+    const requestedCount = params.requestedCount ?? 8;
+    const input: ZyraGenerationInput = {
+      story: params.story,
+      context: "",
+      acceptanceCriteria: params.acceptanceCriteria || "",
+      feedback: "",
+      knowledge,
+      jira: [],
+      linear: [],
+      existingTestcases: [],
+      bugs: [],
+      requestedCount,
+      knowledgeConfidence: knowledge.length > 0 ? "strong" : "none"
+    };
+    const promptVersionHash = `sha256:${createHash("sha256")
+      .update(`${this.zyraSystemPrompt()}\n---\n${this.zyraDynamicTaskPrompt(input)}`)
+      .digest("hex")}`;
+    const contextHash = `sha256:${createHash("sha256")
+      .update(JSON.stringify(contextSources))
+      .digest("hex")}`;
+    const isAnthropic = providerWire(String(params.provider || "openai").toLowerCase()) === "anthropic";
+    const modelConfig = isAnthropic
+      ? { max_tokens: Math.min(LegacyService.ZYRA_GEN_MAX_TOKENS, 2000 + requestedCount * 1500) }
+      : { temperature: 0.2, response_format: { type: "json_object" } };
+
+    const startedAt = Date.now();
+    const aiResult = await runWithoutZyraDraftSink(() =>
+      this.generateZyraWithProvider({
+        provider: params.provider,
+        model: params.model,
+        apiKey: params.apiKey,
+        baseUrl: params.baseUrl,
+        authHeaderName: params.authHeaderName,
+        authScheme: params.authScheme,
+        projectId: "ai-eval-dry-run",
+        input
+      })
+    );
+    const latencyMs = Date.now() - startedAt;
+
+    const sourceRefIndex = this.zyraSourceRefIndex({ knowledge, jira: [], existingTestcases: [], bugs: [] });
+    for (const draft of aiResult.drafts) {
+      draft.sourceRefs = LegacyService.sanitizeZyraSourceRefs(draft.sourceRefs, sourceRefIndex);
+    }
+
+    return { aiResult, promptVersionHash, contextHash, modelConfig, latencyMs };
+  }
+
   private async generateZyraWithProvider(params: {
     provider: string;
     model: string;
@@ -23126,10 +23210,36 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
   }
 
   private normalizeAiDrafts(raw: unknown, requestedCount: number): Body[] {
-    const candidates = LegacyService.stripZyraNulDeep(this.extractAiDraftCandidates(raw));
-    if (!candidates.length) throw new BadRequestException({ error: "AI testcase generation returned no testcase drafts" });
-    return candidates.slice(0, requestedCount).map((item, index) => {
+    return this.parseAndNormalizeZyraDrafts(raw, requestedCount).drafts;
+  }
+
+  private parseAndNormalizeZyraDrafts(
+    raw: unknown,
+    requestedCount: number
+  ): { drafts: Body[]; evalMeta: ZyraEvalParseMeta } {
+    const rawContent = typeof raw === "string" ? raw : raw === undefined || raw === null ? null : JSON.stringify(raw);
+    const extracted = this.extractAiDraftCandidatesWithMeta(raw);
+    const candidates = LegacyService.stripZyraNulDeep(extracted.candidates);
+    if (!candidates.length) {
+      const err = new BadRequestException({ error: "AI testcase generation returned no testcase drafts" });
+      throw Object.assign(err, {
+        zyraEvalMeta: {
+          rawContent,
+          parseMode: extracted.parseMode,
+          parsedCandidates: [],
+          salvagedCount: 0,
+          fallbackFieldsByIndex: []
+        } satisfies ZyraEvalParseMeta
+      });
+    }
+    const fallbackFieldsByIndex: string[][] = [];
+    const drafts = candidates.slice(0, requestedCount).map((item, index) => {
       const draft = item as Body;
+      const fallbacks: string[] = [];
+      if (!String(draft.title || "").trim()) fallbacks.push("title");
+      if (!String(draft.preconditions || "").trim()) fallbacks.push("preconditions");
+      if (!String(draft.expectedSummary || draft.expected || "").trim()) fallbacks.push("expectedSummary");
+      fallbackFieldsByIndex.push(fallbacks);
       const tags = Array.isArray(draft.tags) ? draft.tags.map(String) : ["zyra"];
       return {
         title: String(draft.title || `Generated testcase ${index + 1}`).slice(0, 240),
@@ -23155,6 +23265,41 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
         ...(Number.isInteger(Number(draft.scenario)) && Number(draft.scenario) > 0 ? { scenario: Number(draft.scenario) } : {})
       };
     });
+    return {
+      drafts,
+      evalMeta: {
+        rawContent,
+        parseMode: extracted.parseMode,
+        parsedCandidates: candidates,
+        salvagedCount: extracted.parseMode === "salvaged" ? candidates.length : 0,
+        fallbackFieldsByIndex
+      }
+    };
+  }
+
+  private extractAiDraftCandidatesWithMeta(raw: unknown): {
+    candidates: unknown[];
+    parseMode: "strict" | "repaired" | "salvaged" | "failed";
+  } {
+    if (typeof raw !== "string") {
+      const list = Array.isArray(raw) ? raw : normalizeJsonArray((raw as Body)?.drafts);
+      return { candidates: list, parseMode: list.length ? "strict" : "failed" };
+    }
+    const text = this.extractJsonPayload(raw);
+    if (!text) return { candidates: [], parseMode: "failed" };
+    const strategies: Array<{ candidateText: string; mode: "strict" | "repaired" }> = [
+      { candidateText: text, mode: "strict" },
+      { candidateText: this.repairLooseJson(text), mode: "repaired" }
+    ];
+    for (const { candidateText, mode } of strategies) {
+      try {
+        const parsed = JSON.parse(candidateText);
+        const list = Array.isArray(parsed) ? parsed : normalizeJsonArray((parsed as Body)?.drafts);
+        if (list.length) return { candidates: list, parseMode: mode };
+      } catch { /* fall through to per-object salvage */ }
+    }
+    const salvaged = this.salvageDraftObjects(text);
+    return { candidates: salvaged, parseMode: salvaged.length ? "salvaged" : "failed" };
   }
 
   // Strict parse -> repaired parse (same repair parseModelJson uses for chat replies, since
@@ -23165,19 +23310,7 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
   // Only when every strategy yields zero drafts does the caller see "no testcase drafts" —
   // one bad character (or a truncated final entry) no longer fails the whole batch.
   private extractAiDraftCandidates(raw: unknown): unknown[] {
-    if (typeof raw !== "string") {
-      return Array.isArray(raw) ? raw : normalizeJsonArray((raw as Body)?.drafts);
-    }
-    const text = this.extractJsonPayload(raw);
-    if (!text) return [];
-    for (const attempt of [text, this.repairLooseJson(text)]) {
-      try {
-        const parsed = JSON.parse(attempt);
-        const list = Array.isArray(parsed) ? parsed : normalizeJsonArray((parsed as Body)?.drafts);
-        if (list.length) return list;
-      } catch { /* fall through to per-object salvage */ }
-    }
-    return this.salvageDraftObjects(text);
+    return this.extractAiDraftCandidatesWithMeta(raw).candidates;
   }
 
   // Walks the "drafts" (or top-level) array and parses each top-level {...} entry on its own,
@@ -23580,6 +23713,8 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       });
     }
     const content = body.choices?.[0]?.message?.content;
+    const finishReason = body.choices?.[0]?.finish_reason ? String(body.choices[0].finish_reason) : null;
+    const requestId = response.headers?.get?.("x-request-id") || undefined;
     const rawUsage = body.usage || {};
     const usage = {
       input: Number(rawUsage.prompt_tokens || 0),
@@ -23590,16 +23725,24 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     // The provider already billed for this response by the time we're parsing it, so a parse
     // failure below must not lose that — attach the usage we already have to the thrown error
     // instead of letting normalizeAiDrafts's exception discard it (see zyraUsage callers).
-    let drafts: Body[];
+    let parsedResult: { drafts: Body[]; evalMeta: ZyraEvalParseMeta };
     try {
-      drafts = this.normalizeAiDrafts(content, params.input.requestedCount);
+      parsedResult = this.parseAndNormalizeZyraDrafts(content, params.input.requestedCount);
     } catch (err) {
-      throw Object.assign(err instanceof Error ? err : new Error(String(err)), { zyraUsage: usage });
+      const e = err as Error & { zyraEvalMeta?: ZyraEvalParseMeta };
+      if (e.zyraEvalMeta) {
+        e.zyraEvalMeta.finishReason = finishReason;
+        e.zyraEvalMeta.providerRequestId = requestId ?? null;
+      }
+      throw Object.assign(e instanceof Error ? e : new Error(String(e)), { zyraUsage: usage });
     }
+    parsedResult.evalMeta.finishReason = finishReason;
+    parsedResult.evalMeta.providerRequestId = requestId ?? null;
     return {
-      drafts,
+      drafts: parsedResult.drafts,
       usage,
-      requestId: response.headers.get("x-request-id") || undefined
+      requestId,
+      evalMeta: parsedResult.evalMeta
     };
   }
 
@@ -23679,6 +23822,8 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
         continue;
       }
       const content = normalizeJsonArray(body.content).map((item) => item?.text || "").join("\n").trim();
+      const finishReason = body.stop_reason ? String(body.stop_reason) : null;
+      const requestId = response.headers?.get?.("request-id") || undefined;
       const rawUsage = body.usage || {};
       const cached = Number(rawUsage.cache_read_input_tokens || 0) + Number(rawUsage.cache_creation_input_tokens || 0);
       const input = Number(rawUsage.input_tokens || 0) + cached;
@@ -23686,16 +23831,24 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       const usage = { input, output, total: input + output, cached };
       // See generateZyraWithOpenAi: the response is already billed, so a parse failure below must
       // still surface these tokens to the caller via zyraUsage on the thrown error.
-      let drafts: Body[];
+      let parsedResult: { drafts: Body[]; evalMeta: ZyraEvalParseMeta };
       try {
-        drafts = this.normalizeAiDrafts(content, params.input.requestedCount);
+        parsedResult = this.parseAndNormalizeZyraDrafts(content, params.input.requestedCount);
       } catch (err) {
-        throw Object.assign(err instanceof Error ? err : new Error(String(err)), { zyraUsage: usage });
+        const e = err as Error & { zyraEvalMeta?: ZyraEvalParseMeta };
+        if (e.zyraEvalMeta) {
+          e.zyraEvalMeta.finishReason = finishReason;
+          e.zyraEvalMeta.providerRequestId = requestId ?? null;
+        }
+        throw Object.assign(e instanceof Error ? e : new Error(String(e)), { zyraUsage: usage });
       }
+      parsedResult.evalMeta.finishReason = finishReason;
+      parsedResult.evalMeta.providerRequestId = requestId ?? null;
       return {
-        drafts,
+        drafts: parsedResult.drafts,
         usage,
-        requestId: response.headers.get("request-id") || undefined
+        requestId,
+        evalMeta: parsedResult.evalMeta
       };
     }
     throw new BadRequestException({ error: "Claude testcase generation failed", detail: lastMessage || "No compatible Claude model was accepted." });

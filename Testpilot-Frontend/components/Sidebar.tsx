@@ -62,6 +62,7 @@ const projectNavSections: Array<{ section: string; items: NavItemConfig[] }> = [
     items: [
       { href: "cycles", label: "Runs", icon: "play" },
       { href: "performance", label: "Performance", icon: "activity" },
+      { href: "ai-eval", label: "AI Eval", icon: "sparkles" },
       { href: "bugs", label: "Bugs", icon: "bug" },
       { href: "reports", label: "Insights", icon: "chart" },
     ],
@@ -184,8 +185,9 @@ function SidebarContent() {
   const projectPathPrefix = projectId ? `/projects/${projectId}` : "/projects";
 
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const { workspace } = useAppData();
+  const { workspace, currentUser } = useAppData();
   const isWorkspaceOwner = (workspace?.role ?? "").trim().toLowerCase() === "owner";
+  const isPlatformAdmin = Boolean(currentUser?.isPlatformAdmin);
 
   const isInSettings = Boolean(pathname?.startsWith("/settings"));
 
@@ -286,6 +288,9 @@ function SidebarContent() {
                 <NavLink href="/projects" label="Projects" icon="folders" active={pathname === "/projects"} collapsed={isCollapsed} />
                 {isWorkspaceOwner && (
                   <NavLink href="/activity" label="Activity" icon="activity" active={pathname === "/activity"} collapsed={isCollapsed} />
+                )}
+                {isPlatformAdmin && (
+                  <NavLink href="/admin/ai-eval" label="AI Evaluation" icon="dashboard" active={isPathActive("/admin/ai-eval")} collapsed={isCollapsed} />
                 )}
               </div>
             </div>

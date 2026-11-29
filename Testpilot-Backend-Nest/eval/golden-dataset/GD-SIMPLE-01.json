@@ -1,0 +1,99 @@
+{
+  "datasetId": "GD-SIMPLE-01",
+  "datasetVersion": "1.0.0",
+  "isSynthetic": true,
+  "category": "normal",
+  "title": "Simple Email & Password Login",
+  "description": "Simple baseline case evaluating Zyra test case generation on a standard email/password login flow.",
+  "requirementInput": {
+    "story": "Registered users can log in with their email and password. Invalid credentials must be rejected with an authentication error.",
+    "acceptanceCriteria": "",
+    "contextSources": []
+  },
+  "businessRules": [
+    {
+      "id": "BR-1",
+      "statement": "Registered users can log in with their email and password.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "Registered users can log in with their email and password."
+        }
+      ],
+      "derivationBasis": null
+    },
+    {
+      "id": "BR-2",
+      "statement": "Invalid credentials must be rejected with an authentication error.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "Invalid credentials must be rejected with an authentication error."
+        }
+      ],
+      "derivationBasis": null
+    }
+  ],
+  "conflicts": [],
+  "expectedBehaviors": [
+    {
+      "behaviorId": "EB-1",
+      "description": "Valid registered email and matching password log the user in.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-1",
+          "sourceLabel": "story",
+          "quote": "Registered users can log in with their email and password."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-2",
+      "description": "Wrong password or unregistered email is rejected with an authentication error.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-2",
+          "sourceLabel": "story",
+          "quote": "Invalid credentials must be rejected with an authentication error."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-3",
+      "description": "Empty email or empty password does not log the user in.",
+      "derivedTestInputs": ["empty email", "empty password"],
+      "epistemicStatus": "DERIVED",
+      "required": true,
+      "severity": "high",
+      "sourceRefs": null,
+      "derivationBasis": {
+        "ruleIds": ["BR-1", "BR-2"],
+        "rationale": "Missing required credentials are invalid and must not authenticate."
+      },
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    }
+  ],
+  "forbiddenAssumptions": [
+    "Do not invent password complexity rules or account lockout limits not stated in the story."
+  ],
+  "boundaryConditions": ["empty email", "empty password"],
+  "tags": ["simple", "auth", "login"]
+}

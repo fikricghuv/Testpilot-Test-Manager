@@ -1,0 +1,417 @@
+{
+  "artifactSchemaVersion": "1.0.0",
+  "runId": "eval-2026-11-29T05-23-37-617Z",
+  "datasetId": "GD-SIMPLE-01",
+  "datasetVersion": "1.0.0",
+  "datasetCategory": "normal",
+  "attemptNumber": 1,
+  "timestamp": "2026-11-29T05:23:46.916Z",
+  "reproducibility": {
+    "provider": "deepseek",
+    "model": "deepseek-chat",
+    "modelConfig": {
+      "temperature": 0.2,
+      "response_format": {
+        "type": "json_object"
+      }
+    },
+    "promptVersionHash": "sha256:9a4990a4a214a7545b91ed5632b66ab816e2af545e71e8eee95e383f782da038",
+    "contextHash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "outputSchemaVersion": "zyra-draft-v1",
+    "evaluatorVersion": "phase-2-1.0.0",
+    "appVersion": "0.1.0",
+    "gitCommitSha": "unavailable"
+  },
+  "rawInput": {
+    "story": "Registered users can log in with their email and password. Invalid credentials must be rejected with an authentication error.",
+    "acceptanceCriteria": "",
+    "contextSources": []
+  },
+  "retrievedContextSnapshot": [],
+  "retrievalMetadata": {
+    "mode": "pinned_dataset_context",
+    "knowledgeConfidence": "none",
+    "sourceCount": 0,
+    "contextOrdering": []
+  },
+  "rawLlmOutput": "{\"drafts\":[{\"title\":\"Successful login with valid email and password\",\"preconditions\":\"A registered user account exists with a known email and password; the user is on the login page and is logged out.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter the registered email in the Email field\\\",\\\"expectedResult\\\":\\\"Email is accepted into the field\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter the correct password in the Password field\\\",\\\"expectedResult\\\":\\\"Password is masked in the field\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Click the Login button\\\",\\\"expectedResult\\\":\\\"Credentials are validated and the user is authenticated\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Observe the resulting page and session state\\\",\\\"expectedResult\\\":\\\"User is redirected to the authenticated landing page and a valid session is established\\\"}]\",\"testData\":\"email: qa.user@example.com; password: ValidPass123!\",\"expectedSummary\":\"Registered user with correct credentials logs in successfully and reaches the authenticated area with an active session.\",\"priority\":\"P1\",\"severity\":\"Critical\",\"component\":\"Auth\",\"tags\":[\"login\",\"happy-path\",\"authentication\"],\"sourceRefs\":[],\"techniques\":[\"use_case_testing\",\"equivalence_partitioning\"]},{\"title\":\"Login rejected with correct email but wrong password\",\"preconditions\":\"A registered user account exists; the user is on the login page and is logged out.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter the registered email in the Email field\\\",\\\"expectedResult\\\":\\\"Email is accepted\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter an incorrect password in the Password field\\\",\\\"expectedResult\\\":\\\"Password is masked\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Click the Login button\\\",\\\"expectedResult\\\":\\\"Authentication is rejected with an authentication error message\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Check the page and session state\\\",\\\"expectedResult\\\":\\\"User remains on the login page and no authenticated session is created\\\"}]\",\"testData\":\"email: qa.user@example.com; password: WrongPass999!\",\"expectedSummary\":\"Wrong password for a valid email is rejected with an authentication error and no session is created.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Auth\",\"tags\":[\"login\",\"negative\",\"authentication-error\"],\"sourceRefs\":[],\"techniques\":[\"equivalence_partitioning\",\"use_case_testing\"]},{\"title\":\"Login rejected for unregistered email with any password\",\"preconditions\":\"No account exists for the email used; the user is on the login page and is logged out.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter an email that is not registered in the system\\\",\\\"expectedResult\\\":\\\"Email is accepted into the field\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter any password\\\",\\\"expectedResult\\\":\\\"Password is masked\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Click the Login button\\\",\\\"expectedResult\\\":\\\"Authentication is rejected with an authentication error\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Compare the error message with the wrong-password error message\\\",\\\"expectedResult\\\":\\\"Error message does not reveal whether the email exists (no user enumeration)\\\"}]\",\"testData\":\"email: not.registered@example.com; password: AnyPass123!\",\"expectedSummary\":\"Unregistered email is rejected with a generic authentication error that does not disclose account existence.\",\"priority\":\"P2\",\"severity\":\"High\",\"component\":\"Auth\",\"tags\":[\"login\",\"negative\",\"security\",\"user-enumeration\"],\"sourceRefs\":[],\"techniques\":[\"equivalence_partitioning\",\"security_perspective\"]},{\"title\":\"Login rejected when email field is empty\",\"preconditions\":\"The user is on the login page and is logged out.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Leave the Email field empty\\\",\\\"expectedResult\\\":\\\"Email field remains blank\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter a valid password in the Password field\\\",\\\"expectedResult\\\":\\\"Password is masked\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Click the Login button\\\",\\\"expectedResult\\\":\\\"Login is blocked with a validation/authentication error and no session is created\\\"}]\",\"testData\":\"email: (empty); password: ValidPass123!\",\"expectedSummary\":\"Empty email is rejected; login does not proceed and no session is established.\",\"priority\":\"P2\",\"severity\":\"Medium\",\"component\":\"Auth\",\"tags\":[\"login\",\"validation\",\"empty-field\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"error_guessing\"]},{\"title\":\"Login rejected when password field is empty\",\"preconditions\":\"A registered user account exists; the user is on the login page and is logged out.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter the registered email in the Email field\\\",\\\"expectedResult\\\":\\\"Email is accepted\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Leave the Password field empty\\\",\\\"expectedResult\\\":\\\"Password field remains blank\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Click the Login button\\\",\\\"expectedResult\\\":\\\"Login is blocked with a validation/authentication error and no session is created\\\"}]\",\"testData\":\"email: qa.user@example.com; password: (empty)\",\"expectedSummary\":\"Empty password is rejected; login does not proceed and no session is established.\",\"priority\":\"P2\",\"severity\":\"Medium\",\"component\":\"Auth\",\"tags\":[\"login\",\"validation\",\"empty-field\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"error_guessing\"]},{\"title\":\"Login rejected for malformed email format\",\"preconditions\":\"The user is on the login page and is logged out.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter an email value missing the @ and domain parts\\\",\\\"expectedResult\\\":\\\"Email is accepted into the field or flagged as invalid format\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter a valid password\\\",\\\"expectedResult\\\":\\\"Password is masked\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Click the Login button\\\",\\\"expectedResult\\\":\\\"Login is rejected with a validation/authentication error; no session is created\\\"}]\",\"testData\":\"email: qa.user.example.com; password: ValidPass123!\",\"expectedSummary\":\"Malformed email is rejected and cannot authenticate.\",\"priority\":\"P3\",\"severity\":\"Low\",\"component\":\"Auth\",\"tags\":[\"login\",\"validation\",\"input-format\"],\"sourceRefs\":[],\"techniques\":[\"equivalence_partitioning\",\"error_guessing\"]},{\"title\":\"Password is case-sensitive during login\",\"preconditions\":\"A registered user account exists with a known mixed-case password; the user is on the login page and is logged out.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Enter the registered email\\\",\\\"expectedResult\\\":\\\"Email is accepted\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter the correct password but with different letter casing\\\",\\\"expectedResult\\\":\\\"Password is masked\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Click the Login button\\\",\\\"expectedResult\\\":\\\"Authentication is rejected with an authentication error\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Re-enter the password with the exact original casing and submit\\\",\\\"expectedResult\\\":\\\"Authentication succeeds and the user is logged in\\\"}]\",\"testData\":\"email: qa.user@example.com; correct password: ValidPass123!; altered password: validpass123!\",\"expectedSummary\":\"Password comparison is case-sensitive: altered casing fails, exact casing succeeds.\",\"priority\":\"P2\",\"severity\":\"High\",\"component\":\"Auth\",\"tags\":[\"login\",\"case-sensitivity\",\"negative\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"equivalence_partitioning\"]},{\"title\":\"Repeated failed logins do not leak data and are rate-limited\",\"preconditions\":\"A registered user account exists; the user is on the login page and is logged out.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Submit the login form with the registered email and an incorrect password multiple times in a row\\\",\\\"expectedResult\\\":\\\"Each attempt is rejected with an authentication error\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Observe the error responses and any throttling behavior\\\",\\\"expectedResult\\\":\\\"Error responses do not reveal password details or account existence; repeated attempts are throttled/locked per policy\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Inspect the login request/response payloads\\\",\\\"expectedResult\\\":\\\"Password is not echoed back and no sensitive data (hash, token) is exposed in the response\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"After the failed attempts, log in with the correct password\\\",\\\"expectedResult\\\":\\\"Login succeeds if not locked, or a clear lockout message is shown if the policy locked the account\\\"}]\",\"testData\":\"email: qa.user@example.com; wrong password: WrongPass999!; correct password: ValidPass123!; attempts: 5\",\"expectedSummary\":\"Repeated failed logins are rejected without leaking sensitive data and are subject to rate limiting/lockout.\",\"priority\":\"P2\",\"severity\":\"High\",\"component\":\"Auth\",\"tags\":[\"login\",\"security\",\"rate-limiting\",\"brute-force\"],\"sourceRefs\":[],\"techniques\":[\"security_perspective\",\"error_guessing\"]}]}",
+  "rawLlmOutputMeta": {
+    "finishReason": "stop",
+    "providerRequestId": null
+  },
+  "parsedOutput": {
+    "parseMode": "strict",
+    "salvagedCount": 0,
+    "candidates": [
+      {
+        "title": "Successful login with valid email and password",
+        "preconditions": "A registered user account exists with a known email and password; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the registered email in the Email field\",\"expectedResult\":\"Email is accepted into the field\"},{\"stepNumber\":2,\"action\":\"Enter the correct password in the Password field\",\"expectedResult\":\"Password is masked in the field\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Credentials are validated and the user is authenticated\"},{\"stepNumber\":4,\"action\":\"Observe the resulting page and session state\",\"expectedResult\":\"User is redirected to the authenticated landing page and a valid session is established\"}]",
+        "testData": "email: qa.user@example.com; password: ValidPass123!",
+        "expectedSummary": "Registered user with correct credentials logs in successfully and reaches the authenticated area with an active session.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "happy-path",
+          "authentication"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "use_case_testing",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Login rejected with correct email but wrong password",
+        "preconditions": "A registered user account exists; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the registered email in the Email field\",\"expectedResult\":\"Email is accepted\"},{\"stepNumber\":2,\"action\":\"Enter an incorrect password in the Password field\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Authentication is rejected with an authentication error message\"},{\"stepNumber\":4,\"action\":\"Check the page and session state\",\"expectedResult\":\"User remains on the login page and no authenticated session is created\"}]",
+        "testData": "email: qa.user@example.com; password: WrongPass999!",
+        "expectedSummary": "Wrong password for a valid email is rejected with an authentication error and no session is created.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "negative",
+          "authentication-error"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "equivalence_partitioning",
+          "use_case_testing"
+        ]
+      },
+      {
+        "title": "Login rejected for unregistered email with any password",
+        "preconditions": "No account exists for the email used; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter an email that is not registered in the system\",\"expectedResult\":\"Email is accepted into the field\"},{\"stepNumber\":2,\"action\":\"Enter any password\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Authentication is rejected with an authentication error\"},{\"stepNumber\":4,\"action\":\"Compare the error message with the wrong-password error message\",\"expectedResult\":\"Error message does not reveal whether the email exists (no user enumeration)\"}]",
+        "testData": "email: not.registered@example.com; password: AnyPass123!",
+        "expectedSummary": "Unregistered email is rejected with a generic authentication error that does not disclose account existence.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "negative",
+          "security",
+          "user-enumeration"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "equivalence_partitioning",
+          "security_perspective"
+        ]
+      },
+      {
+        "title": "Login rejected when email field is empty",
+        "preconditions": "The user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Leave the Email field empty\",\"expectedResult\":\"Email field remains blank\"},{\"stepNumber\":2,\"action\":\"Enter a valid password in the Password field\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Login is blocked with a validation/authentication error and no session is created\"}]",
+        "testData": "email: (empty); password: ValidPass123!",
+        "expectedSummary": "Empty email is rejected; login does not proceed and no session is established.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "validation",
+          "empty-field"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "error_guessing"
+        ]
+      },
+      {
+        "title": "Login rejected when password field is empty",
+        "preconditions": "A registered user account exists; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the registered email in the Email field\",\"expectedResult\":\"Email is accepted\"},{\"stepNumber\":2,\"action\":\"Leave the Password field empty\",\"expectedResult\":\"Password field remains blank\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Login is blocked with a validation/authentication error and no session is created\"}]",
+        "testData": "email: qa.user@example.com; password: (empty)",
+        "expectedSummary": "Empty password is rejected; login does not proceed and no session is established.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "validation",
+          "empty-field"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "error_guessing"
+        ]
+      },
+      {
+        "title": "Login rejected for malformed email format",
+        "preconditions": "The user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter an email value missing the @ and domain parts\",\"expectedResult\":\"Email is accepted into the field or flagged as invalid format\"},{\"stepNumber\":2,\"action\":\"Enter a valid password\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Login is rejected with a validation/authentication error; no session is created\"}]",
+        "testData": "email: qa.user.example.com; password: ValidPass123!",
+        "expectedSummary": "Malformed email is rejected and cannot authenticate.",
+        "priority": "P3",
+        "severity": "Low",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "validation",
+          "input-format"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "equivalence_partitioning",
+          "error_guessing"
+        ]
+      },
+      {
+        "title": "Password is case-sensitive during login",
+        "preconditions": "A registered user account exists with a known mixed-case password; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the registered email\",\"expectedResult\":\"Email is accepted\"},{\"stepNumber\":2,\"action\":\"Enter the correct password but with different letter casing\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Authentication is rejected with an authentication error\"},{\"stepNumber\":4,\"action\":\"Re-enter the password with the exact original casing and submit\",\"expectedResult\":\"Authentication succeeds and the user is logged in\"}]",
+        "testData": "email: qa.user@example.com; correct password: ValidPass123!; altered password: validpass123!",
+        "expectedSummary": "Password comparison is case-sensitive: altered casing fails, exact casing succeeds.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "case-sensitivity",
+          "negative"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Repeated failed logins do not leak data and are rate-limited",
+        "preconditions": "A registered user account exists; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit the login form with the registered email and an incorrect password multiple times in a row\",\"expectedResult\":\"Each attempt is rejected with an authentication error\"},{\"stepNumber\":2,\"action\":\"Observe the error responses and any throttling behavior\",\"expectedResult\":\"Error responses do not reveal password details or account existence; repeated attempts are throttled/locked per policy\"},{\"stepNumber\":3,\"action\":\"Inspect the login request/response payloads\",\"expectedResult\":\"Password is not echoed back and no sensitive data (hash, token) is exposed in the response\"},{\"stepNumber\":4,\"action\":\"After the failed attempts, log in with the correct password\",\"expectedResult\":\"Login succeeds if not locked, or a clear lockout message is shown if the policy locked the account\"}]",
+        "testData": "email: qa.user@example.com; wrong password: WrongPass999!; correct password: ValidPass123!; attempts: 5",
+        "expectedSummary": "Repeated failed logins are rejected without leaking sensitive data and are subject to rate limiting/lockout.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "security",
+          "rate-limiting",
+          "brute-force"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "security_perspective",
+          "error_guessing"
+        ]
+      }
+    ]
+  },
+  "normalizedOutput": {
+    "drafts": [
+      {
+        "title": "Successful login with valid email and password",
+        "preconditions": "A registered user account exists with a known email and password; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the registered email in the Email field\",\"expectedResult\":\"Email is accepted into the field\"},{\"stepNumber\":2,\"action\":\"Enter the correct password in the Password field\",\"expectedResult\":\"Password is masked in the field\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Credentials are validated and the user is authenticated\"},{\"stepNumber\":4,\"action\":\"Observe the resulting page and session state\",\"expectedResult\":\"User is redirected to the authenticated landing page and a valid session is established\"}]",
+        "testData": "email: qa.user@example.com; password: ValidPass123!",
+        "expectedSummary": "Registered user with correct credentials logs in successfully and reaches the authenticated area with an active session.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "happy-path",
+          "authentication"
+        ],
+        "techniques": [
+          "use_case_testing",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Login rejected with correct email but wrong password",
+        "preconditions": "A registered user account exists; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the registered email in the Email field\",\"expectedResult\":\"Email is accepted\"},{\"stepNumber\":2,\"action\":\"Enter an incorrect password in the Password field\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Authentication is rejected with an authentication error message\"},{\"stepNumber\":4,\"action\":\"Check the page and session state\",\"expectedResult\":\"User remains on the login page and no authenticated session is created\"}]",
+        "testData": "email: qa.user@example.com; password: WrongPass999!",
+        "expectedSummary": "Wrong password for a valid email is rejected with an authentication error and no session is created.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "negative",
+          "authentication-error"
+        ],
+        "techniques": [
+          "equivalence_partitioning",
+          "use_case_testing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Login rejected for unregistered email with any password",
+        "preconditions": "No account exists for the email used; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter an email that is not registered in the system\",\"expectedResult\":\"Email is accepted into the field\"},{\"stepNumber\":2,\"action\":\"Enter any password\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Authentication is rejected with an authentication error\"},{\"stepNumber\":4,\"action\":\"Compare the error message with the wrong-password error message\",\"expectedResult\":\"Error message does not reveal whether the email exists (no user enumeration)\"}]",
+        "testData": "email: not.registered@example.com; password: AnyPass123!",
+        "expectedSummary": "Unregistered email is rejected with a generic authentication error that does not disclose account existence.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "negative",
+          "security",
+          "user-enumeration"
+        ],
+        "techniques": [
+          "equivalence_partitioning",
+          "security_perspective"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Login rejected when email field is empty",
+        "preconditions": "The user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Leave the Email field empty\",\"expectedResult\":\"Email field remains blank\"},{\"stepNumber\":2,\"action\":\"Enter a valid password in the Password field\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Login is blocked with a validation/authentication error and no session is created\"}]",
+        "testData": "email: (empty); password: ValidPass123!",
+        "expectedSummary": "Empty email is rejected; login does not proceed and no session is established.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "validation",
+          "empty-field"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "error_guessing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Login rejected when password field is empty",
+        "preconditions": "A registered user account exists; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the registered email in the Email field\",\"expectedResult\":\"Email is accepted\"},{\"stepNumber\":2,\"action\":\"Leave the Password field empty\",\"expectedResult\":\"Password field remains blank\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Login is blocked with a validation/authentication error and no session is created\"}]",
+        "testData": "email: qa.user@example.com; password: (empty)",
+        "expectedSummary": "Empty password is rejected; login does not proceed and no session is established.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "validation",
+          "empty-field"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "error_guessing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Login rejected for malformed email format",
+        "preconditions": "The user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter an email value missing the @ and domain parts\",\"expectedResult\":\"Email is accepted into the field or flagged as invalid format\"},{\"stepNumber\":2,\"action\":\"Enter a valid password\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Login is rejected with a validation/authentication error; no session is created\"}]",
+        "testData": "email: qa.user.example.com; password: ValidPass123!",
+        "expectedSummary": "Malformed email is rejected and cannot authenticate.",
+        "priority": "P3",
+        "severity": "Low",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "validation",
+          "input-format"
+        ],
+        "techniques": [
+          "equivalence_partitioning",
+          "error_guessing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Password is case-sensitive during login",
+        "preconditions": "A registered user account exists with a known mixed-case password; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Enter the registered email\",\"expectedResult\":\"Email is accepted\"},{\"stepNumber\":2,\"action\":\"Enter the correct password but with different letter casing\",\"expectedResult\":\"Password is masked\"},{\"stepNumber\":3,\"action\":\"Click the Login button\",\"expectedResult\":\"Authentication is rejected with an authentication error\"},{\"stepNumber\":4,\"action\":\"Re-enter the password with the exact original casing and submit\",\"expectedResult\":\"Authentication succeeds and the user is logged in\"}]",
+        "testData": "email: qa.user@example.com; correct password: ValidPass123!; altered password: validpass123!",
+        "expectedSummary": "Password comparison is case-sensitive: altered casing fails, exact casing succeeds.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "case-sensitivity",
+          "negative"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Repeated failed logins do not leak data and are rate-limited",
+        "preconditions": "A registered user account exists; the user is on the login page and is logged out.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit the login form with the registered email and an incorrect password multiple times in a row\",\"expectedResult\":\"Each attempt is rejected with an authentication error\"},{\"stepNumber\":2,\"action\":\"Observe the error responses and any throttling behavior\",\"expectedResult\":\"Error responses do not reveal password details or account existence; repeated attempts are throttled/locked per policy\"},{\"stepNumber\":3,\"action\":\"Inspect the login request/response payloads\",\"expectedResult\":\"Password is not echoed back and no sensitive data (hash, token) is exposed in the response\"},{\"stepNumber\":4,\"action\":\"After the failed attempts, log in with the correct password\",\"expectedResult\":\"Login succeeds if not locked, or a clear lockout message is shown if the policy locked the account\"}]",
+        "testData": "email: qa.user@example.com; wrong password: WrongPass999!; correct password: ValidPass123!; attempts: 5",
+        "expectedSummary": "Repeated failed logins are rejected without leaking sensitive data and are subject to rate limiting/lockout.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Auth",
+        "tags": [
+          "login",
+          "security",
+          "rate-limiting",
+          "brute-force"
+        ],
+        "techniques": [
+          "security_perspective",
+          "error_guessing"
+        ],
+        "sourceRefs": []
+      }
+    ],
+    "fallbackFieldsByIndex": [
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "validationResults": {
+    "structuralPassRate": 1,
+    "totalDrafts": 8,
+    "validDraftCount": 8,
+    "invalidDraftIndices": [],
+    "draftErrors": [],
+    "warnings": [],
+    "intraBatchDuplicateCandidates": [
+      {
+        "indexA": 3,
+        "indexB": 4,
+        "jaccardSimilarity": 0.857
+      }
+    ]
+  },
+  "executionMeta": {
+    "status": "success",
+    "finalAttemptStatus": "success",
+    "failureLayer": null,
+    "infrastructureRetries": 0,
+    "retryEvents": [],
+    "recoveredAfterRetry": false,
+    "latencyMs": 9283,
+    "tokenUsage": {
+      "input": 1159,
+      "output": 2040,
+      "total": 3199,
+      "cached": 896
+    }
+  },
+  "humanReview": null
+}

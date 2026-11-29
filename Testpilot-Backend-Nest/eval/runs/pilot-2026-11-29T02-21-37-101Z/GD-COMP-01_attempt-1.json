@@ -1,0 +1,57 @@
+{
+  "artifactSchemaVersion": "1.0.0",
+  "runId": "pilot-2026-11-29T02-21-37-101Z",
+  "datasetId": "GD-COMP-01",
+  "datasetVersion": "2.2.1",
+  "datasetCategory": "complex",
+  "attemptNumber": 1,
+  "timestamp": "2026-11-29T02:21:37.532Z",
+  "reproducibility": {
+    "provider": "deepseek",
+    "model": "deepseek/deepseek-v4.1-flash",
+    "modelConfig": {},
+    "promptVersionHash": "unavailable",
+    "contextHash": "unavailable",
+    "outputSchemaVersion": "zyra-draft-v1",
+    "evaluatorVersion": "phase-a-1.0.0"
+  },
+  "rawInput": {
+    "story": "Policyholders submit medical claims via portal. Claims <= $500 with valid itemized receipt and active policy are auto-approved within 24h. Claims > $500 and <= $5,000 require Claims Adjuster review. Claims > $5,000 require Senior Adjuster + Medical Director dual approval. Submissions > 90 days after service date are rejected. Duplicate claims (same policy, service date, provider, amount) must be blocked.",
+    "acceptanceCriteria": "",
+    "contextSources": []
+  },
+  "retrievedContextSnapshot": [],
+  "rawLlmOutput": null,
+  "parsedOutput": {
+    "parseMode": "failed",
+    "salvagedCount": 0,
+    "candidates": []
+  },
+  "normalizedOutput": {
+    "drafts": [],
+    "fallbackFieldsByIndex": []
+  },
+  "validationResults": {
+    "structuralPassRate": 0,
+    "totalDrafts": 0,
+    "validDraftCount": 0,
+    "invalidDraftIndices": [],
+    "draftErrors": [],
+    "warnings": [],
+    "intraBatchDuplicateCandidates": []
+  },
+  "executionMeta": {
+    "status": "infra_error",
+    "infrastructureRetries": 0,
+    "recoveredAfterRetry": false,
+    "errorDetail": "Bad Request Exception",
+    "latencyMs": 430,
+    "tokenUsage": {
+      "input": 0,
+      "output": 0,
+      "cached": 0,
+      "total": 0
+    }
+  },
+  "humanReview": null
+}

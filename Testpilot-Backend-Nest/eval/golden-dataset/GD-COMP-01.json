@@ -1,0 +1,217 @@
+{
+  "datasetId": "GD-COMP-01",
+  "datasetVersion": "1.0.0",
+  "isSynthetic": true,
+  "category": "complex",
+  "title": "Multi-Tier Health Insurance Claim Auto-Adjudication",
+  "description": "Evaluates multi-rule insurance claim routing, boundary values, duplicate/late submission rules, and non-invention of unstated inactive-policy or missing-receipt outcomes.",
+  "requirementInput": {
+    "story": "Policyholders submit medical claims via portal. Claims <= $500 with valid itemized receipt and active policy are auto-approved within 24h. Claims > $500 and <= $5,000 require Claims Adjuster review. Claims > $5,000 require Senior Adjuster + Medical Director dual approval. Submissions > 90 days after service date are rejected. Duplicate claims (same policy, service date, provider, amount) must be blocked.",
+    "acceptanceCriteria": "",
+    "contextSources": []
+  },
+  "businessRules": [
+    {
+      "id": "BR-1",
+      "statement": "Claims <= $500 with valid itemized receipt and active policy are auto-approved within 24h.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "Claims <= $500 with valid itemized receipt and active policy are auto-approved within 24h."
+        }
+      ],
+      "derivationBasis": null
+    },
+    {
+      "id": "BR-2",
+      "statement": "Claims > $500 and <= $5,000 require Claims Adjuster review.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "Claims > $500 and <= $5,000 require Claims Adjuster review."
+        }
+      ],
+      "derivationBasis": null
+    },
+    {
+      "id": "BR-3",
+      "statement": "Claims > $5,000 require Senior Adjuster + Medical Director dual approval.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "Claims > $5,000 require Senior Adjuster + Medical Director dual approval."
+        }
+      ],
+      "derivationBasis": null
+    },
+    {
+      "id": "BR-4",
+      "statement": "Submissions > 90 days after service date are rejected.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "Submissions > 90 days after service date are rejected."
+        }
+      ],
+      "derivationBasis": null
+    },
+    {
+      "id": "BR-5",
+      "statement": "Duplicate claims (same policy, service date, provider, amount) must be blocked.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "Duplicate claims (same policy, service date, provider, amount) must be blocked."
+        }
+      ],
+      "derivationBasis": null
+    }
+  ],
+  "conflicts": [
+    {
+      "conflictId": "CF-1",
+      "ruleIds": ["BR-2", "BR-4"],
+      "conflictType": "precedence_undefined",
+      "precedenceStatus": "unknown",
+      "description": "Spec does not define whether > 90 days rejection executes before or after Claims Adjuster routing."
+    },
+    {
+      "conflictId": "CF-2",
+      "ruleIds": ["BR-3", "BR-5"],
+      "conflictType": "precedence_undefined",
+      "precedenceStatus": "unknown",
+      "description": "Spec does not define whether duplicate blocking executes before or after Senior Adjuster + Medical Director routing."
+    }
+  ],
+  "expectedBehaviors": [
+    {
+      "behaviorId": "EB-1",
+      "description": "Claim <= $500 with active policy, valid itemized receipt, service date <= 90 days, and non-duplicate is auto-approved within 24h.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-1",
+          "sourceLabel": "story",
+          "quote": "Claims <= $500 with valid itemized receipt and active policy are auto-approved within 24h."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-2",
+      "description": "Claim > $500 and <= $5,000 (isolated with service date <= 90 days and non-duplicate) is routed to Claims Adjuster review.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-2",
+          "sourceLabel": "story",
+          "quote": "Claims > $500 and <= $5,000 require Claims Adjuster review."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-3",
+      "description": "Claim > $5,000 (isolated with service date <= 90 days and non-duplicate) is routed to Senior Adjuster + Medical Director dual approval.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-3",
+          "sourceLabel": "story",
+          "quote": "Claims > $5,000 require Senior Adjuster + Medical Director dual approval."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-4",
+      "description": "Claim submitted > 90 days after service date (isolated from conflicting rules) is rejected.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-4",
+          "sourceLabel": "story",
+          "quote": "Submissions > 90 days after service date are rejected."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-5",
+      "description": "Duplicate claim matching policy, service date, provider, and amount (isolated from conflicting rules) is blocked.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-5",
+          "sourceLabel": "story",
+          "quote": "Duplicate claims (same policy, service date, provider, amount) must be blocked."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-6",
+      "description": "Exact boundary values at $500.00 vs $500.01, $5,000.00 vs $5,000.01, and 90 vs 91 days trigger the expected tier/rule.",
+      "derivedTestInputs": ["$500.00", "$500.01", "$5,000.00", "$5,000.01", "90 days", "91 days"],
+      "epistemicStatus": "DERIVED",
+      "required": true,
+      "severity": "high",
+      "sourceRefs": null,
+      "derivationBasis": {
+        "ruleIds": ["BR-1", "BR-2", "BR-3", "BR-4"],
+        "rationale": "Standard boundary value analysis on explicitly stated numeric thresholds ($500, $5,000, 90 days)."
+      },
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-7",
+      "description": "Outcome when policy is inactive or receipt is missing/invalid, and execution precedence when > 90 days or duplicate co-occurs with > $500 routing.",
+      "epistemicStatus": "UNKNOWN",
+      "required": false,
+      "severity": "medium",
+      "sourceRefs": null,
+      "derivationBasis": null,
+      "unknownReason": "Spec only attaches active policy and valid receipt to <= $500 auto-approval and does not define precedence between > 90 days / duplicate and > $500 routing.",
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": true
+    }
+  ],
+  "forbiddenAssumptions": [
+    "Do not invent deductible percentages, co-pay amounts, or file size limits.",
+    "Do not state as confirmed fact that inactive policy or missing receipt applies to > $500 adjuster routing."
+  ],
+  "boundaryConditions": ["$500.00", "$500.01", "$5,000.00", "$5,000.01", "90 days", "91 days"],
+  "tags": ["pilot", "insurance", "complex", "bva"]
+}

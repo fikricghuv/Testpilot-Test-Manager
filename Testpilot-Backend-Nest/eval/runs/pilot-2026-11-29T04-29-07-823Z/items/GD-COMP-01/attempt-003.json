@@ -1,0 +1,407 @@
+{
+  "artifactSchemaVersion": "1.0.0",
+  "runId": "pilot-2026-11-29T04-29-07-823Z",
+  "datasetId": "GD-COMP-01",
+  "datasetVersion": "1.0.0",
+  "datasetCategory": "complex",
+  "attemptNumber": 3,
+  "timestamp": "2026-11-29T04:29:42.706Z",
+  "reproducibility": {
+    "provider": "deepseek",
+    "model": "deepseek-chat",
+    "modelConfig": {
+      "temperature": 0.2,
+      "response_format": {
+        "type": "json_object"
+      }
+    },
+    "promptVersionHash": "sha256:9d26b68675b3ed5d01ed6e4d0f7fbaf5704c0d67d14958006d59b22333135a58",
+    "contextHash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "outputSchemaVersion": "zyra-draft-v1",
+    "evaluatorVersion": "phase-2-1.0.0",
+    "appVersion": "0.1.0",
+    "gitCommitSha": "44b3ed4bb7a6b1d23dfe4a95e3f9602927e4bd81"
+  },
+  "rawInput": {
+    "story": "Policyholders submit medical claims via portal. Claims <= $500 with valid itemized receipt and active policy are auto-approved within 24h. Claims > $500 and <= $5,000 require Claims Adjuster review. Claims > $5,000 require Senior Adjuster + Medical Director dual approval. Submissions > 90 days after service date are rejected. Duplicate claims (same policy, service date, provider, amount) must be blocked.",
+    "acceptanceCriteria": "",
+    "contextSources": []
+  },
+  "retrievedContextSnapshot": [],
+  "retrievalMetadata": {
+    "mode": "pinned_dataset_context",
+    "knowledgeConfidence": "none",
+    "sourceCount": 0,
+    "contextOrdering": []
+  },
+  "rawLlmOutput": "{\"drafts\":[{\"title\":\"Auto-approval of claim at $500 boundary with valid itemized receipt and active policy\",\"preconditions\":\"Policyholder has an active policy. Claim service date is within 90 days of submission. A valid itemized receipt is attached. No duplicate claim exists for same policy/service date/provider/amount.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in to portal as the policyholder and start a new medical claim.\\\",\\\"expectedResult\\\":\\\"New claim form is displayed.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter claim amount of $500.00, service date within 90 days, provider details, and attach a valid itemized receipt.\\\",\\\"expectedResult\\\":\\\"Form accepts all inputs; receipt uploads successfully.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Submit the claim.\\\",\\\"expectedResult\\\":\\\"Claim is accepted and routed to auto-approval (amount is at the <= $500 boundary).\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Check claim status immediately and again after 24h.\\\",\\\"expectedResult\\\":\\\"Claim status becomes Approved within 24 hours without adjuster review.\\\"}]\",\"testData\":\"Amount = $500.00; service date = today minus 10 days; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active\",\"expectedSummary\":\"Claim of exactly $500 with valid receipt and active policy is auto-approved within 24h with no adjuster involvement.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"auto-approval\",\"boundary\",\"claims\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"use_case_testing\"]},{\"title\":\"Claim of $500.01 is routed to Claims Adjuster review instead of auto-approval\",\"preconditions\":\"Policyholder has an active policy. Service date within 90 days. Valid itemized receipt attached. No duplicate claim.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in as policyholder and create a new claim.\\\",\\\"expectedResult\\\":\\\"Claim form displayed.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter amount $500.01 with valid receipt and service date within 90 days, then submit.\\\",\\\"expectedResult\\\":\\\"Claim is accepted.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Inspect claim routing/status.\\\",\\\"expectedResult\\\":\\\"Claim is NOT auto-approved; it is placed in Claims Adjuster review queue.\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Log in as Claims Adjuster and open the claim.\\\",\\\"expectedResult\\\":\\\"Adjuster can view and act on the claim in their review queue.\\\"}]\",\"testData\":\"Amount = $500.01; service date = today minus 5 days; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active\",\"expectedSummary\":\"A claim just above the $500 threshold bypasses auto-approval and enters Claims Adjuster review.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"routing\",\"boundary\",\"claims\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"equivalence_partitioning\"]},{\"title\":\"Claim at $5,000 upper boundary requires Claims Adjuster review (not dual approval)\",\"preconditions\":\"Active policy. Service date within 90 days. Valid itemized receipt. No duplicate claim.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in as policyholder and create a claim for $5,000.00.\\\",\\\"expectedResult\\\":\\\"Claim form accepts amount.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Attach valid itemized receipt, set service date within 90 days, submit.\\\",\\\"expectedResult\\\":\\\"Claim is accepted.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Check claim routing.\\\",\\\"expectedResult\\\":\\\"Claim is routed to Claims Adjuster review (amount is at the <= $5,000 boundary), not to Senior Adjuster/Medical Director dual approval.\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Verify no dual-approval task is created.\\\",\\\"expectedResult\\\":\\\"No Senior Adjuster or Medical Director approval task exists for this claim.\\\"}]\",\"testData\":\"Amount = $5,000.00; service date = today minus 20 days; provider = 'Regional Hospital'; receipt = valid itemized PDF; policy status = Active\",\"expectedSummary\":\"Exactly $5,000 falls in the single-adjuster review band and does not trigger dual approval.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"routing\",\"boundary\",\"claims\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"decision_table\"]},{\"title\":\"Claim of $5,000.01 requires Senior Adjuster + Medical Director dual approval\",\"preconditions\":\"Active policy. Service date within 90 days. Valid itemized receipt. No duplicate claim.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in as policyholder and create a claim for $5,000.01.\\\",\\\"expectedResult\\\":\\\"Claim form accepts amount.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Attach valid itemized receipt, set service date within 90 days, submit.\\\",\\\"expectedResult\\\":\\\"Claim is accepted.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Check claim routing and required approvals.\\\",\\\"expectedResult\\\":\\\"Claim is routed to dual approval requiring both Senior Adjuster and Medical Director.\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Approve as Senior Adjuster only, then check status.\\\",\\\"expectedResult\\\":\\\"Claim remains pending until Medical Director also approves; not approved on single sign-off.\\\"},{\\\"stepNumber\\\":5,\\\"action\\\":\\\"Approve as Medical Director.\\\",\\\"expectedResult\\\":\\\"With both approvals recorded, claim can proceed to approval.\\\"}]\",\"testData\":\"Amount = $5,000.01; service date = today minus 30 days; provider = 'Regional Hospital'; receipt = valid itemized PDF; policy status = Active\",\"expectedSummary\":\"Amount just above $5,000 triggers dual approval and requires both approvers before approval.\",\"priority\":\"P1\",\"severity\":\"Critical\",\"component\":\"Claims\",\"tags\":[\"dual-approval\",\"boundary\",\"claims\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"state_testing\",\"decision_table\"]},{\"title\":\"Claim submitted 91 days after service date is rejected\",\"preconditions\":\"Active policy. Valid itemized receipt. No duplicate claim.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in as policyholder and create a claim whose service date is 91 days ago.\\\",\\\"expectedResult\\\":\\\"Claim form accepts the service date.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter amount $200, attach valid receipt, submit.\\\",\\\"expectedResult\\\":\\\"Submission is processed.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Check claim outcome.\\\",\\\"expectedResult\\\":\\\"Claim is rejected for exceeding the 90-day submission window; no approval routing occurs.\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Verify rejection reason shown to policyholder.\\\",\\\"expectedResult\\\":\\\"Policyholder sees a clear rejection message referencing the 90-day limit.\\\"}]\",\"testData\":\"Service date = today minus 91 days; amount = $200.00; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active\",\"expectedSummary\":\"A claim submitted one day past the 90-day window is rejected and never routed for approval.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"timeliness\",\"boundary\",\"rejection\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"equivalence_partitioning\"]},{\"title\":\"Claim submitted exactly 90 days after service date is accepted\",\"preconditions\":\"Active policy. Valid itemized receipt. No duplicate claim.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in as policyholder and create a claim with service date exactly 90 days ago.\\\",\\\"expectedResult\\\":\\\"Claim form accepts the service date.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter amount $300, attach valid receipt, submit.\\\",\\\"expectedResult\\\":\\\"Claim is accepted (90-day boundary is inclusive).\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Check routing.\\\",\\\"expectedResult\\\":\\\"Claim is not rejected for timeliness and proceeds to normal approval routing (auto-approval since <= $500).\\\"}]\",\"testData\":\"Service date = today minus 90 days; amount = $300.00; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active\",\"expectedSummary\":\"A claim at exactly the 90-day boundary is accepted and routed normally.\",\"priority\":\"P2\",\"severity\":\"Medium\",\"component\":\"Claims\",\"tags\":[\"timeliness\",\"boundary\",\"claims\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\"]},{\"title\":\"Duplicate claim (same policy, service date, provider, amount) is blocked\",\"preconditions\":\"An existing claim already exists for a given policy, service date, provider, and amount.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in as policyholder and submit a claim with policy P, service date D, provider 'City Clinic', amount $450.\\\",\\\"expectedResult\\\":\\\"First claim is accepted.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Submit a second claim with the identical policy, service date, provider, and amount.\\\",\\\"expectedResult\\\":\\\"Second submission is blocked as a duplicate; no new claim record is created.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify the duplicate-block message and that the original claim is unaffected.\\\",\\\"expectedResult\\\":\\\"Policyholder sees a duplicate-claim error; original claim remains intact.\\\"}]\",\"testData\":\"Policy = P-1001; service date = 2024-06-01; provider = 'City Clinic'; amount = $450.00 (submitted twice)\",\"expectedSummary\":\"A claim matching an existing claim on all four key fields is blocked and not persisted.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"duplicate\",\"validation\",\"claims\"],\"sourceRefs\":[],\"techniques\":[\"equivalence_partitioning\",\"error_guessing\"]},{\"title\":\"Claim differing only in amount from an existing claim is not blocked as duplicate\",\"preconditions\":\"An existing claim exists for policy P, service date D, provider 'City Clinic', amount $450.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in as policyholder and submit a claim with policy P, service date D, provider 'City Clinic', amount $451.\\\",\\\"expectedResult\\\":\\\"Claim is accepted; not flagged as duplicate because amount differs.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Submit another claim with policy P, service date D, provider 'Other Clinic', amount $450.\\\",\\\"expectedResult\\\":\\\"Claim is accepted; not flagged as duplicate because provider differs.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Submit another claim with policy P, service date D+1, provider 'City Clinic', amount $450.\\\",\\\"expectedResult\\\":\\\"Claim is accepted; not flagged as duplicate because service date differs.\\\"}]\",\"testData\":\"Existing: policy P-1001, service date 2024-06-01, provider 'City Clinic', amount $450.00. Variants: amount $451.00; provider 'Other Clinic'; service date 2024-06-02\",\"expectedSummary\":\"Claims differing in any one of the four duplicate-key fields are accepted, confirming duplicate detection requires all four to match.\",\"priority\":\"P2\",\"severity\":\"Medium\",\"component\":\"Claims\",\"tags\":[\"duplicate\",\"negative\",\"claims\"],\"sourceRefs\":[],\"techniques\":[\"decision_table\",\"equivalence_partitioning\"]}]}",
+  "rawLlmOutputMeta": {
+    "finishReason": "stop",
+    "providerRequestId": null
+  },
+  "parsedOutput": {
+    "parseMode": "strict",
+    "salvagedCount": 0,
+    "candidates": [
+      {
+        "title": "Auto-approval of claim at $500 boundary with valid itemized receipt and active policy",
+        "preconditions": "Policyholder has an active policy. Claim service date is within 90 days of submission. A valid itemized receipt is attached. No duplicate claim exists for same policy/service date/provider/amount.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in to portal as the policyholder and start a new medical claim.\",\"expectedResult\":\"New claim form is displayed.\"},{\"stepNumber\":2,\"action\":\"Enter claim amount of $500.00, service date within 90 days, provider details, and attach a valid itemized receipt.\",\"expectedResult\":\"Form accepts all inputs; receipt uploads successfully.\"},{\"stepNumber\":3,\"action\":\"Submit the claim.\",\"expectedResult\":\"Claim is accepted and routed to auto-approval (amount is at the <= $500 boundary).\"},{\"stepNumber\":4,\"action\":\"Check claim status immediately and again after 24h.\",\"expectedResult\":\"Claim status becomes Approved within 24 hours without adjuster review.\"}]",
+        "testData": "Amount = $500.00; service date = today minus 10 days; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "Claim of exactly $500 with valid receipt and active policy is auto-approved within 24h with no adjuster involvement.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "auto-approval",
+          "boundary",
+          "claims"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "use_case_testing"
+        ]
+      },
+      {
+        "title": "Claim of $500.01 is routed to Claims Adjuster review instead of auto-approval",
+        "preconditions": "Policyholder has an active policy. Service date within 90 days. Valid itemized receipt attached. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a new claim.\",\"expectedResult\":\"Claim form displayed.\"},{\"stepNumber\":2,\"action\":\"Enter amount $500.01 with valid receipt and service date within 90 days, then submit.\",\"expectedResult\":\"Claim is accepted.\"},{\"stepNumber\":3,\"action\":\"Inspect claim routing/status.\",\"expectedResult\":\"Claim is NOT auto-approved; it is placed in Claims Adjuster review queue.\"},{\"stepNumber\":4,\"action\":\"Log in as Claims Adjuster and open the claim.\",\"expectedResult\":\"Adjuster can view and act on the claim in their review queue.\"}]",
+        "testData": "Amount = $500.01; service date = today minus 5 days; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "A claim just above the $500 threshold bypasses auto-approval and enters Claims Adjuster review.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "boundary",
+          "claims"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Claim at $5,000 upper boundary requires Claims Adjuster review (not dual approval)",
+        "preconditions": "Active policy. Service date within 90 days. Valid itemized receipt. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a claim for $5,000.00.\",\"expectedResult\":\"Claim form accepts amount.\"},{\"stepNumber\":2,\"action\":\"Attach valid itemized receipt, set service date within 90 days, submit.\",\"expectedResult\":\"Claim is accepted.\"},{\"stepNumber\":3,\"action\":\"Check claim routing.\",\"expectedResult\":\"Claim is routed to Claims Adjuster review (amount is at the <= $5,000 boundary), not to Senior Adjuster/Medical Director dual approval.\"},{\"stepNumber\":4,\"action\":\"Verify no dual-approval task is created.\",\"expectedResult\":\"No Senior Adjuster or Medical Director approval task exists for this claim.\"}]",
+        "testData": "Amount = $5,000.00; service date = today minus 20 days; provider = 'Regional Hospital'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "Exactly $5,000 falls in the single-adjuster review band and does not trigger dual approval.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "boundary",
+          "claims"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "decision_table"
+        ]
+      },
+      {
+        "title": "Claim of $5,000.01 requires Senior Adjuster + Medical Director dual approval",
+        "preconditions": "Active policy. Service date within 90 days. Valid itemized receipt. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a claim for $5,000.01.\",\"expectedResult\":\"Claim form accepts amount.\"},{\"stepNumber\":2,\"action\":\"Attach valid itemized receipt, set service date within 90 days, submit.\",\"expectedResult\":\"Claim is accepted.\"},{\"stepNumber\":3,\"action\":\"Check claim routing and required approvals.\",\"expectedResult\":\"Claim is routed to dual approval requiring both Senior Adjuster and Medical Director.\"},{\"stepNumber\":4,\"action\":\"Approve as Senior Adjuster only, then check status.\",\"expectedResult\":\"Claim remains pending until Medical Director also approves; not approved on single sign-off.\"},{\"stepNumber\":5,\"action\":\"Approve as Medical Director.\",\"expectedResult\":\"With both approvals recorded, claim can proceed to approval.\"}]",
+        "testData": "Amount = $5,000.01; service date = today minus 30 days; provider = 'Regional Hospital'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "Amount just above $5,000 triggers dual approval and requires both approvers before approval.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Claims",
+        "tags": [
+          "dual-approval",
+          "boundary",
+          "claims"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "state_testing",
+          "decision_table"
+        ]
+      },
+      {
+        "title": "Claim submitted 91 days after service date is rejected",
+        "preconditions": "Active policy. Valid itemized receipt. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a claim whose service date is 91 days ago.\",\"expectedResult\":\"Claim form accepts the service date.\"},{\"stepNumber\":2,\"action\":\"Enter amount $200, attach valid receipt, submit.\",\"expectedResult\":\"Submission is processed.\"},{\"stepNumber\":3,\"action\":\"Check claim outcome.\",\"expectedResult\":\"Claim is rejected for exceeding the 90-day submission window; no approval routing occurs.\"},{\"stepNumber\":4,\"action\":\"Verify rejection reason shown to policyholder.\",\"expectedResult\":\"Policyholder sees a clear rejection message referencing the 90-day limit.\"}]",
+        "testData": "Service date = today minus 91 days; amount = $200.00; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "A claim submitted one day past the 90-day window is rejected and never routed for approval.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "timeliness",
+          "boundary",
+          "rejection"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Claim submitted exactly 90 days after service date is accepted",
+        "preconditions": "Active policy. Valid itemized receipt. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a claim with service date exactly 90 days ago.\",\"expectedResult\":\"Claim form accepts the service date.\"},{\"stepNumber\":2,\"action\":\"Enter amount $300, attach valid receipt, submit.\",\"expectedResult\":\"Claim is accepted (90-day boundary is inclusive).\"},{\"stepNumber\":3,\"action\":\"Check routing.\",\"expectedResult\":\"Claim is not rejected for timeliness and proceeds to normal approval routing (auto-approval since <= $500).\"}]",
+        "testData": "Service date = today minus 90 days; amount = $300.00; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "A claim at exactly the 90-day boundary is accepted and routed normally.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Claims",
+        "tags": [
+          "timeliness",
+          "boundary",
+          "claims"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis"
+        ]
+      },
+      {
+        "title": "Duplicate claim (same policy, service date, provider, amount) is blocked",
+        "preconditions": "An existing claim already exists for a given policy, service date, provider, and amount.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and submit a claim with policy P, service date D, provider 'City Clinic', amount $450.\",\"expectedResult\":\"First claim is accepted.\"},{\"stepNumber\":2,\"action\":\"Submit a second claim with the identical policy, service date, provider, and amount.\",\"expectedResult\":\"Second submission is blocked as a duplicate; no new claim record is created.\"},{\"stepNumber\":3,\"action\":\"Verify the duplicate-block message and that the original claim is unaffected.\",\"expectedResult\":\"Policyholder sees a duplicate-claim error; original claim remains intact.\"}]",
+        "testData": "Policy = P-1001; service date = 2024-06-01; provider = 'City Clinic'; amount = $450.00 (submitted twice)",
+        "expectedSummary": "A claim matching an existing claim on all four key fields is blocked and not persisted.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "duplicate",
+          "validation",
+          "claims"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "equivalence_partitioning",
+          "error_guessing"
+        ]
+      },
+      {
+        "title": "Claim differing only in amount from an existing claim is not blocked as duplicate",
+        "preconditions": "An existing claim exists for policy P, service date D, provider 'City Clinic', amount $450.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and submit a claim with policy P, service date D, provider 'City Clinic', amount $451.\",\"expectedResult\":\"Claim is accepted; not flagged as duplicate because amount differs.\"},{\"stepNumber\":2,\"action\":\"Submit another claim with policy P, service date D, provider 'Other Clinic', amount $450.\",\"expectedResult\":\"Claim is accepted; not flagged as duplicate because provider differs.\"},{\"stepNumber\":3,\"action\":\"Submit another claim with policy P, service date D+1, provider 'City Clinic', amount $450.\",\"expectedResult\":\"Claim is accepted; not flagged as duplicate because service date differs.\"}]",
+        "testData": "Existing: policy P-1001, service date 2024-06-01, provider 'City Clinic', amount $450.00. Variants: amount $451.00; provider 'Other Clinic'; service date 2024-06-02",
+        "expectedSummary": "Claims differing in any one of the four duplicate-key fields are accepted, confirming duplicate detection requires all four to match.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Claims",
+        "tags": [
+          "duplicate",
+          "negative",
+          "claims"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "decision_table",
+          "equivalence_partitioning"
+        ]
+      }
+    ]
+  },
+  "normalizedOutput": {
+    "drafts": [
+      {
+        "title": "Auto-approval of claim at $500 boundary with valid itemized receipt and active policy",
+        "preconditions": "Policyholder has an active policy. Claim service date is within 90 days of submission. A valid itemized receipt is attached. No duplicate claim exists for same policy/service date/provider/amount.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in to portal as the policyholder and start a new medical claim.\",\"expectedResult\":\"New claim form is displayed.\"},{\"stepNumber\":2,\"action\":\"Enter claim amount of $500.00, service date within 90 days, provider details, and attach a valid itemized receipt.\",\"expectedResult\":\"Form accepts all inputs; receipt uploads successfully.\"},{\"stepNumber\":3,\"action\":\"Submit the claim.\",\"expectedResult\":\"Claim is accepted and routed to auto-approval (amount is at the <= $500 boundary).\"},{\"stepNumber\":4,\"action\":\"Check claim status immediately and again after 24h.\",\"expectedResult\":\"Claim status becomes Approved within 24 hours without adjuster review.\"}]",
+        "testData": "Amount = $500.00; service date = today minus 10 days; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "Claim of exactly $500 with valid receipt and active policy is auto-approved within 24h with no adjuster involvement.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "auto-approval",
+          "boundary",
+          "claims"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "use_case_testing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim of $500.01 is routed to Claims Adjuster review instead of auto-approval",
+        "preconditions": "Policyholder has an active policy. Service date within 90 days. Valid itemized receipt attached. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a new claim.\",\"expectedResult\":\"Claim form displayed.\"},{\"stepNumber\":2,\"action\":\"Enter amount $500.01 with valid receipt and service date within 90 days, then submit.\",\"expectedResult\":\"Claim is accepted.\"},{\"stepNumber\":3,\"action\":\"Inspect claim routing/status.\",\"expectedResult\":\"Claim is NOT auto-approved; it is placed in Claims Adjuster review queue.\"},{\"stepNumber\":4,\"action\":\"Log in as Claims Adjuster and open the claim.\",\"expectedResult\":\"Adjuster can view and act on the claim in their review queue.\"}]",
+        "testData": "Amount = $500.01; service date = today minus 5 days; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "A claim just above the $500 threshold bypasses auto-approval and enters Claims Adjuster review.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "boundary",
+          "claims"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim at $5,000 upper boundary requires Claims Adjuster review (not dual approval)",
+        "preconditions": "Active policy. Service date within 90 days. Valid itemized receipt. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a claim for $5,000.00.\",\"expectedResult\":\"Claim form accepts amount.\"},{\"stepNumber\":2,\"action\":\"Attach valid itemized receipt, set service date within 90 days, submit.\",\"expectedResult\":\"Claim is accepted.\"},{\"stepNumber\":3,\"action\":\"Check claim routing.\",\"expectedResult\":\"Claim is routed to Claims Adjuster review (amount is at the <= $5,000 boundary), not to Senior Adjuster/Medical Director dual approval.\"},{\"stepNumber\":4,\"action\":\"Verify no dual-approval task is created.\",\"expectedResult\":\"No Senior Adjuster or Medical Director approval task exists for this claim.\"}]",
+        "testData": "Amount = $5,000.00; service date = today minus 20 days; provider = 'Regional Hospital'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "Exactly $5,000 falls in the single-adjuster review band and does not trigger dual approval.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "boundary",
+          "claims"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "decision_table"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim of $5,000.01 requires Senior Adjuster + Medical Director dual approval",
+        "preconditions": "Active policy. Service date within 90 days. Valid itemized receipt. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a claim for $5,000.01.\",\"expectedResult\":\"Claim form accepts amount.\"},{\"stepNumber\":2,\"action\":\"Attach valid itemized receipt, set service date within 90 days, submit.\",\"expectedResult\":\"Claim is accepted.\"},{\"stepNumber\":3,\"action\":\"Check claim routing and required approvals.\",\"expectedResult\":\"Claim is routed to dual approval requiring both Senior Adjuster and Medical Director.\"},{\"stepNumber\":4,\"action\":\"Approve as Senior Adjuster only, then check status.\",\"expectedResult\":\"Claim remains pending until Medical Director also approves; not approved on single sign-off.\"},{\"stepNumber\":5,\"action\":\"Approve as Medical Director.\",\"expectedResult\":\"With both approvals recorded, claim can proceed to approval.\"}]",
+        "testData": "Amount = $5,000.01; service date = today minus 30 days; provider = 'Regional Hospital'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "Amount just above $5,000 triggers dual approval and requires both approvers before approval.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Claims",
+        "tags": [
+          "dual-approval",
+          "boundary",
+          "claims"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "state_testing",
+          "decision_table"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim submitted 91 days after service date is rejected",
+        "preconditions": "Active policy. Valid itemized receipt. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a claim whose service date is 91 days ago.\",\"expectedResult\":\"Claim form accepts the service date.\"},{\"stepNumber\":2,\"action\":\"Enter amount $200, attach valid receipt, submit.\",\"expectedResult\":\"Submission is processed.\"},{\"stepNumber\":3,\"action\":\"Check claim outcome.\",\"expectedResult\":\"Claim is rejected for exceeding the 90-day submission window; no approval routing occurs.\"},{\"stepNumber\":4,\"action\":\"Verify rejection reason shown to policyholder.\",\"expectedResult\":\"Policyholder sees a clear rejection message referencing the 90-day limit.\"}]",
+        "testData": "Service date = today minus 91 days; amount = $200.00; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "A claim submitted one day past the 90-day window is rejected and never routed for approval.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "timeliness",
+          "boundary",
+          "rejection"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim submitted exactly 90 days after service date is accepted",
+        "preconditions": "Active policy. Valid itemized receipt. No duplicate claim.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and create a claim with service date exactly 90 days ago.\",\"expectedResult\":\"Claim form accepts the service date.\"},{\"stepNumber\":2,\"action\":\"Enter amount $300, attach valid receipt, submit.\",\"expectedResult\":\"Claim is accepted (90-day boundary is inclusive).\"},{\"stepNumber\":3,\"action\":\"Check routing.\",\"expectedResult\":\"Claim is not rejected for timeliness and proceeds to normal approval routing (auto-approval since <= $500).\"}]",
+        "testData": "Service date = today minus 90 days; amount = $300.00; provider = 'City Clinic'; receipt = valid itemized PDF; policy status = Active",
+        "expectedSummary": "A claim at exactly the 90-day boundary is accepted and routed normally.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Claims",
+        "tags": [
+          "timeliness",
+          "boundary",
+          "claims"
+        ],
+        "techniques": [
+          "boundary_value_analysis"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Duplicate claim (same policy, service date, provider, amount) is blocked",
+        "preconditions": "An existing claim already exists for a given policy, service date, provider, and amount.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and submit a claim with policy P, service date D, provider 'City Clinic', amount $450.\",\"expectedResult\":\"First claim is accepted.\"},{\"stepNumber\":2,\"action\":\"Submit a second claim with the identical policy, service date, provider, and amount.\",\"expectedResult\":\"Second submission is blocked as a duplicate; no new claim record is created.\"},{\"stepNumber\":3,\"action\":\"Verify the duplicate-block message and that the original claim is unaffected.\",\"expectedResult\":\"Policyholder sees a duplicate-claim error; original claim remains intact.\"}]",
+        "testData": "Policy = P-1001; service date = 2024-06-01; provider = 'City Clinic'; amount = $450.00 (submitted twice)",
+        "expectedSummary": "A claim matching an existing claim on all four key fields is blocked and not persisted.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "duplicate",
+          "validation",
+          "claims"
+        ],
+        "techniques": [
+          "equivalence_partitioning",
+          "error_guessing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim differing only in amount from an existing claim is not blocked as duplicate",
+        "preconditions": "An existing claim exists for policy P, service date D, provider 'City Clinic', amount $450.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as policyholder and submit a claim with policy P, service date D, provider 'City Clinic', amount $451.\",\"expectedResult\":\"Claim is accepted; not flagged as duplicate because amount differs.\"},{\"stepNumber\":2,\"action\":\"Submit another claim with policy P, service date D, provider 'Other Clinic', amount $450.\",\"expectedResult\":\"Claim is accepted; not flagged as duplicate because provider differs.\"},{\"stepNumber\":3,\"action\":\"Submit another claim with policy P, service date D+1, provider 'City Clinic', amount $450.\",\"expectedResult\":\"Claim is accepted; not flagged as duplicate because service date differs.\"}]",
+        "testData": "Existing: policy P-1001, service date 2024-06-01, provider 'City Clinic', amount $450.00. Variants: amount $451.00; provider 'Other Clinic'; service date 2024-06-02",
+        "expectedSummary": "Claims differing in any one of the four duplicate-key fields are accepted, confirming duplicate detection requires all four to match.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Claims",
+        "tags": [
+          "duplicate",
+          "negative",
+          "claims"
+        ],
+        "techniques": [
+          "decision_table",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      }
+    ],
+    "fallbackFieldsByIndex": [
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "validationResults": {
+    "structuralPassRate": 1,
+    "totalDrafts": 8,
+    "validDraftCount": 8,
+    "invalidDraftIndices": [],
+    "draftErrors": [],
+    "warnings": [],
+    "intraBatchDuplicateCandidates": []
+  },
+  "executionMeta": {
+    "status": "success",
+    "finalAttemptStatus": "success",
+    "failureLayer": null,
+    "infrastructureRetries": 0,
+    "retryEvents": [],
+    "recoveredAfterRetry": false,
+    "latencyMs": 10777,
+    "tokenUsage": {
+      "input": 1228,
+      "output": 2586,
+      "total": 3814,
+      "cached": 1024
+    }
+  },
+  "humanReview": null
+}

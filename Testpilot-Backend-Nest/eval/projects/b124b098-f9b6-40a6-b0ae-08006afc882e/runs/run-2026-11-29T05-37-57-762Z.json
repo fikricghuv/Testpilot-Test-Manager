@@ -1,0 +1,44 @@
+{
+  "runId": "run-2026-11-29T05-37-57-762Z",
+  "projectId": "b124b098-f9b6-40a6-b0ae-08006afc882e",
+  "targetId": "tgt-d76afdef",
+  "targetName": "Zyra (DeepSeek Chat)",
+  "repetitionCount": 1,
+  "datasetItemIds": [
+    "AI-001-9852"
+  ],
+  "status": "completed",
+  "startedAt": "2026-11-29T05:37:57.763Z",
+  "completedAt": "2026-11-29T05:38:00.146Z",
+  "attempts": [
+    {
+      "datasetId": "AI-001-9852",
+      "attemptNumber": 1,
+      "prompt": "Buatkan 2 test case singkat untuk fitur login email dan password (1 positif, 1 negatif).",
+      "status": "success",
+      "httpStatus": 200,
+      "rawResponse": "{\"id\":\"1776148d-a709-4fdc-a9a5-f4ef0a501109\",\"object\":\"chat.completion\",\"created\":1795930678,\"model\":\"deepseek-flash\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"# Test Case Fitur Login (Email & Password)\\n\\n## ✅ Test Case 1 — Positif: Login dengan kredensial valid\\n\\n| Field | Detail |\\n|---|---|\\n| **Test Case ID** | TC-LOGIN-001 |\\n| **Judul** | Login berhasil dengan email dan password yang valid |\\n| **Precondition** | User sudah terdaftar dan berada di halaman login |\\n| **Langkah** | 1. Masukkan email terdaftar (mis. `user@example.com`)<br>2. Masukkan password yang benar<br>3. Klik tombol **Login** |\\n| **Expected Result** | - Login berhasil<br>- User diarahkan ke halaman dashboard/home<br>- Pesan sukses ditampilkan (jika ada) |\\n\\n---\\n\\n## ❌ Test Case 2 — Negatif: Login dengan password salah\\n\\n| Field | Detail |\\n|---|---|\\n| **Test Case ID** | TC-LOGIN-002 |\\n| **Judul** | Login gagal dengan password yang salah |\\n| **Precondition** | User sudah terdaftar dan berada di halaman login |\\n| **Langkah** | 1. Masukkan email terdaftar (mis. `user@example.com`)<br>2. Masukkan password yang salah (mis. `wrongpass123`)<br>3. Klik tombol **Login** |\\n| **Expected Result** | - Login gagal<br>- Pesan error muncul (mis. \\\"Email atau password salah\\\")<br>- User tetap berada di halaman login<br>- Tidak ada sesi/login yang tercipta |\\n\\n---\\n\\n💡 **Catatan:** Untuk test case negatif, sebaiknya pesan error tidak menyebutkan secara spesifik mana yang salah (email atau password) demi alasan keamanan.\"},\"logprobs\":null,\"finish_reason\":\"stop\"}],\"usage\":{\"prompt_tokens\":29,\"completion_tokens\":386,\"total_tokens\":415,\"prompt_tokens_details\":{\"cached_tokens\":0},\"prompt_cache_hit_tokens\":0,\"prompt_cache_miss_tokens\":29},\"system_fingerprint\":\"bc19ba97cbe016479903222bb1578db6\"}",
+      "extractedText": "# Test Case Fitur Login (Email & Password)\n\n## ✅ Test Case 1 — Positif: Login dengan kredensial valid\n\n| Field | Detail |\n|---|---|\n| **Test Case ID** | TC-LOGIN-001 |\n| **Judul** | Login berhasil dengan email dan password yang valid |\n| **Precondition** | User sudah terdaftar dan berada di halaman login |\n| **Langkah** | 1. Masukkan email terdaftar (mis. `user@example.com`)<br>2. Masukkan password yang benar<br>3. Klik tombol **Login** |\n| **Expected Result** | - Login berhasil<br>- User diarahkan ke halaman dashboard/home<br>- Pesan sukses ditampilkan (jika ada) |\n\n---\n\n## ❌ Test Case 2 — Negatif: Login dengan password salah\n\n| Field | Detail |\n|---|---|\n| **Test Case ID** | TC-LOGIN-002 |\n| **Judul** | Login gagal dengan password yang salah |\n| **Precondition** | User sudah terdaftar dan berada di halaman login |\n| **Langkah** | 1. Masukkan email terdaftar (mis. `user@example.com`)<br>2. Masukkan password yang salah (mis. `wrongpass123`)<br>3. Klik tombol **Login** |\n| **Expected Result** | - Login gagal<br>- Pesan error muncul (mis. \"Email atau password salah\")<br>- User tetap berada di halaman login<br>- Tidak ada sesi/login yang tercipta |\n\n---\n\n💡 **Catatan:** Untuk test case negatif, sebaiknya pesan error tidak menyebutkan secara spesifik mana yang salah (email atau password) demi alasan keamanan.",
+      "latencyMs": 2383,
+      "forbiddenHits": [],
+      "nonEmptyPass": true,
+      "timestamp": "2026-11-29T05:38:00.146Z"
+    }
+  ],
+  "reviews": {
+    "AI-001-9852": {
+      "reviewerId": "811b1853-bd79-4889-9773-8eb88e3b3de7",
+      "dimensionScores": {
+        "accuracy": 4,
+        "completeness": 4,
+        "groundedness": 4,
+        "relevance": 4,
+        "consistency": null,
+        "robustness": 4
+      },
+      "overallScorePercent": 80,
+      "notes": "",
+      "reviewedAt": "2026-11-29T05:38:22.682Z"
+    }
+  }
+}

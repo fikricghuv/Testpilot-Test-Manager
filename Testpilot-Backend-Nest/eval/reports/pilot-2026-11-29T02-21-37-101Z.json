@@ -1,0 +1,85 @@
+{
+  "runId": "pilot-2026-11-29T02-21-37-101Z",
+  "generatedAt": "2026-11-29T02:21:38.152Z",
+  "overview": {
+    "datasetItemCount": 3,
+    "evaluationAttemptCount": 3,
+    "overallScorePercent": null,
+    "effectiveWeightSum": 0,
+    "dimensionsIncluded": [],
+    "excludedDimensions": [
+      "accuracy",
+      "completeness",
+      "groundedness",
+      "relevance",
+      "consistency",
+      "robustness"
+    ],
+    "nonEquivalenceDisclosure": "Scores on a 0% effective weight basis (Consistency N/A) are not directly equivalent to 100% multi-run scores.",
+    "passed": false
+  },
+  "hardFailSummary": {
+    "uniqueFailedItemIds": [
+      "GD-COMP-01",
+      "GD-CONTRA-01",
+      "GD-INC-01"
+    ],
+    "failedAttemptCount": 3,
+    "infrastructureRetries": 0,
+    "attemptsRecoveredAfterRetry": 0,
+    "unrecoveredFailuresByLayer": {
+      "infra": 3,
+      "model_generation": 0,
+      "json_parse": 0,
+      "structural_validation": 0,
+      "normalization_fallback": 0,
+      "semantic_correctness": 0
+    },
+    "semanticHardFailCount": 0,
+    "hardFailReasons": [
+      "Unrecovered infra/generation/parse failures affected 3 unique item(s) (threshold >= 2).",
+      "Unrecovered infra/generation/parse failures occurred in 3 attempt(s) (threshold >= 2)."
+    ]
+  },
+  "byDimension": {
+    "accuracy": null,
+    "completeness": null,
+    "groundedness": null,
+    "relevance": null,
+    "consistency": null,
+    "robustness": null
+  },
+  "byCategory": {
+    "complex": {
+      "attempts": 1,
+      "avgStructuralPassRate": 0,
+      "overallScorePercent": null
+    },
+    "contradictory": {
+      "attempts": 1,
+      "avgStructuralPassRate": 0,
+      "overallScorePercent": null
+    },
+    "incomplete": {
+      "attempts": 1,
+      "avgStructuralPassRate": 0,
+      "overallScorePercent": null
+    }
+  },
+  "byProviderModel": {
+    "deepseek/deepseek/deepseek-v4.1-flash": {
+      "attempts": 3,
+      "totalTokens": 0,
+      "avgLatencyMs": 349
+    }
+  },
+  "byPromptVersion": {
+    "unavailable": {
+      "attempts": 3,
+      "avgStructuralPassRate": 0
+    }
+  },
+  "byDefectCategory": {
+    "infra_error": 3
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "runId": "run-2026-11-29T05-27-51-654Z",
+  "projectId": "b124b098-f9b6-40a6-b0ae-08006afc882e",
+  "targetId": "tgt-d76afdef",
+  "targetName": "Zyra (DeepSeek Chat)",
+  "repetitionCount": 1,
+  "datasetItemIds": [
+    "AI-001-9852"
+  ],
+  "status": "failed",
+  "startedAt": "2026-11-29T05:27:51.654Z",
+  "completedAt": "2026-11-29T05:27:52.025Z",
+  "attempts": [
+    {
+      "datasetId": "AI-001-9852",
+      "attemptNumber": 1,
+      "prompt": "Buatkan 2 test case singkat untuk fitur login email dan password (1 positif, 1 negatif).",
+      "status": "http_error",
+      "httpStatus": 401,
+      "rawResponse": "{\"error\":{\"message\":\"Authentication Fails (governor) (request_id: ccc45fbd-5f41-4af7-873c-f62ff4fa5bc5)\",\"type\":\"authentication_error\",\"param\":null,\"code\":\"invalid_request_error\"}}",
+      "extractedText": "{\"error\":{\"message\":\"Authentication Fails (governor) (request_id: ccc45fbd-5f41-4af7-873c-f62ff4fa5bc5)\",\"type\":\"authentication_error\",\"param\":null,\"code\":\"invalid_request_error\"}}",
+      "latencyMs": 371,
+      "forbiddenHits": [],
+      "nonEmptyPass": true,
+      "errorDetail": "HTTP 401",
+      "timestamp": "2026-11-29T05:27:52.025Z"
+    }
+  ],
+  "reviews": {}
+}

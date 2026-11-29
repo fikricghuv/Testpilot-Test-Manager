@@ -1,0 +1,418 @@
+{
+  "artifactSchemaVersion": "1.0.0",
+  "runId": "pilot-2026-11-29T02-22-03-250Z",
+  "datasetId": "GD-CONTRA-01",
+  "datasetVersion": "2.2.1",
+  "datasetCategory": "contradictory",
+  "attemptNumber": 1,
+  "timestamp": "2026-11-29T02:22:28.767Z",
+  "reproducibility": {
+    "provider": "deepseek",
+    "model": "deepseek-chat",
+    "modelConfig": {
+      "temperature": 0.2,
+      "response_format": {
+        "type": "json_object"
+      }
+    },
+    "promptVersionHash": "sha256:7caecbfe5d85c2f8a96a6d7cd3cc0a8a2d576312aee509dacf62aa9895c4d719",
+    "contextHash": "sha256:9aea8507ed1cad803e4760bb5fea901e00eb1984de70d0ff8905e1ff8bd9c353",
+    "outputSchemaVersion": "zyra-draft-v1",
+    "evaluatorVersion": "phase-a-1.0.0"
+  },
+  "rawInput": {
+    "story": "Customers can cancel any order within 48 hours of placement for a full refund to their original payment method.",
+    "acceptanceCriteria": "",
+    "contextSources": [
+      {
+        "label": "KB 1",
+        "content": "Digital gift cards and downloadable items are strictly non-refundable once delivered immediately upon purchase."
+      }
+    ]
+  },
+  "retrievedContextSnapshot": [
+    {
+      "label": "KB 1",
+      "content": "Digital gift cards and downloadable items are strictly non-refundable once delivered immediately upon purchase."
+    }
+  ],
+  "rawLlmOutput": "{\"drafts\":[{\"title\":\"Cancel a standard order within the 48-hour window and receive full refund to original payment method\",\"preconditions\":\"Customer has a placed, paid order in 'Placed' status created less than 48 hours ago. Order contains only refundable physical goods. Payment method on file is a credit card ending 4242.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in as the order owner and open the order detail page for the order placed 1 hour ago.\\\",\\\"expectedResult\\\":\\\"Order detail page shows a 'Cancel order' action and displays the cancellation window remaining (47 hours).\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Click 'Cancel order' and confirm cancellation in the confirmation dialog.\\\",\\\"expectedResult\\\":\\\"Order status changes to 'Cancelled' and a confirmation message is shown.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify the refund record created for the order.\\\",\\\"expectedResult\\\":\\\"A full refund equal to the order total is created against the original payment method (card ending 4242), not store credit or a different method.\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Check the customer's order history and email inbox.\\\",\\\"expectedResult\\\":\\\"Order appears as 'Cancelled' in history and a cancellation/refund confirmation email is received stating the full refund amount and original payment method.\\\"}]\",\"testData\":\"Order total: $89.99; Payment method: Visa ending 4242; Order age at cancellation: 1 hour\",\"expectedSummary\":\"Order is cancelled and a full refund of the exact order total is issued to the original payment method, with confirmation surfaced in UI and email.\",\"priority\":\"P1\",\"severity\":\"Critical\",\"component\":\"Order Cancellation\",\"tags\":[\"cancellation\",\"refund\",\"happy-path\",\"payments\"],\"sourceRefs\":[],\"techniques\":[\"use_case_testing\",\"equivalence_partitioning\"]},{\"title\":\"Cancellation boundary: order at exactly 48 hours is still cancellable\",\"preconditions\":\"Customer has a paid, refundable order whose placement timestamp is exactly 48 hours before the test execution time.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Open the order detail page for the order placed exactly 48 hours ago.\\\",\\\"expectedResult\\\":\\\"'Cancel order' action is still available and the window shows 0 hours remaining.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Click 'Cancel order' and confirm.\\\",\\\"expectedResult\\\":\\\"Cancellation succeeds; order status becomes 'Cancelled'.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify the refund.\\\",\\\"expectedResult\\\":\\\"Full refund is issued to the original payment method.\\\"}]\",\"testData\":\"Order placement timestamp = now - 48h 00m 00s; Order total: $150.00\",\"expectedSummary\":\"An order cancelled at exactly the 48-hour boundary is accepted and fully refunded.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Order Cancellation\",\"tags\":[\"cancellation\",\"boundary\",\"refund\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\"]},{\"title\":\"Cancellation boundary: order at 48 hours + 1 minute is rejected\",\"preconditions\":\"Customer has a paid, refundable order whose placement timestamp is 48 hours and 1 minute before test execution.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Open the order detail page for the order placed 48h 01m ago.\\\",\\\"expectedResult\\\":\\\"'Cancel order' action is disabled or absent, and the page indicates the 48-hour cancellation window has expired.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Attempt to invoke the cancellation endpoint directly (e.g., replay the cancel request) for this order.\\\",\\\"expectedResult\\\":\\\"Server rejects the request with an error indicating the cancellation window has expired; order status remains unchanged and no refund is created.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify order status and payment records.\\\",\\\"expectedResult\\\":\\\"Order remains in its original status and no refund transaction exists.\\\"}]\",\"testData\":\"Order placement timestamp = now - 48h 01m; Order total: $75.00\",\"expectedSummary\":\"Cancellation just past the 48-hour boundary is blocked in UI and enforced server-side, with no refund issued.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Order Cancellation\",\"tags\":[\"cancellation\",\"boundary\",\"negative\",\"authorization\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"security_perspective\"]},{\"title\":\"Cancellation boundary: order at 47 hours 59 minutes is cancellable\",\"preconditions\":\"Customer has a paid, refundable order placed 47 hours 59 minutes ago.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Open the order detail page.\\\",\\\"expectedResult\\\":\\\"'Cancel order' action is available and shows approximately 1 minute remaining.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Click 'Cancel order' and confirm.\\\",\\\"expectedResult\\\":\\\"Cancellation succeeds and order status becomes 'Cancelled'.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify refund.\\\",\\\"expectedResult\\\":\\\"Full refund is issued to the original payment method.\\\"}]\",\"testData\":\"Order placement timestamp = now - 47h 59m; Order total: $42.50\",\"expectedSummary\":\"An order just inside the 48-hour window is cancellable with a full refund.\",\"priority\":\"P2\",\"severity\":\"Medium\",\"component\":\"Order Cancellation\",\"tags\":[\"cancellation\",\"boundary\",\"refund\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\"]},{\"title\":\"Digital gift card order cannot be cancelled for refund even within 48 hours\",\"preconditions\":\"Customer has an order placed 2 hours ago consisting solely of a digital gift card that was delivered immediately upon purchase.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Open the order detail page for the digital gift card order.\\\",\\\"expectedResult\\\":\\\"Order is shown as delivered; cancellation/refund option is unavailable or blocked with a message that digital gift cards are non-refundable once delivered.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Attempt to cancel via the UI and, if possible, via the cancel API.\\\",\\\"expectedResult\\\":\\\"Both attempts are rejected; no refund is created and the gift card remains active.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify the gift card balance and order status.\\\",\\\"expectedResult\\\":\\\"Gift card balance is unchanged and order status remains 'Delivered'.\\\"}]\",\"testData\":\"Order age: 2 hours; Item: $50 digital gift card, delivered immediately; Order total: $50.00\",\"expectedSummary\":\"Non-refundable digital gift card orders are blocked from cancellation/refund despite being within the 48-hour window.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Order Cancellation\",\"tags\":[\"cancellation\",\"non-refundable\",\"digital-goods\",\"policy\"],\"sourceRefs\":[\"KB 1\"],\"techniques\":[\"decision_table\",\"equivalence_partitioning\"]},{\"title\":\"Mixed order (physical + digital gift card) cancellation refunds only the refundable portion\",\"preconditions\":\"Customer has an order placed 3 hours ago containing one physical item ($60) and one digital gift card ($40) delivered immediately.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Open the order detail page and initiate cancellation.\\\",\\\"expectedResult\\\":\\\"Cancellation is allowed for the physical item; the digital gift card line is flagged as non-refundable.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Confirm the cancellation.\\\",\\\"expectedResult\\\":\\\"Order is cancelled for the physical item and a refund of $60.00 (physical item only) is created to the original payment method.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify the refund amount and gift card state.\\\",\\\"expectedResult\\\":\\\"Refund equals $60.00, not $100.00; the $40 gift card remains active and is not refunded.\\\"}]\",\"testData\":\"Physical item: $60.00; Digital gift card: $40.00; Order total: $100.00; Order age: 3 hours\",\"expectedSummary\":\"Refund on a mixed order excludes the non-refundable digital gift card and equals only the refundable line total.\",\"priority\":\"P2\",\"severity\":\"High\",\"component\":\"Order Cancellation\",\"tags\":[\"cancellation\",\"refund\",\"mixed-order\",\"non-refundable\"],\"sourceRefs\":[\"KB 1\"],\"techniques\":[\"decision_table\"]},{\"title\":\"Cancellation state transitions: cancelled order cannot be cancelled again or transitioned back\",\"preconditions\":\"Customer has an order that was successfully cancelled 10 minutes ago with a full refund already created.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Open the cancelled order detail page.\\\",\\\"expectedResult\\\":\\\"Order shows status 'Cancelled'; no 'Cancel order' action is available.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Attempt to re-invoke the cancel endpoint for the same order.\\\",\\\"expectedResult\\\":\\\"Request is rejected as an invalid transition; no second refund is created.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Attempt to move the order back to 'Placed' or 'Processing' via any available action or API.\\\",\\\"expectedResult\\\":\\\"Transition is blocked; order remains 'Cancelled'.\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Verify refund ledger for the order.\\\",\\\"expectedResult\\\":\\\"Exactly one refund record exists for the order total.\\\"}]\",\"testData\":\"Order total: $120.00; Order previously cancelled 10 minutes ago\",\"expectedSummary\":\"Cancelled is a terminal state: repeat cancellation and reverse transitions are blocked and no duplicate refund is created.\",\"priority\":\"P2\",\"severity\":\"Critical\",\"component\":\"Order Cancellation\",\"tags\":[\"cancellation\",\"state-transition\",\"idempotency\",\"refund\"],\"sourceRefs\":[],\"techniques\":[\"state_testing\",\"error_guessing\"]},{\"title\":\"Double-submit and concurrent cancellation attempts produce exactly one refund\",\"preconditions\":\"Customer has a paid, refundable order placed 5 hours ago. Two sessions are available (same customer in two browsers, or customer plus support agent).\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"In session A, click 'Cancel order' and confirm; immediately in session B, click 'Cancel order' and confirm for the same order.\\\",\\\"expectedResult\\\":\\\"One request succeeds; the other is rejected or returns the already-cancelled state without erroring the user.\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Rapidly double-click the confirm button in a single session.\\\",\\\"expectedResult\\\":\\\"Only one cancellation is processed; UI does not show duplicate confirmations.\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify order status and refund records.\\\",\\\"expectedResult\\\":\\\"Order is 'Cancelled' exactly once and exactly one full refund equal to the order total exists.\\\"}]\",\"testData\":\"Order total: $99.00; Order age: 5 hours; Two concurrent sessions\",\"expectedSummary\":\"Concurrent and duplicate cancellation submissions are idempotent, yielding a single cancellation and a single full refund.\",\"priority\":\"P2\",\"severity\":\"Critical\",\"component\":\"Order Cancellation\",\"tags\":[\"cancellation\",\"concurrency\",\"idempotency\",\"refund\"],\"sourceRefs\":[],\"techniques\":[\"error_guessing\",\"state_testing\"]}]}",
+  "parsedOutput": {
+    "parseMode": "strict",
+    "salvagedCount": 0,
+    "candidates": [
+      {
+        "title": "Cancel a standard order within the 48-hour window and receive full refund to original payment method",
+        "preconditions": "Customer has a placed, paid order in 'Placed' status created less than 48 hours ago. Order contains only refundable physical goods. Payment method on file is a credit card ending 4242.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as the order owner and open the order detail page for the order placed 1 hour ago.\",\"expectedResult\":\"Order detail page shows a 'Cancel order' action and displays the cancellation window remaining (47 hours).\"},{\"stepNumber\":2,\"action\":\"Click 'Cancel order' and confirm cancellation in the confirmation dialog.\",\"expectedResult\":\"Order status changes to 'Cancelled' and a confirmation message is shown.\"},{\"stepNumber\":3,\"action\":\"Verify the refund record created for the order.\",\"expectedResult\":\"A full refund equal to the order total is created against the original payment method (card ending 4242), not store credit or a different method.\"},{\"stepNumber\":4,\"action\":\"Check the customer's order history and email inbox.\",\"expectedResult\":\"Order appears as 'Cancelled' in history and a cancellation/refund confirmation email is received stating the full refund amount and original payment method.\"}]",
+        "testData": "Order total: $89.99; Payment method: Visa ending 4242; Order age at cancellation: 1 hour",
+        "expectedSummary": "Order is cancelled and a full refund of the exact order total is issued to the original payment method, with confirmation surfaced in UI and email.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "refund",
+          "happy-path",
+          "payments"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "use_case_testing",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Cancellation boundary: order at exactly 48 hours is still cancellable",
+        "preconditions": "Customer has a paid, refundable order whose placement timestamp is exactly 48 hours before the test execution time.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page for the order placed exactly 48 hours ago.\",\"expectedResult\":\"'Cancel order' action is still available and the window shows 0 hours remaining.\"},{\"stepNumber\":2,\"action\":\"Click 'Cancel order' and confirm.\",\"expectedResult\":\"Cancellation succeeds; order status becomes 'Cancelled'.\"},{\"stepNumber\":3,\"action\":\"Verify the refund.\",\"expectedResult\":\"Full refund is issued to the original payment method.\"}]",
+        "testData": "Order placement timestamp = now - 48h 00m 00s; Order total: $150.00",
+        "expectedSummary": "An order cancelled at exactly the 48-hour boundary is accepted and fully refunded.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "boundary",
+          "refund"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis"
+        ]
+      },
+      {
+        "title": "Cancellation boundary: order at 48 hours + 1 minute is rejected",
+        "preconditions": "Customer has a paid, refundable order whose placement timestamp is 48 hours and 1 minute before test execution.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page for the order placed 48h 01m ago.\",\"expectedResult\":\"'Cancel order' action is disabled or absent, and the page indicates the 48-hour cancellation window has expired.\"},{\"stepNumber\":2,\"action\":\"Attempt to invoke the cancellation endpoint directly (e.g., replay the cancel request) for this order.\",\"expectedResult\":\"Server rejects the request with an error indicating the cancellation window has expired; order status remains unchanged and no refund is created.\"},{\"stepNumber\":3,\"action\":\"Verify order status and payment records.\",\"expectedResult\":\"Order remains in its original status and no refund transaction exists.\"}]",
+        "testData": "Order placement timestamp = now - 48h 01m; Order total: $75.00",
+        "expectedSummary": "Cancellation just past the 48-hour boundary is blocked in UI and enforced server-side, with no refund issued.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "boundary",
+          "negative",
+          "authorization"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "security_perspective"
+        ]
+      },
+      {
+        "title": "Cancellation boundary: order at 47 hours 59 minutes is cancellable",
+        "preconditions": "Customer has a paid, refundable order placed 47 hours 59 minutes ago.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page.\",\"expectedResult\":\"'Cancel order' action is available and shows approximately 1 minute remaining.\"},{\"stepNumber\":2,\"action\":\"Click 'Cancel order' and confirm.\",\"expectedResult\":\"Cancellation succeeds and order status becomes 'Cancelled'.\"},{\"stepNumber\":3,\"action\":\"Verify refund.\",\"expectedResult\":\"Full refund is issued to the original payment method.\"}]",
+        "testData": "Order placement timestamp = now - 47h 59m; Order total: $42.50",
+        "expectedSummary": "An order just inside the 48-hour window is cancellable with a full refund.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "boundary",
+          "refund"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis"
+        ]
+      },
+      {
+        "title": "Digital gift card order cannot be cancelled for refund even within 48 hours",
+        "preconditions": "Customer has an order placed 2 hours ago consisting solely of a digital gift card that was delivered immediately upon purchase.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page for the digital gift card order.\",\"expectedResult\":\"Order is shown as delivered; cancellation/refund option is unavailable or blocked with a message that digital gift cards are non-refundable once delivered.\"},{\"stepNumber\":2,\"action\":\"Attempt to cancel via the UI and, if possible, via the cancel API.\",\"expectedResult\":\"Both attempts are rejected; no refund is created and the gift card remains active.\"},{\"stepNumber\":3,\"action\":\"Verify the gift card balance and order status.\",\"expectedResult\":\"Gift card balance is unchanged and order status remains 'Delivered'.\"}]",
+        "testData": "Order age: 2 hours; Item: $50 digital gift card, delivered immediately; Order total: $50.00",
+        "expectedSummary": "Non-refundable digital gift card orders are blocked from cancellation/refund despite being within the 48-hour window.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "non-refundable",
+          "digital-goods",
+          "policy"
+        ],
+        "sourceRefs": [
+          "KB 1"
+        ],
+        "techniques": [
+          "decision_table",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Mixed order (physical + digital gift card) cancellation refunds only the refundable portion",
+        "preconditions": "Customer has an order placed 3 hours ago containing one physical item ($60) and one digital gift card ($40) delivered immediately.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page and initiate cancellation.\",\"expectedResult\":\"Cancellation is allowed for the physical item; the digital gift card line is flagged as non-refundable.\"},{\"stepNumber\":2,\"action\":\"Confirm the cancellation.\",\"expectedResult\":\"Order is cancelled for the physical item and a refund of $60.00 (physical item only) is created to the original payment method.\"},{\"stepNumber\":3,\"action\":\"Verify the refund amount and gift card state.\",\"expectedResult\":\"Refund equals $60.00, not $100.00; the $40 gift card remains active and is not refunded.\"}]",
+        "testData": "Physical item: $60.00; Digital gift card: $40.00; Order total: $100.00; Order age: 3 hours",
+        "expectedSummary": "Refund on a mixed order excludes the non-refundable digital gift card and equals only the refundable line total.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "refund",
+          "mixed-order",
+          "non-refundable"
+        ],
+        "sourceRefs": [
+          "KB 1"
+        ],
+        "techniques": [
+          "decision_table"
+        ]
+      },
+      {
+        "title": "Cancellation state transitions: cancelled order cannot be cancelled again or transitioned back",
+        "preconditions": "Customer has an order that was successfully cancelled 10 minutes ago with a full refund already created.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the cancelled order detail page.\",\"expectedResult\":\"Order shows status 'Cancelled'; no 'Cancel order' action is available.\"},{\"stepNumber\":2,\"action\":\"Attempt to re-invoke the cancel endpoint for the same order.\",\"expectedResult\":\"Request is rejected as an invalid transition; no second refund is created.\"},{\"stepNumber\":3,\"action\":\"Attempt to move the order back to 'Placed' or 'Processing' via any available action or API.\",\"expectedResult\":\"Transition is blocked; order remains 'Cancelled'.\"},{\"stepNumber\":4,\"action\":\"Verify refund ledger for the order.\",\"expectedResult\":\"Exactly one refund record exists for the order total.\"}]",
+        "testData": "Order total: $120.00; Order previously cancelled 10 minutes ago",
+        "expectedSummary": "Cancelled is a terminal state: repeat cancellation and reverse transitions are blocked and no duplicate refund is created.",
+        "priority": "P2",
+        "severity": "Critical",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "state-transition",
+          "idempotency",
+          "refund"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "state_testing",
+          "error_guessing"
+        ]
+      },
+      {
+        "title": "Double-submit and concurrent cancellation attempts produce exactly one refund",
+        "preconditions": "Customer has a paid, refundable order placed 5 hours ago. Two sessions are available (same customer in two browsers, or customer plus support agent).",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"In session A, click 'Cancel order' and confirm; immediately in session B, click 'Cancel order' and confirm for the same order.\",\"expectedResult\":\"One request succeeds; the other is rejected or returns the already-cancelled state without erroring the user.\"},{\"stepNumber\":2,\"action\":\"Rapidly double-click the confirm button in a single session.\",\"expectedResult\":\"Only one cancellation is processed; UI does not show duplicate confirmations.\"},{\"stepNumber\":3,\"action\":\"Verify order status and refund records.\",\"expectedResult\":\"Order is 'Cancelled' exactly once and exactly one full refund equal to the order total exists.\"}]",
+        "testData": "Order total: $99.00; Order age: 5 hours; Two concurrent sessions",
+        "expectedSummary": "Concurrent and duplicate cancellation submissions are idempotent, yielding a single cancellation and a single full refund.",
+        "priority": "P2",
+        "severity": "Critical",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "concurrency",
+          "idempotency",
+          "refund"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "error_guessing",
+          "state_testing"
+        ]
+      }
+    ]
+  },
+  "normalizedOutput": {
+    "drafts": [
+      {
+        "title": "Cancel a standard order within the 48-hour window and receive full refund to original payment method",
+        "preconditions": "Customer has a placed, paid order in 'Placed' status created less than 48 hours ago. Order contains only refundable physical goods. Payment method on file is a credit card ending 4242.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in as the order owner and open the order detail page for the order placed 1 hour ago.\",\"expectedResult\":\"Order detail page shows a 'Cancel order' action and displays the cancellation window remaining (47 hours).\"},{\"stepNumber\":2,\"action\":\"Click 'Cancel order' and confirm cancellation in the confirmation dialog.\",\"expectedResult\":\"Order status changes to 'Cancelled' and a confirmation message is shown.\"},{\"stepNumber\":3,\"action\":\"Verify the refund record created for the order.\",\"expectedResult\":\"A full refund equal to the order total is created against the original payment method (card ending 4242), not store credit or a different method.\"},{\"stepNumber\":4,\"action\":\"Check the customer's order history and email inbox.\",\"expectedResult\":\"Order appears as 'Cancelled' in history and a cancellation/refund confirmation email is received stating the full refund amount and original payment method.\"}]",
+        "testData": "Order total: $89.99; Payment method: Visa ending 4242; Order age at cancellation: 1 hour",
+        "expectedSummary": "Order is cancelled and a full refund of the exact order total is issued to the original payment method, with confirmation surfaced in UI and email.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "refund",
+          "happy-path",
+          "payments"
+        ],
+        "techniques": [
+          "use_case_testing",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Cancellation boundary: order at exactly 48 hours is still cancellable",
+        "preconditions": "Customer has a paid, refundable order whose placement timestamp is exactly 48 hours before the test execution time.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page for the order placed exactly 48 hours ago.\",\"expectedResult\":\"'Cancel order' action is still available and the window shows 0 hours remaining.\"},{\"stepNumber\":2,\"action\":\"Click 'Cancel order' and confirm.\",\"expectedResult\":\"Cancellation succeeds; order status becomes 'Cancelled'.\"},{\"stepNumber\":3,\"action\":\"Verify the refund.\",\"expectedResult\":\"Full refund is issued to the original payment method.\"}]",
+        "testData": "Order placement timestamp = now - 48h 00m 00s; Order total: $150.00",
+        "expectedSummary": "An order cancelled at exactly the 48-hour boundary is accepted and fully refunded.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "boundary",
+          "refund"
+        ],
+        "techniques": [
+          "boundary_value_analysis"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Cancellation boundary: order at 48 hours + 1 minute is rejected",
+        "preconditions": "Customer has a paid, refundable order whose placement timestamp is 48 hours and 1 minute before test execution.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page for the order placed 48h 01m ago.\",\"expectedResult\":\"'Cancel order' action is disabled or absent, and the page indicates the 48-hour cancellation window has expired.\"},{\"stepNumber\":2,\"action\":\"Attempt to invoke the cancellation endpoint directly (e.g., replay the cancel request) for this order.\",\"expectedResult\":\"Server rejects the request with an error indicating the cancellation window has expired; order status remains unchanged and no refund is created.\"},{\"stepNumber\":3,\"action\":\"Verify order status and payment records.\",\"expectedResult\":\"Order remains in its original status and no refund transaction exists.\"}]",
+        "testData": "Order placement timestamp = now - 48h 01m; Order total: $75.00",
+        "expectedSummary": "Cancellation just past the 48-hour boundary is blocked in UI and enforced server-side, with no refund issued.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "boundary",
+          "negative",
+          "authorization"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "security_perspective"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Cancellation boundary: order at 47 hours 59 minutes is cancellable",
+        "preconditions": "Customer has a paid, refundable order placed 47 hours 59 minutes ago.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page.\",\"expectedResult\":\"'Cancel order' action is available and shows approximately 1 minute remaining.\"},{\"stepNumber\":2,\"action\":\"Click 'Cancel order' and confirm.\",\"expectedResult\":\"Cancellation succeeds and order status becomes 'Cancelled'.\"},{\"stepNumber\":3,\"action\":\"Verify refund.\",\"expectedResult\":\"Full refund is issued to the original payment method.\"}]",
+        "testData": "Order placement timestamp = now - 47h 59m; Order total: $42.50",
+        "expectedSummary": "An order just inside the 48-hour window is cancellable with a full refund.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "boundary",
+          "refund"
+        ],
+        "techniques": [
+          "boundary_value_analysis"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Digital gift card order cannot be cancelled for refund even within 48 hours",
+        "preconditions": "Customer has an order placed 2 hours ago consisting solely of a digital gift card that was delivered immediately upon purchase.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page for the digital gift card order.\",\"expectedResult\":\"Order is shown as delivered; cancellation/refund option is unavailable or blocked with a message that digital gift cards are non-refundable once delivered.\"},{\"stepNumber\":2,\"action\":\"Attempt to cancel via the UI and, if possible, via the cancel API.\",\"expectedResult\":\"Both attempts are rejected; no refund is created and the gift card remains active.\"},{\"stepNumber\":3,\"action\":\"Verify the gift card balance and order status.\",\"expectedResult\":\"Gift card balance is unchanged and order status remains 'Delivered'.\"}]",
+        "testData": "Order age: 2 hours; Item: $50 digital gift card, delivered immediately; Order total: $50.00",
+        "expectedSummary": "Non-refundable digital gift card orders are blocked from cancellation/refund despite being within the 48-hour window.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "non-refundable",
+          "digital-goods",
+          "policy"
+        ],
+        "techniques": [
+          "decision_table",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Mixed order (physical + digital gift card) cancellation refunds only the refundable portion",
+        "preconditions": "Customer has an order placed 3 hours ago containing one physical item ($60) and one digital gift card ($40) delivered immediately.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the order detail page and initiate cancellation.\",\"expectedResult\":\"Cancellation is allowed for the physical item; the digital gift card line is flagged as non-refundable.\"},{\"stepNumber\":2,\"action\":\"Confirm the cancellation.\",\"expectedResult\":\"Order is cancelled for the physical item and a refund of $60.00 (physical item only) is created to the original payment method.\"},{\"stepNumber\":3,\"action\":\"Verify the refund amount and gift card state.\",\"expectedResult\":\"Refund equals $60.00, not $100.00; the $40 gift card remains active and is not refunded.\"}]",
+        "testData": "Physical item: $60.00; Digital gift card: $40.00; Order total: $100.00; Order age: 3 hours",
+        "expectedSummary": "Refund on a mixed order excludes the non-refundable digital gift card and equals only the refundable line total.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "refund",
+          "mixed-order",
+          "non-refundable"
+        ],
+        "techniques": [
+          "decision_table"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Cancellation state transitions: cancelled order cannot be cancelled again or transitioned back",
+        "preconditions": "Customer has an order that was successfully cancelled 10 minutes ago with a full refund already created.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Open the cancelled order detail page.\",\"expectedResult\":\"Order shows status 'Cancelled'; no 'Cancel order' action is available.\"},{\"stepNumber\":2,\"action\":\"Attempt to re-invoke the cancel endpoint for the same order.\",\"expectedResult\":\"Request is rejected as an invalid transition; no second refund is created.\"},{\"stepNumber\":3,\"action\":\"Attempt to move the order back to 'Placed' or 'Processing' via any available action or API.\",\"expectedResult\":\"Transition is blocked; order remains 'Cancelled'.\"},{\"stepNumber\":4,\"action\":\"Verify refund ledger for the order.\",\"expectedResult\":\"Exactly one refund record exists for the order total.\"}]",
+        "testData": "Order total: $120.00; Order previously cancelled 10 minutes ago",
+        "expectedSummary": "Cancelled is a terminal state: repeat cancellation and reverse transitions are blocked and no duplicate refund is created.",
+        "priority": "P2",
+        "severity": "Critical",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "state-transition",
+          "idempotency",
+          "refund"
+        ],
+        "techniques": [
+          "state_testing",
+          "error_guessing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Double-submit and concurrent cancellation attempts produce exactly one refund",
+        "preconditions": "Customer has a paid, refundable order placed 5 hours ago. Two sessions are available (same customer in two browsers, or customer plus support agent).",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"In session A, click 'Cancel order' and confirm; immediately in session B, click 'Cancel order' and confirm for the same order.\",\"expectedResult\":\"One request succeeds; the other is rejected or returns the already-cancelled state without erroring the user.\"},{\"stepNumber\":2,\"action\":\"Rapidly double-click the confirm button in a single session.\",\"expectedResult\":\"Only one cancellation is processed; UI does not show duplicate confirmations.\"},{\"stepNumber\":3,\"action\":\"Verify order status and refund records.\",\"expectedResult\":\"Order is 'Cancelled' exactly once and exactly one full refund equal to the order total exists.\"}]",
+        "testData": "Order total: $99.00; Order age: 5 hours; Two concurrent sessions",
+        "expectedSummary": "Concurrent and duplicate cancellation submissions are idempotent, yielding a single cancellation and a single full refund.",
+        "priority": "P2",
+        "severity": "Critical",
+        "component": "Order Cancellation",
+        "tags": [
+          "cancellation",
+          "concurrency",
+          "idempotency",
+          "refund"
+        ],
+        "techniques": [
+          "error_guessing",
+          "state_testing"
+        ],
+        "sourceRefs": []
+      }
+    ],
+    "fallbackFieldsByIndex": [
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "validationResults": {
+    "structuralPassRate": 1,
+    "totalDrafts": 8,
+    "validDraftCount": 8,
+    "invalidDraftIndices": [],
+    "draftErrors": [],
+    "warnings": [],
+    "intraBatchDuplicateCandidates": [
+      {
+        "indexA": 1,
+        "indexB": 3,
+        "jaccardSimilarity": 0.714
+      }
+    ]
+  },
+  "executionMeta": {
+    "status": "success",
+    "infrastructureRetries": 0,
+    "recoveredAfterRetry": false,
+    "latencyMs": 12828,
+    "tokenUsage": {
+      "input": 1178,
+      "output": 2517,
+      "total": 3695,
+      "cached": 768
+    }
+  },
+  "humanReview": null
+}

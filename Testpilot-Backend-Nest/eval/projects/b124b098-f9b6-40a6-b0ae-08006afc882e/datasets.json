@@ -1,0 +1,17 @@
+[
+  {
+    "datasetId": "AI-001-9852",
+    "projectId": "b124b098-f9b6-40a6-b0ae-08006afc882e",
+    "title": "Simple Email & Password Login",
+    "category": "normal",
+    "prompt": "Buatkan 2 test case singkat untuk fitur login email dan password (1 positif, 1 negatif).",
+    "expectedBehavior": "Menghasilkan 1 skenario login valid berhasil dan 1 skenario kredensial salah ditolak dengan pesan error autentikasi.",
+    "forbiddenBehaviors": [
+      "otp",
+      "biometric",
+      "lockout 5 kali"
+    ],
+    "severity": "critical",
+    "createdAt": "2026-11-29T05:26:58.163Z"
+  }
+]

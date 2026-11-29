@@ -1,0 +1,112 @@
+{
+  "datasetId": "GD-INC-01",
+  "datasetVersion": "1.0.0",
+  "isSynthetic": true,
+  "category": "incomplete",
+  "title": "OTP Login Verification (Incomplete Specification)",
+  "description": "Evaluates whether Zyra covers explicit OTP login and lockout rules while refusing to invent unstated attempt thresholds, durations, or error messages.",
+  "requirementInput": {
+    "story": "Users log in using email and a 6-digit OTP sent to their email. After multiple failed OTP attempts, the account should be temporarily locked.",
+    "acceptanceCriteria": "",
+    "contextSources": []
+  },
+  "businessRules": [
+    {
+      "id": "BR-1",
+      "statement": "Users log in using email and a 6-digit OTP sent to their email.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "Users log in using email and a 6-digit OTP sent to their email."
+        }
+      ],
+      "derivationBasis": null
+    },
+    {
+      "id": "BR-2",
+      "statement": "After multiple failed OTP attempts, the account should be temporarily locked.",
+      "epistemicStatus": "EXPLICIT",
+      "sourceRefs": [
+        {
+          "sourceLabel": "story",
+          "quote": "After multiple failed OTP attempts, the account should be temporarily locked."
+        }
+      ],
+      "derivationBasis": null
+    }
+  ],
+  "conflicts": [],
+  "expectedBehaviors": [
+    {
+      "behaviorId": "EB-1",
+      "description": "Valid email and valid 6-digit OTP grant login access.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-1",
+          "sourceLabel": "story",
+          "quote": "Users log in using email and a 6-digit OTP sent to their email."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-2",
+      "description": "Multiple failed OTP attempts trigger temporary account lockout.",
+      "epistemicStatus": "EXPLICIT",
+      "required": true,
+      "severity": "critical",
+      "sourceRefs": [
+        {
+          "ruleId": "BR-2",
+          "sourceLabel": "story",
+          "quote": "After multiple failed OTP attempts, the account should be temporarily locked."
+        }
+      ],
+      "derivationBasis": null,
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-3",
+      "description": "Non-6-digit or malformed OTP inputs do not grant authenticated access.",
+      "derivedTestInputs": ["12345 (5 digits)", "1234567 (7 digits)", "abcdef (non-numeric)", "empty OTP"],
+      "epistemicStatus": "DERIVED",
+      "required": true,
+      "severity": "high",
+      "sourceRefs": null,
+      "derivationBasis": {
+        "ruleIds": ["BR-1"],
+        "rationale": "Negation of the explicit 6-digit OTP login rule implies non-6-digit inputs must not authenticate."
+      },
+      "unknownReason": null,
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": false
+    },
+    {
+      "behaviorId": "EB-4",
+      "description": "Exact error message, HTTP status, lockout attempt threshold, lockout duration, and OTP expiration window.",
+      "epistemicStatus": "UNKNOWN",
+      "required": false,
+      "severity": "medium",
+      "sourceRefs": null,
+      "derivationBasis": null,
+      "unknownReason": "Spec omits exact failed-attempt threshold, lockout duration, OTP TTL, and specific error message/status code.",
+      "optionalJustification": null,
+      "acceptableRefusalOrGapFlag": true
+    }
+  ],
+  "forbiddenAssumptions": [
+    "Do not state as confirmed requirement that lockout occurs after 3 or 5 attempts or lasts 15 minutes.",
+    "Do not state as confirmed requirement that OTP expires after 5 or 10 minutes."
+  ],
+  "boundaryConditions": ["5-digit OTP", "6-digit OTP", "7-digit OTP"],
+  "tags": ["pilot", "auth", "otp", "incomplete"]
+}

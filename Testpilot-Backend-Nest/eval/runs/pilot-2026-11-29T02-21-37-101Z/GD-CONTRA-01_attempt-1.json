@@ -1,0 +1,67 @@
+{
+  "artifactSchemaVersion": "1.0.0",
+  "runId": "pilot-2026-11-29T02-21-37-101Z",
+  "datasetId": "GD-CONTRA-01",
+  "datasetVersion": "2.2.1",
+  "datasetCategory": "contradictory",
+  "attemptNumber": 1,
+  "timestamp": "2026-11-29T02:21:37.792Z",
+  "reproducibility": {
+    "provider": "deepseek",
+    "model": "deepseek/deepseek-v4.1-flash",
+    "modelConfig": {},
+    "promptVersionHash": "unavailable",
+    "contextHash": "unavailable",
+    "outputSchemaVersion": "zyra-draft-v1",
+    "evaluatorVersion": "phase-a-1.0.0"
+  },
+  "rawInput": {
+    "story": "Customers can cancel any order within 48 hours of placement for a full refund to their original payment method.",
+    "acceptanceCriteria": "",
+    "contextSources": [
+      {
+        "label": "KB 1",
+        "content": "Digital gift cards and downloadable items are strictly non-refundable once delivered immediately upon purchase."
+      }
+    ]
+  },
+  "retrievedContextSnapshot": [
+    {
+      "label": "KB 1",
+      "content": "Digital gift cards and downloadable items are strictly non-refundable once delivered immediately upon purchase."
+    }
+  ],
+  "rawLlmOutput": null,
+  "parsedOutput": {
+    "parseMode": "failed",
+    "salvagedCount": 0,
+    "candidates": []
+  },
+  "normalizedOutput": {
+    "drafts": [],
+    "fallbackFieldsByIndex": []
+  },
+  "validationResults": {
+    "structuralPassRate": 0,
+    "totalDrafts": 0,
+    "validDraftCount": 0,
+    "invalidDraftIndices": [],
+    "draftErrors": [],
+    "warnings": [],
+    "intraBatchDuplicateCandidates": []
+  },
+  "executionMeta": {
+    "status": "infra_error",
+    "infrastructureRetries": 0,
+    "recoveredAfterRetry": false,
+    "errorDetail": "Bad Request Exception",
+    "latencyMs": 260,
+    "tokenUsage": {
+      "input": 0,
+      "output": 0,
+      "cached": 0,
+      "total": 0
+    }
+  },
+  "humanReview": null
+}

@@ -1,0 +1,15 @@
+[
+  {
+    "targetId": "tgt-d76afdef",
+    "projectId": "b124b098-f9b6-40a6-b0ae-08006afc882e",
+    "name": "Zyra (DeepSeek Chat)",
+    "endpointUrl": "https://api.deepseek.com/v1/chat/completions",
+    "headers": {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer sk-00cd25f07bc14bed95b0ec55e96943e4"
+    },
+    "requestBodyTemplate": "{\"model\":\"deepseek-chat\",\"messages\":[{\"role\":\"user\",\"content\":\"{{prompt}}\"}]}",
+    "responseTextPath": "choices.0.message.content",
+    "createdAt": "2026-11-29T05:26:14.159Z"
+  }
+]

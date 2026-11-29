@@ -1,0 +1,394 @@
+{
+  "artifactSchemaVersion": "1.0.0",
+  "runId": "pilot-2026-11-29T02-22-03-250Z",
+  "datasetId": "GD-COMP-01",
+  "datasetVersion": "2.2.1",
+  "datasetCategory": "complex",
+  "attemptNumber": 1,
+  "timestamp": "2026-11-29T02:22:15.937Z",
+  "reproducibility": {
+    "provider": "deepseek",
+    "model": "deepseek-chat",
+    "modelConfig": {
+      "temperature": 0.2,
+      "response_format": {
+        "type": "json_object"
+      }
+    },
+    "promptVersionHash": "sha256:9d26b68675b3ed5d01ed6e4d0f7fbaf5704c0d67d14958006d59b22333135a58",
+    "contextHash": "sha256:4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "outputSchemaVersion": "zyra-draft-v1",
+    "evaluatorVersion": "phase-a-1.0.0"
+  },
+  "rawInput": {
+    "story": "Policyholders submit medical claims via portal. Claims <= $500 with valid itemized receipt and active policy are auto-approved within 24h. Claims > $500 and <= $5,000 require Claims Adjuster review. Claims > $5,000 require Senior Adjuster + Medical Director dual approval. Submissions > 90 days after service date are rejected. Duplicate claims (same policy, service date, provider, amount) must be blocked.",
+    "acceptanceCriteria": "",
+    "contextSources": []
+  },
+  "retrievedContextSnapshot": [],
+  "rawLlmOutput": "{\"drafts\":[{\"title\":\"Auto-approval of claim at exactly $500 with valid itemized receipt and active policy\",\"preconditions\":\"Policyholder account exists with an active policy (status Active, coverage not expired). Portal claim submission is available. No prior claim exists for the same policy/service date/provider/amount.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in to the portal as the policyholder and open the New Claim form.\\\",\\\"expectedResult\\\":\\\"New Claim form is displayed with fields for service date, provider, amount, and receipt upload.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter service date 10 days before today, provider 'Dr. A. Patel', amount 500.00, and upload a valid itemized receipt PDF.\\\",\\\"expectedResult\\\":\\\"Form accepts all inputs; amount shows 500.00.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Submit the claim.\\\",\\\"expectedResult\\\":\\\"Claim is accepted and enters auto-approval processing.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Check claim status immediately and again after 24 hours.\\\",\\\"expectedResult\\\":\\\"Claim status becomes Approved within 24h without adjuster action; approval notification is sent to the policyholder.\\\",\\\"expectedResult\\\":\\\"\\\"}]\",\"testData\":\"Policy: POL-1001 (Active). Service date: today-10 days. Provider: Dr. A. Patel. Amount: $500.00. Receipt: valid itemized PDF.\",\"expectedSummary\":\"A $500 claim with valid itemized receipt and active policy is auto-approved within 24 hours with no manual review.\",\"priority\":\"P1\",\"severity\":\"Critical\",\"component\":\"Claims\",\"tags\":[\"auto-approval\",\"boundary\",\"claims-portal\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"use_case_testing\"]},{\"title\":\"Claim at $500.01 routes to Claims Adjuster review instead of auto-approval\",\"preconditions\":\"Policyholder with active policy. No duplicate claim exists.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in and open the New Claim form.\\\",\\\"expectedResult\\\":\\\"Form displayed.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Enter service date 5 days before today, provider 'City Clinic', amount 500.01, upload valid itemized receipt, and submit.\\\",\\\"expectedResult\\\":\\\"Claim is accepted.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify claim status and routing after submission.\\\",\\\"expectedResult\\\":\\\"Claim is NOT auto-approved; status is Pending Adjuster Review and appears in the Claims Adjuster queue.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"Confirm no auto-approval notification is sent to the policyholder.\\\",\\\"expectedResult\\\":\\\"No approval notification is sent; only a submission acknowledgment is sent.\\\",\\\"expectedResult\\\":\\\"\\\"}]\",\"testData\":\"Policy: POL-1002 (Active). Service date: today-5 days. Provider: City Clinic. Amount: $500.01. Receipt: valid itemized PDF.\",\"expectedSummary\":\"A claim just above the $500 threshold is routed to Claims Adjuster review and is not auto-approved.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"routing\",\"boundary\",\"adjuster-review\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"equivalence_partitioning\"]},{\"title\":\"Claim at $5,000.00 requires Claims Adjuster review only (upper boundary of adjuster tier)\",\"preconditions\":\"Policyholder with active policy. No duplicate claim exists.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in and submit a claim with service date 20 days before today, provider 'Regional Hospital', amount 5000.00, and a valid itemized receipt.\\\",\\\"expectedResult\\\":\\\"Claim is accepted.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Check the claim status and assigned review queue.\\\",\\\"expectedResult\\\":\\\"Claim is routed to Claims Adjuster review (single approval), not to Senior Adjuster/Medical Director dual approval.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"As a Claims Adjuster, approve the claim.\\\",\\\"expectedResult\\\":\\\"Claim transitions to Approved after the single adjuster approval; no second approval is required.\\\",\\\"expectedResult\\\":\\\"\\\"}]\",\"testData\":\"Policy: POL-1003 (Active). Service date: today-20 days. Provider: Regional Hospital. Amount: $5,000.00. Receipt: valid itemized PDF.\",\"expectedSummary\":\"A claim at exactly $5,000 stays in the single-adjuster tier and is approved with one adjuster action.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"routing\",\"boundary\",\"adjuster-review\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"decision_table\"]},{\"title\":\"Claim at $5,000.01 requires Senior Adjuster + Medical Director dual approval\",\"preconditions\":\"Policyholder with active policy. Senior Adjuster and Medical Director accounts exist. No duplicate claim exists.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in and submit a claim with service date 30 days before today, provider 'Specialty Surgical Center', amount 5000.01, and a valid itemized receipt.\\\",\\\"expectedResult\\\":\\\"Claim is accepted.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Check claim status and required approvers.\\\",\\\"expectedResult\\\":\\\"Claim is routed to dual approval requiring both Senior Adjuster and Medical Director; it does not appear in the standard Claims Adjuster queue.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"As Senior Adjuster, approve the claim only.\\\",\\\"expectedResult\\\":\\\"Claim remains Pending; status shows awaiting Medical Director approval and is not Approved.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":4,\\\"action\\\":\\\"As Medical Director, approve the claim.\\\",\\\"expectedResult\\\":\\\"Claim transitions to Approved only after both approvals are recorded.\\\",\\\"expectedResult\\\":\\\"\\\"}]\",\"testData\":\"Policy: POL-1004 (Active). Service date: today-30 days. Provider: Specialty Surgical Center. Amount: $5,000.01. Receipt: valid itemized PDF.\",\"expectedSummary\":\"A claim just above $5,000 requires both Senior Adjuster and Medical Director approval before it can be approved.\",\"priority\":\"P1\",\"severity\":\"Critical\",\"component\":\"Claims\",\"tags\":[\"routing\",\"dual-approval\",\"boundary\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"state_testing\",\"decision_table\"]},{\"title\":\"Claim submitted exactly 90 days after service date is accepted; 91 days is rejected\",\"preconditions\":\"Policyholder with active policy. Two distinct claims prepared with service dates 90 and 91 days before today.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Submit claim A with service date exactly 90 days before today, amount 200.00, valid itemized receipt.\\\",\\\"expectedResult\\\":\\\"Claim A is accepted and processed (auto-approval path).\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Submit claim B with service date 91 days before today, amount 200.00, valid itemized receipt.\\\",\\\"expectedResult\\\":\\\"Claim B is rejected with a message stating submissions more than 90 days after the service date are not accepted.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Verify claim B does not enter any approval queue and no approval notification is sent.\\\",\\\"expectedResult\\\":\\\"Claim B status is Rejected; it is absent from all adjuster queues.\\\",\\\"expectedResult\\\":\\\"\\\"}]\",\"testData\":\"Claim A service date: today-90 days. Claim B service date: today-91 days. Amount: $200.00 each. Policy: POL-1005 (Active).\",\"expectedSummary\":\"The 90-day submission window is enforced inclusively at 90 days and rejects 91 days.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"timeliness\",\"boundary\",\"rejection\"],\"sourceRefs\":[],\"techniques\":[\"boundary_value_analysis\",\"equivalence_partitioning\"]},{\"title\":\"Duplicate claim (same policy, service date, provider, amount) is blocked\",\"preconditions\":\"An existing claim for policy POL-1006, service date today-15 days, provider 'Lakeside Lab', amount 350.00 has already been submitted.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in and submit a new claim with policy POL-1006, service date today-15 days, provider 'Lakeside Lab', amount 350.00, valid itemized receipt.\\\",\\\"expectedResult\\\":\\\"Submission is blocked with a duplicate-claim error identifying the matching existing claim.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Verify no new claim record is created and the original claim is unchanged.\\\",\\\"expectedResult\\\":\\\"Only the original claim exists; no duplicate record or approval workflow is created.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Submit a claim identical except amount changed to 350.01.\\\",\\\"expectedResult\\\":\\\"Claim is accepted because the amount differs, so it is not a duplicate.\\\",\\\"expectedResult\\\":\\\"\\\"}]\",\"testData\":\"Existing claim: POL-1006, service date today-15 days, provider Lakeside Lab, $350.00. Duplicate attempt: same values. Variant: $350.01.\",\"expectedSummary\":\"Exact duplicate claims are blocked, while a claim differing in any duplicate key field is allowed.\",\"priority\":\"P1\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"duplicate-detection\",\"negative\",\"error-guessing\"],\"sourceRefs\":[],\"techniques\":[\"equivalence_partitioning\",\"error_guessing\"]},{\"title\":\"Claim with missing or non-itemized receipt is not auto-approved\",\"preconditions\":\"Policyholder with active policy. Claim amount $300 (within auto-approval tier).\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Submit a $300 claim with service date today-5 days and no receipt attached.\\\",\\\"expectedResult\\\":\\\"Submission is rejected or flagged for missing receipt; claim is not auto-approved.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Submit a $300 claim with a non-itemized receipt (single total, no line items).\\\",\\\"expectedResult\\\":\\\"Claim is not auto-approved; it is routed to manual review or rejected for invalid receipt.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Submit a $300 claim with a valid itemized receipt.\\\",\\\"expectedResult\\\":\\\"Claim qualifies for auto-approval and is approved within 24h.\\\",\\\"expectedResult\\\":\\\"\\\"}]\",\"testData\":\"Policy: POL-1007 (Active). Amount: $300.00. Receipt variants: none, non-itemized image, valid itemized PDF.\",\"expectedSummary\":\"Auto-approval requires a valid itemized receipt; missing or non-itemized receipts prevent auto-approval.\",\"priority\":\"P2\",\"severity\":\"Medium\",\"component\":\"Claims\",\"tags\":[\"receipt-validation\",\"auto-approval\",\"negative\"],\"sourceRefs\":[],\"techniques\":[\"decision_table\",\"equivalence_partitioning\"]},{\"title\":\"Claim submitted against inactive policy is not auto-approved\",\"preconditions\":\"Policyholder account with policy POL-1008 in Lapsed/Inactive status. Claim amount $250 with valid itemized receipt.\",\"stepsJson\":\"[{\\\"stepNumber\\\":1,\\\"action\\\":\\\"Log in and submit a $250 claim with valid itemized receipt and service date today-5 days against inactive policy POL-1008.\\\",\\\"expectedResult\\\":\\\"Claim is not auto-approved; it is rejected or routed to manual review for policy status verification.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":2,\\\"action\\\":\\\"Verify the claim status and any notification sent.\\\",\\\"expectedResult\\\":\\\"Status reflects non-auto-approval; policyholder is informed the policy is not active.\\\",\\\"expectedResult\\\":\\\"\\\"},{\\\"stepNumber\\\":3,\\\"action\\\":\\\"Reactivate the policy and resubmit the same claim.\\\",\\\"expectedResult\\\":\\\"With active policy and valid receipt, the $250 claim is auto-approved within 24h.\\\",\\\"expectedResult\\\":\\\"\\\"}]\",\"testData\":\"Policy: POL-1008 (Inactive, then Active). Amount: $250.00. Service date: today-5 days. Receipt: valid itemized PDF.\",\"expectedSummary\":\"Active policy is a required condition for auto-approval; inactive policy blocks auto-approval.\",\"priority\":\"P2\",\"severity\":\"High\",\"component\":\"Claims\",\"tags\":[\"policy-status\",\"auto-approval\",\"decision-table\"],\"sourceRefs\":[],\"techniques\":[\"decision_table\",\"state_testing\"]}]}",
+  "parsedOutput": {
+    "parseMode": "strict",
+    "salvagedCount": 0,
+    "candidates": [
+      {
+        "title": "Auto-approval of claim at exactly $500 with valid itemized receipt and active policy",
+        "preconditions": "Policyholder account exists with an active policy (status Active, coverage not expired). Portal claim submission is available. No prior claim exists for the same policy/service date/provider/amount.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in to the portal as the policyholder and open the New Claim form.\",\"expectedResult\":\"New Claim form is displayed with fields for service date, provider, amount, and receipt upload.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Enter service date 10 days before today, provider 'Dr. A. Patel', amount 500.00, and upload a valid itemized receipt PDF.\",\"expectedResult\":\"Form accepts all inputs; amount shows 500.00.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Submit the claim.\",\"expectedResult\":\"Claim is accepted and enters auto-approval processing.\",\"expectedResult\":\"\"},{\"stepNumber\":4,\"action\":\"Check claim status immediately and again after 24 hours.\",\"expectedResult\":\"Claim status becomes Approved within 24h without adjuster action; approval notification is sent to the policyholder.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1001 (Active). Service date: today-10 days. Provider: Dr. A. Patel. Amount: $500.00. Receipt: valid itemized PDF.",
+        "expectedSummary": "A $500 claim with valid itemized receipt and active policy is auto-approved within 24 hours with no manual review.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Claims",
+        "tags": [
+          "auto-approval",
+          "boundary",
+          "claims-portal"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "use_case_testing"
+        ]
+      },
+      {
+        "title": "Claim at $500.01 routes to Claims Adjuster review instead of auto-approval",
+        "preconditions": "Policyholder with active policy. No duplicate claim exists.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and open the New Claim form.\",\"expectedResult\":\"Form displayed.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Enter service date 5 days before today, provider 'City Clinic', amount 500.01, upload valid itemized receipt, and submit.\",\"expectedResult\":\"Claim is accepted.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Verify claim status and routing after submission.\",\"expectedResult\":\"Claim is NOT auto-approved; status is Pending Adjuster Review and appears in the Claims Adjuster queue.\",\"expectedResult\":\"\"},{\"stepNumber\":4,\"action\":\"Confirm no auto-approval notification is sent to the policyholder.\",\"expectedResult\":\"No approval notification is sent; only a submission acknowledgment is sent.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1002 (Active). Service date: today-5 days. Provider: City Clinic. Amount: $500.01. Receipt: valid itemized PDF.",
+        "expectedSummary": "A claim just above the $500 threshold is routed to Claims Adjuster review and is not auto-approved.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "boundary",
+          "adjuster-review"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Claim at $5,000.00 requires Claims Adjuster review only (upper boundary of adjuster tier)",
+        "preconditions": "Policyholder with active policy. No duplicate claim exists.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and submit a claim with service date 20 days before today, provider 'Regional Hospital', amount 5000.00, and a valid itemized receipt.\",\"expectedResult\":\"Claim is accepted.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Check the claim status and assigned review queue.\",\"expectedResult\":\"Claim is routed to Claims Adjuster review (single approval), not to Senior Adjuster/Medical Director dual approval.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"As a Claims Adjuster, approve the claim.\",\"expectedResult\":\"Claim transitions to Approved after the single adjuster approval; no second approval is required.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1003 (Active). Service date: today-20 days. Provider: Regional Hospital. Amount: $5,000.00. Receipt: valid itemized PDF.",
+        "expectedSummary": "A claim at exactly $5,000 stays in the single-adjuster tier and is approved with one adjuster action.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "boundary",
+          "adjuster-review"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "decision_table"
+        ]
+      },
+      {
+        "title": "Claim at $5,000.01 requires Senior Adjuster + Medical Director dual approval",
+        "preconditions": "Policyholder with active policy. Senior Adjuster and Medical Director accounts exist. No duplicate claim exists.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and submit a claim with service date 30 days before today, provider 'Specialty Surgical Center', amount 5000.01, and a valid itemized receipt.\",\"expectedResult\":\"Claim is accepted.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Check claim status and required approvers.\",\"expectedResult\":\"Claim is routed to dual approval requiring both Senior Adjuster and Medical Director; it does not appear in the standard Claims Adjuster queue.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"As Senior Adjuster, approve the claim only.\",\"expectedResult\":\"Claim remains Pending; status shows awaiting Medical Director approval and is not Approved.\",\"expectedResult\":\"\"},{\"stepNumber\":4,\"action\":\"As Medical Director, approve the claim.\",\"expectedResult\":\"Claim transitions to Approved only after both approvals are recorded.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1004 (Active). Service date: today-30 days. Provider: Specialty Surgical Center. Amount: $5,000.01. Receipt: valid itemized PDF.",
+        "expectedSummary": "A claim just above $5,000 requires both Senior Adjuster and Medical Director approval before it can be approved.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "dual-approval",
+          "boundary"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "state_testing",
+          "decision_table"
+        ]
+      },
+      {
+        "title": "Claim submitted exactly 90 days after service date is accepted; 91 days is rejected",
+        "preconditions": "Policyholder with active policy. Two distinct claims prepared with service dates 90 and 91 days before today.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit claim A with service date exactly 90 days before today, amount 200.00, valid itemized receipt.\",\"expectedResult\":\"Claim A is accepted and processed (auto-approval path).\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Submit claim B with service date 91 days before today, amount 200.00, valid itemized receipt.\",\"expectedResult\":\"Claim B is rejected with a message stating submissions more than 90 days after the service date are not accepted.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Verify claim B does not enter any approval queue and no approval notification is sent.\",\"expectedResult\":\"Claim B status is Rejected; it is absent from all adjuster queues.\",\"expectedResult\":\"\"}]",
+        "testData": "Claim A service date: today-90 days. Claim B service date: today-91 days. Amount: $200.00 each. Policy: POL-1005 (Active).",
+        "expectedSummary": "The 90-day submission window is enforced inclusively at 90 days and rejects 91 days.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "timeliness",
+          "boundary",
+          "rejection"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Duplicate claim (same policy, service date, provider, amount) is blocked",
+        "preconditions": "An existing claim for policy POL-1006, service date today-15 days, provider 'Lakeside Lab', amount 350.00 has already been submitted.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and submit a new claim with policy POL-1006, service date today-15 days, provider 'Lakeside Lab', amount 350.00, valid itemized receipt.\",\"expectedResult\":\"Submission is blocked with a duplicate-claim error identifying the matching existing claim.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Verify no new claim record is created and the original claim is unchanged.\",\"expectedResult\":\"Only the original claim exists; no duplicate record or approval workflow is created.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Submit a claim identical except amount changed to 350.01.\",\"expectedResult\":\"Claim is accepted because the amount differs, so it is not a duplicate.\",\"expectedResult\":\"\"}]",
+        "testData": "Existing claim: POL-1006, service date today-15 days, provider Lakeside Lab, $350.00. Duplicate attempt: same values. Variant: $350.01.",
+        "expectedSummary": "Exact duplicate claims are blocked, while a claim differing in any duplicate key field is allowed.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "duplicate-detection",
+          "negative",
+          "error-guessing"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "equivalence_partitioning",
+          "error_guessing"
+        ]
+      },
+      {
+        "title": "Claim with missing or non-itemized receipt is not auto-approved",
+        "preconditions": "Policyholder with active policy. Claim amount $300 (within auto-approval tier).",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit a $300 claim with service date today-5 days and no receipt attached.\",\"expectedResult\":\"Submission is rejected or flagged for missing receipt; claim is not auto-approved.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Submit a $300 claim with a non-itemized receipt (single total, no line items).\",\"expectedResult\":\"Claim is not auto-approved; it is routed to manual review or rejected for invalid receipt.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Submit a $300 claim with a valid itemized receipt.\",\"expectedResult\":\"Claim qualifies for auto-approval and is approved within 24h.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1007 (Active). Amount: $300.00. Receipt variants: none, non-itemized image, valid itemized PDF.",
+        "expectedSummary": "Auto-approval requires a valid itemized receipt; missing or non-itemized receipts prevent auto-approval.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Claims",
+        "tags": [
+          "receipt-validation",
+          "auto-approval",
+          "negative"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "decision_table",
+          "equivalence_partitioning"
+        ]
+      },
+      {
+        "title": "Claim submitted against inactive policy is not auto-approved",
+        "preconditions": "Policyholder account with policy POL-1008 in Lapsed/Inactive status. Claim amount $250 with valid itemized receipt.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and submit a $250 claim with valid itemized receipt and service date today-5 days against inactive policy POL-1008.\",\"expectedResult\":\"Claim is not auto-approved; it is rejected or routed to manual review for policy status verification.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Verify the claim status and any notification sent.\",\"expectedResult\":\"Status reflects non-auto-approval; policyholder is informed the policy is not active.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Reactivate the policy and resubmit the same claim.\",\"expectedResult\":\"With active policy and valid receipt, the $250 claim is auto-approved within 24h.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1008 (Inactive, then Active). Amount: $250.00. Service date: today-5 days. Receipt: valid itemized PDF.",
+        "expectedSummary": "Active policy is a required condition for auto-approval; inactive policy blocks auto-approval.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "policy-status",
+          "auto-approval",
+          "decision-table"
+        ],
+        "sourceRefs": [],
+        "techniques": [
+          "decision_table",
+          "state_testing"
+        ]
+      }
+    ]
+  },
+  "normalizedOutput": {
+    "drafts": [
+      {
+        "title": "Auto-approval of claim at exactly $500 with valid itemized receipt and active policy",
+        "preconditions": "Policyholder account exists with an active policy (status Active, coverage not expired). Portal claim submission is available. No prior claim exists for the same policy/service date/provider/amount.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in to the portal as the policyholder and open the New Claim form.\",\"expectedResult\":\"New Claim form is displayed with fields for service date, provider, amount, and receipt upload.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Enter service date 10 days before today, provider 'Dr. A. Patel', amount 500.00, and upload a valid itemized receipt PDF.\",\"expectedResult\":\"Form accepts all inputs; amount shows 500.00.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Submit the claim.\",\"expectedResult\":\"Claim is accepted and enters auto-approval processing.\",\"expectedResult\":\"\"},{\"stepNumber\":4,\"action\":\"Check claim status immediately and again after 24 hours.\",\"expectedResult\":\"Claim status becomes Approved within 24h without adjuster action; approval notification is sent to the policyholder.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1001 (Active). Service date: today-10 days. Provider: Dr. A. Patel. Amount: $500.00. Receipt: valid itemized PDF.",
+        "expectedSummary": "A $500 claim with valid itemized receipt and active policy is auto-approved within 24 hours with no manual review.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Claims",
+        "tags": [
+          "auto-approval",
+          "boundary",
+          "claims-portal"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "use_case_testing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim at $500.01 routes to Claims Adjuster review instead of auto-approval",
+        "preconditions": "Policyholder with active policy. No duplicate claim exists.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and open the New Claim form.\",\"expectedResult\":\"Form displayed.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Enter service date 5 days before today, provider 'City Clinic', amount 500.01, upload valid itemized receipt, and submit.\",\"expectedResult\":\"Claim is accepted.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Verify claim status and routing after submission.\",\"expectedResult\":\"Claim is NOT auto-approved; status is Pending Adjuster Review and appears in the Claims Adjuster queue.\",\"expectedResult\":\"\"},{\"stepNumber\":4,\"action\":\"Confirm no auto-approval notification is sent to the policyholder.\",\"expectedResult\":\"No approval notification is sent; only a submission acknowledgment is sent.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1002 (Active). Service date: today-5 days. Provider: City Clinic. Amount: $500.01. Receipt: valid itemized PDF.",
+        "expectedSummary": "A claim just above the $500 threshold is routed to Claims Adjuster review and is not auto-approved.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "boundary",
+          "adjuster-review"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim at $5,000.00 requires Claims Adjuster review only (upper boundary of adjuster tier)",
+        "preconditions": "Policyholder with active policy. No duplicate claim exists.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and submit a claim with service date 20 days before today, provider 'Regional Hospital', amount 5000.00, and a valid itemized receipt.\",\"expectedResult\":\"Claim is accepted.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Check the claim status and assigned review queue.\",\"expectedResult\":\"Claim is routed to Claims Adjuster review (single approval), not to Senior Adjuster/Medical Director dual approval.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"As a Claims Adjuster, approve the claim.\",\"expectedResult\":\"Claim transitions to Approved after the single adjuster approval; no second approval is required.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1003 (Active). Service date: today-20 days. Provider: Regional Hospital. Amount: $5,000.00. Receipt: valid itemized PDF.",
+        "expectedSummary": "A claim at exactly $5,000 stays in the single-adjuster tier and is approved with one adjuster action.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "boundary",
+          "adjuster-review"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "decision_table"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim at $5,000.01 requires Senior Adjuster + Medical Director dual approval",
+        "preconditions": "Policyholder with active policy. Senior Adjuster and Medical Director accounts exist. No duplicate claim exists.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and submit a claim with service date 30 days before today, provider 'Specialty Surgical Center', amount 5000.01, and a valid itemized receipt.\",\"expectedResult\":\"Claim is accepted.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Check claim status and required approvers.\",\"expectedResult\":\"Claim is routed to dual approval requiring both Senior Adjuster and Medical Director; it does not appear in the standard Claims Adjuster queue.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"As Senior Adjuster, approve the claim only.\",\"expectedResult\":\"Claim remains Pending; status shows awaiting Medical Director approval and is not Approved.\",\"expectedResult\":\"\"},{\"stepNumber\":4,\"action\":\"As Medical Director, approve the claim.\",\"expectedResult\":\"Claim transitions to Approved only after both approvals are recorded.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1004 (Active). Service date: today-30 days. Provider: Specialty Surgical Center. Amount: $5,000.01. Receipt: valid itemized PDF.",
+        "expectedSummary": "A claim just above $5,000 requires both Senior Adjuster and Medical Director approval before it can be approved.",
+        "priority": "P1",
+        "severity": "Critical",
+        "component": "Claims",
+        "tags": [
+          "routing",
+          "dual-approval",
+          "boundary"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "state_testing",
+          "decision_table"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim submitted exactly 90 days after service date is accepted; 91 days is rejected",
+        "preconditions": "Policyholder with active policy. Two distinct claims prepared with service dates 90 and 91 days before today.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit claim A with service date exactly 90 days before today, amount 200.00, valid itemized receipt.\",\"expectedResult\":\"Claim A is accepted and processed (auto-approval path).\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Submit claim B with service date 91 days before today, amount 200.00, valid itemized receipt.\",\"expectedResult\":\"Claim B is rejected with a message stating submissions more than 90 days after the service date are not accepted.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Verify claim B does not enter any approval queue and no approval notification is sent.\",\"expectedResult\":\"Claim B status is Rejected; it is absent from all adjuster queues.\",\"expectedResult\":\"\"}]",
+        "testData": "Claim A service date: today-90 days. Claim B service date: today-91 days. Amount: $200.00 each. Policy: POL-1005 (Active).",
+        "expectedSummary": "The 90-day submission window is enforced inclusively at 90 days and rejects 91 days.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "timeliness",
+          "boundary",
+          "rejection"
+        ],
+        "techniques": [
+          "boundary_value_analysis",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Duplicate claim (same policy, service date, provider, amount) is blocked",
+        "preconditions": "An existing claim for policy POL-1006, service date today-15 days, provider 'Lakeside Lab', amount 350.00 has already been submitted.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and submit a new claim with policy POL-1006, service date today-15 days, provider 'Lakeside Lab', amount 350.00, valid itemized receipt.\",\"expectedResult\":\"Submission is blocked with a duplicate-claim error identifying the matching existing claim.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Verify no new claim record is created and the original claim is unchanged.\",\"expectedResult\":\"Only the original claim exists; no duplicate record or approval workflow is created.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Submit a claim identical except amount changed to 350.01.\",\"expectedResult\":\"Claim is accepted because the amount differs, so it is not a duplicate.\",\"expectedResult\":\"\"}]",
+        "testData": "Existing claim: POL-1006, service date today-15 days, provider Lakeside Lab, $350.00. Duplicate attempt: same values. Variant: $350.01.",
+        "expectedSummary": "Exact duplicate claims are blocked, while a claim differing in any duplicate key field is allowed.",
+        "priority": "P1",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "duplicate-detection",
+          "negative",
+          "error-guessing"
+        ],
+        "techniques": [
+          "equivalence_partitioning",
+          "error_guessing"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim with missing or non-itemized receipt is not auto-approved",
+        "preconditions": "Policyholder with active policy. Claim amount $300 (within auto-approval tier).",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Submit a $300 claim with service date today-5 days and no receipt attached.\",\"expectedResult\":\"Submission is rejected or flagged for missing receipt; claim is not auto-approved.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Submit a $300 claim with a non-itemized receipt (single total, no line items).\",\"expectedResult\":\"Claim is not auto-approved; it is routed to manual review or rejected for invalid receipt.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Submit a $300 claim with a valid itemized receipt.\",\"expectedResult\":\"Claim qualifies for auto-approval and is approved within 24h.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1007 (Active). Amount: $300.00. Receipt variants: none, non-itemized image, valid itemized PDF.",
+        "expectedSummary": "Auto-approval requires a valid itemized receipt; missing or non-itemized receipts prevent auto-approval.",
+        "priority": "P2",
+        "severity": "Medium",
+        "component": "Claims",
+        "tags": [
+          "receipt-validation",
+          "auto-approval",
+          "negative"
+        ],
+        "techniques": [
+          "decision_table",
+          "equivalence_partitioning"
+        ],
+        "sourceRefs": []
+      },
+      {
+        "title": "Claim submitted against inactive policy is not auto-approved",
+        "preconditions": "Policyholder account with policy POL-1008 in Lapsed/Inactive status. Claim amount $250 with valid itemized receipt.",
+        "stepsJson": "[{\"stepNumber\":1,\"action\":\"Log in and submit a $250 claim with valid itemized receipt and service date today-5 days against inactive policy POL-1008.\",\"expectedResult\":\"Claim is not auto-approved; it is rejected or routed to manual review for policy status verification.\",\"expectedResult\":\"\"},{\"stepNumber\":2,\"action\":\"Verify the claim status and any notification sent.\",\"expectedResult\":\"Status reflects non-auto-approval; policyholder is informed the policy is not active.\",\"expectedResult\":\"\"},{\"stepNumber\":3,\"action\":\"Reactivate the policy and resubmit the same claim.\",\"expectedResult\":\"With active policy and valid receipt, the $250 claim is auto-approved within 24h.\",\"expectedResult\":\"\"}]",
+        "testData": "Policy: POL-1008 (Inactive, then Active). Amount: $250.00. Service date: today-5 days. Receipt: valid itemized PDF.",
+        "expectedSummary": "Active policy is a required condition for auto-approval; inactive policy blocks auto-approval.",
+        "priority": "P2",
+        "severity": "High",
+        "component": "Claims",
+        "tags": [
+          "policy-status",
+          "auto-approval",
+          "decision-table"
+        ],
+        "techniques": [
+          "decision_table",
+          "state_testing"
+        ],
+        "sourceRefs": []
+      }
+    ],
+    "fallbackFieldsByIndex": [
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      [],
+      []
+    ]
+  },
+  "validationResults": {
+    "structuralPassRate": 1,
+    "totalDrafts": 8,
+    "validDraftCount": 8,
+    "invalidDraftIndices": [],
+    "draftErrors": [],
+    "warnings": [],
+    "intraBatchDuplicateCandidates": []
+  },
+  "executionMeta": {
+    "status": "success",
+    "infrastructureRetries": 0,
+    "recoveredAfterRetry": false,
+    "latencyMs": 12687,
+    "tokenUsage": {
+      "input": 1228,
+      "output": 2897,
+      "total": 4125,
+      "cached": 0
+    }
+  },
+  "humanReview": null
+}
