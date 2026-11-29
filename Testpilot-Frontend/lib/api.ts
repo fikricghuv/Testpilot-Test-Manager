@@ -524,6 +524,19 @@ export async function switchWorkspace(id: string): Promise<WorkspaceInfo> {
   });
 }
 
+export interface WorkspaceAiKeyBalanceItem {
+  currency: string;
+  totalBalance: string;
+  grantedBalance: string;
+  toppedUpBalance: string;
+}
+
+export interface WorkspaceAiKeyBalance {
+  available: boolean;
+  balances: WorkspaceAiKeyBalanceItem[];
+  error?: string;
+}
+
 export interface WorkspaceAiKey {
   id: string;
   name: string;
@@ -534,6 +547,7 @@ export interface WorkspaceAiKey {
   authScheme?: string | null;
   active: boolean;
   maskedKey: string;
+  creditBalance?: WorkspaceAiKeyBalance;
   createdAt: string;
   updatedAt: string;
 }
@@ -552,6 +566,12 @@ export interface WorkspaceAiKeysResponse {
 
 export async function listWorkspaceAiKeys(): Promise<WorkspaceAiKeysResponse> {
   return api<WorkspaceAiKeysResponse>("/api/workspace/ai-keys");
+}
+
+export async function getWorkspaceAiKeyBalance(
+  keyId: string
+): Promise<WorkspaceAiKeyBalance & { supported: boolean }> {
+  return api<WorkspaceAiKeyBalance & { supported: boolean }>(`/api/workspace/ai-keys/${keyId}/balance`);
 }
 
 export async function createWorkspaceAiKey(data: {
@@ -1053,6 +1073,7 @@ export interface ZyraCapabilities {
   runOperations: boolean;
   bugOperations: boolean;
   automationOperations: boolean;
+  performanceOperations: boolean;
 }
 
 export interface ZyraAgentState {

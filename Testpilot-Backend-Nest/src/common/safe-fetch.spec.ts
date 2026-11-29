@@ -80,9 +80,14 @@ describe("classifyAddress", () => {
     "fd00:ec2::254",
     "::ffff:169.254.169.254",
     "::ffff:a9fe:a9fe",
-    "::ffff:0.0.0.0"
+    "::ffff:0.0.0.0",
+    "64:ff9b::a9fe:a9fe"
   ])("%s is always blocked", (address) => {
     expect(classifyAddress(address)).toBe("blocked");
+  });
+
+  it("treats NAT64 wrapping a public IPv4 as public", () => {
+    expect(classifyAddress("64:ff9b::3ad:153f")).toBe("public");
   });
 
   it.each(["not-an-ip", "", "999.1.1.1", "1.2.3", "localhost", "example.com"])("treats %j, which is not an address, as blocked rather than public", (value) => {

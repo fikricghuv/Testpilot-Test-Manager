@@ -3,16 +3,28 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { listWorkspaceAiKeys, type WorkspaceAiKey } from "@/lib/api";
-import { Card, PageLoader, StatusChip } from "@/components/ui";
+import { IconRefresh } from "@tabler/icons-react";
+import {
+  getWorkspaceAiKeyBalance,
+  listWorkspaceAiKeys,
+  type WorkspaceAiKey,
+  type WorkspaceAiKeyBalance,
+} from "@/lib/api";
+import { Button, Card, PageLoader, StatusChip } from "@/components/ui";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
+
+function formatBalanceAmount(currency: string, amount: string): string {
+  const symbol = currency === "CNY" ? "¥" : currency === "USD" ? "$" : `${currency} `;
+  return `${symbol}${amount} ${currency}`;
+}
 
 export default function AiProviderDetailsPage() {
   const router = useRouter();
   const { currentUser, workspace } = useAppData();
   const [keys, setKeys] = useState<WorkspaceAiKey[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshingKeyId, setRefreshingKeyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const role = (workspace?.role || "member").toLowerCase();
 
@@ -27,6 +39,31 @@ export default function AiProviderDetailsPage() {
       setLoading(false);
     }
   }, []);
+
+  async function handleRefreshBalance(keyId: string) {
+    setRefreshingKeyId(keyId);
+    try {
+      const balance: WorkspaceAiKeyBalance = await getWorkspaceAiKeyBalance(keyId);
+      setKeys((prev) => prev.map((item) => (item.id === keyId ? { ...item, creditBalance: balance } : item)));
+    } catch (err) {
+      setKeys((prev) =>
+        prev.map((item) =>
+          item.id === keyId
+            ? {
+                ...item,
+                creditBalance: {
+                  available: false,
+                  balances: [],
+                  error: err instanceof Error ? err.message : "Failed to refresh balance",
+                },
+              }
+            : item,
+        ),
+      );
+    } finally {
+      setRefreshingKeyId(null);
+    }
+  }
 
   useEffect(() => {
     if (!currentUser) router.replace("/login");
@@ -86,12 +123,68 @@ export default function AiProviderDetailsPage() {
               </div>
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted-soft)]">API URL</dt>
-                <dd className="mt-1 break-all text-[var(--foreground)]">{key.baseUrl || (key.provider === "anthropic" ? "https://api.anthropic.com/v1/messages" : "https://api.openai.com/v1/chat/completions")}</dd>
+                <dd className="mt-1 break-all text-[var(--foreground)]">
+                  {key.baseUrl ||
+                    (key.provider === "anthropic"
+                      ? "https://api.anthropic.com/v1/messages"
+                      : key.provider === "deepseek"
+                        ? "https://api.deepseek.com/v1/chat/completions"
+                        : "https://api.openai.com/v1/chat/completions")}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted-soft)]">Authentication</dt>
                 <dd className="mt-1 text-[var(--foreground)]">{key.authHeaderName || "Authorization"}: {(key.authScheme || "Bearer") ? `${key.authScheme || "Bearer"} ${key.maskedKey}` : key.maskedKey}</dd>
               </div>
+              {key.provider.toLowerCase() === "deepseek" && (
+                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/50 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <dt className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted-soft)]">
+                      Remaining Credit
+                    </dt>
+                    <div className="flex items-center gap-2">
+                      {key.creditBalance && !key.creditBalance.error && (
+                        <StatusChip tone={key.creditBalance.available ? "success" : "warning"}>
+                          {key.creditBalance.available ? "Available" : "Depleted"}
+                        </StatusChip>
+                      )}
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={refreshingKeyId === key.id}
+                        onClick={() => void handleRefreshBalance(key.id)}
+                        className="!h-7 !px-2 text-xs"
+                      >
+                        <IconRefresh size={13} className={refreshingKeyId === key.id ? "animate-spin" : ""} />
+                        {refreshingKeyId === key.id ? "Checking…" : "Refresh"}
+                      </Button>
+                    </div>
+                  </div>
+                  <dd className="mt-2">
+                    {key.creditBalance?.error ? (
+                      <p className="text-xs text-[var(--error-foreground)]">{key.creditBalance.error}</p>
+                    ) : key.creditBalance?.balances && key.creditBalance.balances.length > 0 ? (
+                      <div className="space-y-1.5">
+                        {key.creditBalance.balances.map((b) => (
+                          <div key={b.currency} className="flex flex-wrap items-baseline justify-between gap-2">
+                            <span className="font-mono text-base font-semibold text-[var(--foreground)]">
+                              {formatBalanceAmount(b.currency, b.totalBalance)}
+                            </span>
+                            <span className="text-xs text-[var(--muted)]">
+                              Topped-up: {b.toppedUpBalance} · Granted: {b.grantedBalance}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-[var(--muted)]">
+                        {key.active ? "Click Refresh to check balance." : "Key is inactive."}
+                      </p>
+                    )}
+                  </dd>
+                </div>
+              )}
             </dl>
           </Card>
         ))}

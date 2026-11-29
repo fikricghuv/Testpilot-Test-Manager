@@ -103,7 +103,7 @@ const LOOPBACK_V6 = blockList([], ["::1/128"]);
 
 export type AddressClass = "public" | "private" | "blocked";
 
-/** Turns `::ffff:a.b.c.d` (and its hex form `::ffff:7f00:1`) back into the IPv4 address it wraps. */
+/** Turns `::ffff:a.b.c.d`, `::ffff:7f00:1`, and NAT64 `64:ff9b::...` back into the IPv4 address it wraps. */
 function unwrapMapped(address: string): string {
   const dotted = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(address);
   if (dotted) return dotted[1];
@@ -111,6 +111,14 @@ function unwrapMapped(address: string): string {
   if (hex) {
     const high = parseInt(hex[1], 16);
     const low = parseInt(hex[2], 16);
+    return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
+  }
+  const nat64Dotted = /^64:ff9b::(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(address);
+  if (nat64Dotted) return nat64Dotted[1];
+  const nat64Hex = /^64:ff9b::([0-9a-f]{1,4})(?::([0-9a-f]{1,4}))?$/i.exec(address);
+  if (nat64Hex) {
+    const high = nat64Hex[2] ? parseInt(nat64Hex[1], 16) : 0;
+    const low = nat64Hex[2] ? parseInt(nat64Hex[2], 16) : parseInt(nat64Hex[1], 16);
     return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
   }
   return address;

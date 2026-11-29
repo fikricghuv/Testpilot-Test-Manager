@@ -44,6 +44,7 @@ const CAPABILITY_META: Record<keyof ZyraCapabilities, { icon: ChipIcon; label: s
   runOperations: { icon: IconPlayerPlay, label: "Run operations" },
   bugOperations: { icon: IconBug, label: "Bug operations" },
   automationOperations: { icon: IconWand, label: "Playwright automation" },
+  performanceOperations: { icon: IconPlayerPlay, label: "k6 performance" },
 };
 
 const futureAgents: Array<{

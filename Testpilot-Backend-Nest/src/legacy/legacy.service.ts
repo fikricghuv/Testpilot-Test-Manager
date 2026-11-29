@@ -43,6 +43,7 @@ import {
 import { ZyraChatSessionService, zyraPublicOptions as zyraPublicOptionsHelper } from "./zyra-chat-session.service";
 import { localizeZyraTaskEntry } from "./zyra-task-activity-ru";
 import { AutomationAgentsService } from "../automation-agents/automation-agents.service";
+import { PerformanceTestsService } from "../performance-tests/performance-tests.service";
 import { ScriptRunnerService } from "../script-runner/script-runner.service";
 import {
   foldRu,
@@ -351,19 +352,22 @@ type ZyraChatDecision = {
   actionType: "answer" | "create" | "update" | "archive" | "suite" | "run" | "bug" | "automation" | "mixed";
   operations: Array<{
     type:
-      | "create"
-      | "update"
-      | "archive"
-      | "create_suite"
-      | "move_to_suite"
-      | "create_run"
-      | "update_run"
-      | "delete_run"
-      | "create_bug"
-      | "update_bug"
-      | "delete_bug"
-      | "generate_script"
-      | "run_script";
+    | "create"
+    | "update"
+    | "archive"
+    | "create_suite"
+    | "move_to_suite"
+    | "create_run"
+    | "update_run"
+    | "delete_run"
+    | "create_bug"
+    | "update_bug"
+    | "delete_bug"
+    | "generate_script"
+    | "run_script"
+    | "create_performance_test"
+    | "run_performance_test"
+    | "analyze_performance_test";
     testcaseId?: string;
     externalId?: string;
     // move_to_suite: testcases to move (by external id and/or internal id), or every existing testcase
@@ -384,10 +388,12 @@ type ZyraChatDecision = {
     bugId?: string;
     bugExternalId?: string;
     bugTitle?: string;
-    // generate_script / run_script target options
+    // generate_script / run_script / performance target options
     targetUrl?: string;
     browser?: string;
     instructions?: string;
+    performanceTestId?: string;
+    performanceTestName?: string;
     draft?: Body;
     fields?: Body;
     reason?: string;
@@ -557,7 +563,7 @@ type ZyraQueryClient = { query: (text: string, values?: unknown[]) => Promise<{ 
 // What the AI router decided this request is (intentFromZyraModelAction). There is no keyword
 // classifier producing these — the model reads the request in the context of the conversation and
 // the project, and the system dispatches on its answer.
-type ZyraChatIntent = "answer" | "example" | "list" | "create" | "update" | "archive" | "suite" | "run" | "bug" | "automation" | "jira_pending_testcases";
+type ZyraChatIntent = "answer" | "example" | "list" | "create" | "update" | "archive" | "suite" | "run" | "bug" | "automation" | "performance" | "jira_pending_testcases";
 
 // Configurable Zyra capabilities (per project, stored under project.settings.zyraAgent.capabilities).
 // All default to enabled so existing projects behave unchanged until a user turns one off.
@@ -569,6 +575,7 @@ type ZyraCapabilities = {
   runOperations: boolean;       // create, update, and delete test runs (cycles)
   bugOperations: boolean;       // create, update, and delete bugs
   automationOperations: boolean; // generate/heal and run Playwright scripts for selected test cases
+  performanceOperations: boolean; // create, run, and analyze Grafana k6 performance tests
 };
 
 type ZyraChatProjectSnapshot = {
@@ -1464,9 +1471,10 @@ export class LegacyService implements OnModuleInit {
     @Inject(forwardRef(() => CustomFieldsService)) private readonly customFields: CustomFieldsService,
     @Inject(forwardRef(() => CustomTagsService)) private readonly customTags: CustomTagsService,
     @Optional() @Inject(forwardRef(() => AutomationAgentsService)) private readonly automationAgents?: AutomationAgentsService,
+    @Optional() @Inject(forwardRef(() => PerformanceTestsService)) private readonly performanceTests?: PerformanceTestsService,
     @Optional() @Inject(forwardRef(() => ScriptRunnerService)) private readonly scriptRunner?: ScriptRunnerService,
     @Optional() private readonly zyraChatSessionSvc?: ZyraChatSessionService
-  ) {}
+  ) { }
 
   private _zyraChatSessionFallback?: ZyraChatSessionService;
   private get zyraChatSessionService(): ZyraChatSessionService {
@@ -2635,9 +2643,9 @@ export class LegacyService implements OnModuleInit {
     // project they have no access to themselves.
     const assignments = projectIds.length
       ? await this.db.query<{ user_id: string; project_id: string; role: string }>(
-          "SELECT user_id, project_id, role FROM project_members WHERE project_id = ANY($1::uuid[])",
-          [projectIds]
-        )
+        "SELECT user_id, project_id, role FROM project_members WHERE project_id = ANY($1::uuid[])",
+        [projectIds]
+      )
       : { rows: [] as { user_id: string; project_id: string; role: string }[] };
 
     const rolesByUser = new Map<string, Record<string, string>>();
@@ -3237,15 +3245,109 @@ export class LegacyService implements OnModuleInit {
        ORDER BY p.name`,
       [workspace.id]
     );
-    return {
-      keys: keys.rows.map((row) => {
+    const mappedKeys = await Promise.all(
+      keys.rows.map(async (row) => {
         const item = toCamel(row);
-        item.maskedKey = maskSecret(String(row.api_key || ""));
+        const rawApiKey = String(row.api_key || "");
+        item.maskedKey = maskSecret(rawApiKey);
         delete item.apiKey;
+        if (String(row.provider || "").toLowerCase() === "deepseek" && row.active && rawApiKey) {
+          item.creditBalance = await this.fetchDeepSeekBalance(rawApiKey, row.base_url);
+        }
         return item;
-      }),
+      })
+    );
+    return {
+      keys: mappedKeys,
       projects: projects.rows.map(toCamel)
     };
+  }
+
+  private async fetchDeepSeekBalance(
+    apiKey: string,
+    baseUrl?: string | null
+  ): Promise<{
+    available: boolean;
+    balances: Array<{
+      currency: string;
+      totalBalance: string;
+      grantedBalance: string;
+      toppedUpBalance: string;
+    }>;
+    error?: string;
+  }> {
+    const rawBase = String(baseUrl || "https://api.deepseek.com/v1").trim().replace(/\/+$/, "");
+    const rootBase = rawBase.replace(/\/chat\/completions$/i, "").replace(/\/v1(?:\/.*)?$/i, "");
+    const balanceUrl = `${rootBase}/user/balance`;
+
+    try {
+      const res = await safeFetch(balanceUrl, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: "application/json"
+        },
+        signal: AbortSignal.timeout(4000)
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        is_available?: boolean;
+        balance_infos?: Array<{
+          currency?: string;
+          total_balance?: string;
+          granted_balance?: string;
+          topped_up_balance?: string;
+        }>;
+        error?: { message?: string } | string;
+      };
+      if (!res.ok) {
+        const msg =
+          typeof data.error === "string"
+            ? data.error
+            : data.error?.message || `DeepSeek returned HTTP ${res.status}`;
+        return { available: false, balances: [], error: msg };
+      }
+      const balances = Array.isArray(data.balance_infos)
+        ? data.balance_infos.map((b) => ({
+            currency: String(b.currency || "USD"),
+            totalBalance: String(b.total_balance ?? "0.00"),
+            grantedBalance: String(b.granted_balance ?? "0.00"),
+            toppedUpBalance: String(b.topped_up_balance ?? "0.00")
+          }))
+        : [];
+      return { available: Boolean(data.is_available), balances };
+    } catch (err) {
+      return {
+        available: false,
+        balances: [],
+        error: err instanceof Error ? err.message : "Failed to fetch DeepSeek balance"
+      };
+    }
+  }
+
+  async getWorkspaceAiKeyBalance(userId: string | null | undefined, keyId: string) {
+    const workspace = await this.workspace(userId);
+    const { rows } = await this.db.query<{
+      id: string;
+      provider: string;
+      api_key: string;
+      base_url: string | null;
+    }>(
+      `SELECT id, provider, api_key, base_url
+       FROM workspace_ai_keys
+       WHERE id = $1 AND organization_id = $2
+       LIMIT 1`,
+      [keyId, workspace.id]
+    );
+    const row = rows[0];
+    if (!row) {
+      throw new NotFoundException({ error: "AI key not found" });
+    }
+    const provider = String(row.provider || "").toLowerCase();
+    if (provider !== "deepseek") {
+      return { supported: false, provider, available: false, balances: [] };
+    }
+    const balance = await this.fetchDeepSeekBalance(String(row.api_key || ""), row.base_url);
+    return { supported: true, provider, ...balance };
   }
 
   /** Throws a 400 naming what is wrong with a provider base URL; does nothing for "no URL", which means the provider's own. */
@@ -3696,12 +3798,12 @@ export class LegacyService implements OnModuleInit {
       const totals = totalsByProject.get(id);
       const metrics = totals
         ? LegacyService.computeExecutionMetrics({
-            passed: totals.passed,
-            failed: totals.failed,
-            blocked: totals.blocked,
-            skipped: totals.skipped,
-            totalCases: totals.total_cases
-          })
+          passed: totals.passed,
+          failed: totals.failed,
+          blocked: totals.blocked,
+          skipped: totals.skipped,
+          totalCases: totals.total_cases
+        })
         : null;
       result.set(id, {
         testCaseCount,
@@ -4974,8 +5076,8 @@ export class LegacyService implements OnModuleInit {
    */
   private static readonly ESTIMATED_DURATION_RE = new RegExp(
     `^(?:\\d{1,4}` +
-      `|\\d{1,4}\\s*(?:${LegacyService.DURATION_HOURS})(?:\\s*\\d{1,2}\\s*(?:${LegacyService.DURATION_MINUTES}))?` +
-      `|\\d{1,4}\\s*(?:${LegacyService.DURATION_MINUTES}))$`,
+    `|\\d{1,4}\\s*(?:${LegacyService.DURATION_HOURS})(?:\\s*\\d{1,2}\\s*(?:${LegacyService.DURATION_MINUTES}))?` +
+    `|\\d{1,4}\\s*(?:${LegacyService.DURATION_MINUTES}))$`,
     "i"
   );
 
@@ -5429,8 +5531,7 @@ export class LegacyService implements OnModuleInit {
           // something genuinely unexpected is in the file, and it is the only way to name the row
           // responsible rather than failing its thousand neighbours alongside it.
           this.logger.warn(
-            `Import batch of ${prepared.length} rows failed for project ${projectId}, replaying row by row: ${
-              error instanceof Error ? error.message : String(error)
+            `Import batch of ${prepared.length} rows failed for project ${projectId}, replaying row by row: ${error instanceof Error ? error.message : String(error)
             }`
           );
           const replay = await this.insertImportRowsIndividually(client, ctx, prepared, startNumber);
@@ -6456,9 +6557,9 @@ export class LegacyService implements OnModuleInit {
     const touchesDates = body.startDate !== undefined || body.dueDate !== undefined;
     const current = touchesDates
       ? (await this.db.query<{ start_date: string | null; due_date: string | null }>(
-          "SELECT to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(due_date, 'YYYY-MM-DD') AS due_date FROM plans WHERE id = $1",
-          [planId]
-        )).rows[0]
+        "SELECT to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(due_date, 'YYYY-MM-DD') AS due_date FROM plans WHERE id = $1",
+        [planId]
+      )).rows[0]
       : undefined;
     const today = todayIn(await this.projectTimezone(projectId));
     const dates = resolveDateChange(body, { startDate: current?.start_date ?? null, dueDate: current?.due_date ?? null }, today);
@@ -6877,9 +6978,9 @@ export class LegacyService implements OnModuleInit {
     const touchesDates = body.startDate !== undefined || body.dueDate !== undefined;
     const currentDates = touchesDates
       ? (await this.db.query<{ start_date: string | null; due_date: string | null }>(
-          "SELECT to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(due_date, 'YYYY-MM-DD') AS due_date FROM cycles WHERE id = $1",
-          [cycleId]
-        )).rows[0]
+        "SELECT to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(due_date, 'YYYY-MM-DD') AS due_date FROM cycles WHERE id = $1",
+        [cycleId]
+      )).rows[0]
       : undefined;
     const dates = resolveDateChange(
       body,
@@ -6900,9 +7001,9 @@ export class LegacyService implements OnModuleInit {
     // What the run was before this save, so the status transition can be told after it.
     const beforeRun = status
       ? (await this.db.query<{ status: string | null; name: string; external_id: string | null; owner_id: string | null }>(
-          "SELECT status, name, external_id, owner_id FROM cycles WHERE id = $1",
-          [cycleId]
-        )).rows[0]
+        "SELECT status, name, external_id, owner_id FROM cycles WHERE id = $1",
+        [cycleId]
+      )).rows[0]
       : undefined;
     await this.db.query(
       `UPDATE cycles SET name=COALESCE($2,name), description=COALESCE($3,description),
@@ -9672,12 +9773,11 @@ export class LegacyService implements OnModuleInit {
         // row itself is still live.
         `SELECT e.status, COUNT(*) AS count FROM executions_active e
            JOIN cycle_items ci ON ci.id = e.cycle_item_id AND ci.deleted_at IS NULL
-           JOIN cycles c ON c.id = ci.cycle_id AND c.deleted_at IS NULL${
-          projectId
-            ? " WHERE c.project_id = $1"
-            : organizationId
-              ? ` WHERE c.project_id IN (${orgProjectsSubquery})`
-              : ""
+           JOIN cycles c ON c.id = ci.cycle_id AND c.deleted_at IS NULL${projectId
+          ? " WHERE c.project_id = $1"
+          : organizationId
+            ? ` WHERE c.project_id IN (${orgProjectsSubquery})`
+            : ""
         } GROUP BY e.status`,
         values
       )
@@ -13648,28 +13748,28 @@ export class LegacyService implements OnModuleInit {
         token =
           provider === "jira"
             ? await this.providerTokenFetch<Body>(
-                "https://auth.atlassian.com/oauth/token",
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ grant_type: "refresh_token", client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken })
-                },
-                providerLabel
-              )
+              "https://auth.atlassian.com/oauth/token",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ grant_type: "refresh_token", client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken })
+              },
+              providerLabel
+            )
             : await this.providerTokenFetch<Body>(
-                // Linear's OAuth token endpoint accepts grant_type=refresh_token the same way Jira's
-                // does — the same endpoint (and form-urlencoded shape) integrationCallback already
-                // uses for the initial authorization-code exchange. Added because Linear's own OAuth
-                // policy now issues short-lived (~24h) access tokens with a rotating refresh token,
-                // contradicting this method's former assumption that Linear tokens never expire.
-                "https://api.linear.app/oauth/token",
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/x-www-form-urlencoded" },
-                  body: new URLSearchParams({ grant_type: "refresh_token", client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken }).toString()
-                },
-                providerLabel
-              );
+              // Linear's OAuth token endpoint accepts grant_type=refresh_token the same way Jira's
+              // does — the same endpoint (and form-urlencoded shape) integrationCallback already
+              // uses for the initial authorization-code exchange. Added because Linear's own OAuth
+              // policy now issues short-lived (~24h) access tokens with a rotating refresh token,
+              // contradicting this method's former assumption that Linear tokens never expire.
+              "https://api.linear.app/oauth/token",
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: new URLSearchParams({ grant_type: "refresh_token", client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken }).toString()
+              },
+              providerLabel
+            );
       } catch (err) {
         // 401/403 from the token endpoint is the provider's final word on this refresh token — record
         // it. Anything else (network, 5xx) is transient and surfaces as-is, unrecorded.
@@ -14706,15 +14806,15 @@ export class LegacyService implements OnModuleInit {
       },
       aiKey: key
         ? {
-            id: key.id,
-            name: key.name,
-            provider: key.provider,
-            defaultModel: key.default_model,
-            baseUrl: key.base_url,
-            authHeaderName: key.auth_header_name,
-            authScheme: key.auth_scheme,
-            maskedKey: maskSecret(String(key.api_key || ""))
-          }
+          id: key.id,
+          name: key.name,
+          provider: key.provider,
+          defaultModel: key.default_model,
+          baseUrl: key.base_url,
+          authHeaderName: key.auth_header_name,
+          authScheme: key.auth_scheme,
+          maskedKey: maskSecret(String(key.api_key || ""))
+        }
         : null,
       tokenUsage: {
         total: Number(usage.rows[0]?.total || 0)
@@ -15221,8 +15321,8 @@ export class LegacyService implements OnModuleInit {
         routedCount: ticketKeys
           ? { exhaustive: true, scopeDecided: true, ticketScope: { ticketKeys, perTicket: Number(context.perTicket) || undefined } }
           : // Every ticket, stated explicitly: the original message may never have said "tickets"
-            // ("write all test cases"), and the paged plan reads this rather than the wording.
-            { exhaustive: true, scopeDecided: true, scope: "all_tickets" }
+          // ("write all test cases"), and the paged plan reads this rather than the wording.
+          { exhaustive: true, scopeDecided: true, scope: "all_tickets" }
       }, undefined, onStage);
     }
     // "Just what this request matched" (offered when the scope was unstated): the narrow reading, the
@@ -15355,14 +15455,14 @@ export class LegacyService implements OnModuleInit {
       // page each time (createZyraLiveBatch). An unwatched one stages the batch whole, as before.
       const live = recorder.live
         ? this.createZyraLiveBatch({
-            projectId: turn.projectId,
-            userId: turn.uid,
-            sessionId: turn.sessionId,
-            emit: (event) => recorder.onStage("draft", event, "draft"),
-            // Recorded on the turn's own trace (saved and polled), so the batch is found without this
-            // tab's event stream — after a conversation switch, a reload, or from another tab.
-            onRowCreated: async (reviewRequestId) => recorder.onStage("generating", { reviewRequestId }, "update")
-          })
+          projectId: turn.projectId,
+          userId: turn.uid,
+          sessionId: turn.sessionId,
+          emit: (event) => recorder.onStage("draft", event, "draft"),
+          // Recorded on the turn's own trace (saved and polled), so the batch is found without this
+          // tab's event stream — after a conversation switch, a reload, or from another tab.
+          onRowCreated: async (reviewRequestId) => recorder.onStage("generating", { reviewRequestId }, "update")
+        })
         : undefined;
       let result: Awaited<ReturnType<LegacyService["executeZyraChatTurn"]>>;
       try {
@@ -15738,9 +15838,9 @@ export class LegacyService implements OnModuleInit {
     try {
       const decision = checkpoint.stage === "generate"
         ? await this.buildZyraChatDecision(projectId, uid, sessionId, resumeMessage, checkpointUserMessageId, {
-            routedSuite: checkpoint.routedSuite ?? null,
-            routedCount: checkpoint.routedCount ?? {}
-          }, undefined, stage)
+          routedSuite: checkpoint.routedSuite ?? null,
+          routedCount: checkpoint.routedCount ?? {}
+        }, undefined, stage)
         : await this.buildZyraChatDecision(projectId, uid, sessionId, resumeMessage, checkpointUserMessageId, undefined, undefined, stage);
       // Same two stages sendZyraChatMessage narrates, mirrored here so a resumed turn's backlog has
       // the identical shape as a fresh one — see the "unify both flows" design.
@@ -16196,9 +16296,32 @@ export class LegacyService implements OnModuleInit {
     const chronologicalHistory = [...history.rows].reverse();
     // Already empty when the capability is OFF (nothing was fetched above); the ternaries stay as a
     // second line of defence so a future edit to the gathering block can't leak KB content back in.
-    const [existingRunsRes, existingBugsRes, selectedCasesRes, automationAuthRes] = await Promise.all([
+    const [
+      existingRunsRes,
+      existingBugsRes,
+      selectedCasesRes,
+      automationAuthRes,
+      performanceTestsRes,
+      recentFailedExecutionsRes,
+      automationScriptsRes,
+      nyraSummaryRes,
+      projectQualityRes
+    ] = await Promise.all([
       this.db.query(
-        "SELECT id, name, environment, status FROM cycles WHERE project_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 20",
+        `SELECT c.id, c.name, c.environment, c.status,
+                COUNT(e.id)::int AS total_executions,
+                COUNT(e.id) FILTER (WHERE e.status = 'Passed')::int AS passed_count,
+                COUNT(e.id) FILTER (WHERE e.status = 'Failed')::int AS failed_count,
+                COUNT(e.id) FILTER (WHERE e.status = 'Blocked')::int AS blocked_count,
+                COUNT(e.id) FILTER (WHERE e.status = 'Untested')::int AS untested_count,
+                MAX(e.executed_at) AS last_executed_at
+         FROM cycles c
+         LEFT JOIN cycle_items ci ON ci.cycle_id = c.id
+         LEFT JOIN executions e ON e.cycle_item_id = ci.id AND e.deleted_at IS NULL
+         WHERE c.project_id = $1 AND c.deleted_at IS NULL
+         GROUP BY c.id, c.name, c.environment, c.status, c.created_at
+         ORDER BY c.created_at DESC
+         LIMIT 20`,
         [projectId]
       ).catch(() => ({ rows: [] as Body[] })),
       this.db.query(
@@ -16207,36 +16330,162 @@ export class LegacyService implements OnModuleInit {
       ).catch(() => ({ rows: [] as Body[] })),
       selectedTestcaseIds?.length
         ? this.db.query(
-            `SELECT tc.id, tc.external_id, tc.title, tc.status, tc.priority,
+          `SELECT tc.id, tc.external_id, tc.title, tc.status, tc.priority,
                     sc.target_url AS script_target_url,
                     (sc.active_version_id IS NOT NULL) AS has_script
              FROM testcases tc
              LEFT JOIN test_scripts sc ON sc.testcase_id = tc.id AND sc.project_id = tc.project_id AND sc.framework = 'playwright-ts'
              WHERE tc.project_id = $1 AND tc.id = ANY($2::uuid[]) AND tc.deleted_at IS NULL
              ORDER BY tc.created_at ASC`,
-            [projectId, selectedTestcaseIds]
-          ).catch(() => ({ rows: [] as Body[] }))
+          [projectId, selectedTestcaseIds]
+        ).catch(() => ({ rows: [] as Body[] }))
         : Promise.resolve({ rows: [] as Body[] }),
       this.db.query(
         "SELECT login_url FROM project_automation_auth WHERE project_id = $1 LIMIT 1",
+        [projectId]
+      ).catch(() => ({ rows: [] as Body[] })),
+      this.db.query(
+        `SELECT pt.id, pt.name, pt.mode,
+                r.id AS run_id, r.status AS run_status, r.vus, r.duration_sec,
+                r.total_requests, r.rps, r.error_rate, r.avg_ms, r.p95_ms,
+                r.thresholds_passed, r.error_message,
+                COALESCE(r.finished_at, r.created_at) AS ran_at
+         FROM performance_tests pt
+         LEFT JOIN LATERAL (
+           SELECT id, status, vus, duration_sec, total_requests, rps, error_rate,
+                  avg_ms, p95_ms, thresholds_passed, error_message, finished_at, created_at
+           FROM performance_test_runs
+           WHERE test_id = pt.id AND project_id = pt.project_id
+           ORDER BY created_at DESC
+           LIMIT 1
+         ) r ON true
+         WHERE pt.project_id = $1
+         ORDER BY COALESCE(r.finished_at, r.created_at, pt.updated_at) DESC
+         LIMIT 15`,
+        [projectId]
+      ).catch(() => ({ rows: [] as Body[] })),
+      this.db.query(
+        `SELECT tc.external_id, tc.title, c.name AS cycle_name,
+                e.error_message, e.actual_result, e.executed_at
+         FROM executions e
+         JOIN cycle_items ci ON ci.id = e.cycle_item_id
+         JOIN cycles c ON c.id = ci.cycle_id
+         JOIN testcases tc ON tc.id = ci.testcase_id
+         WHERE c.project_id = $1 AND c.deleted_at IS NULL AND e.deleted_at IS NULL
+           AND e.status = 'Failed'
+         ORDER BY COALESCE(e.executed_at, e.updated_at, e.created_at) DESC
+         LIMIT 10`,
+        [projectId]
+      ).catch(() => ({ rows: [] as Body[] })),
+      this.db.query(
+        `SELECT tc.id AS testcase_id, tc.external_id, tc.title,
+                ts.status AS script_status, ts.target_url,
+                r.status AS last_run_status, r.duration_ms,
+                r.failure_analysis->>'title' AS failure_title,
+                COALESCE(r.finished_at, r.created_at) AS ran_at
+         FROM test_scripts ts
+         JOIN testcases tc ON tc.id = ts.testcase_id
+         LEFT JOIN LATERAL (
+           SELECT status, duration_ms, failure_analysis, finished_at, created_at
+           FROM test_script_runs
+           WHERE script_id = ts.id
+           ORDER BY created_at DESC
+           LIMIT 1
+         ) r ON true
+         WHERE ts.project_id = $1 AND tc.deleted_at IS NULL AND ts.active_version_id IS NOT NULL
+         ORDER BY COALESCE(r.finished_at, r.created_at, ts.updated_at) DESC
+         LIMIT 20`,
+        [projectId]
+      ).catch(() => ({ rows: [] as Body[] })),
+      this.db.query(
+        `SELECT COUNT(DISTINCT np.nyra_project_id)::int AS linked_projects,
+                COUNT(DISTINCT nra.run_id)::int AS approved_runs,
+                COUNT(nir.id)::int AS total_reviewed_items,
+                COUNT(nir.id) FILTER (WHERE nir.status = 'approved')::int AS approved_items,
+                COUNT(nir.id) FILTER (WHERE nir.status = 'rejected')::int AS rejected_items
+         FROM nyra_projects np
+         LEFT JOIN nyra_run_approvals nra ON nra.project_id = np.project_id AND nra.nyra_project_id = np.nyra_project_id
+         LEFT JOIN nyra_item_reviews nir ON nir.project_id = np.project_id AND nir.nyra_project_id = np.nyra_project_id
+         WHERE np.project_id = $1`,
+        [projectId]
+      ).catch(() => ({ rows: [] as Body[] })),
+      this.db.query(
+        `SELECT COUNT(e.id)::int AS total_executions,
+                COUNT(e.id) FILTER (WHERE e.status = 'Passed')::int AS passed,
+                COUNT(e.id) FILTER (WHERE e.status = 'Failed')::int AS failed,
+                COUNT(e.id) FILTER (WHERE e.status = 'Blocked')::int AS blocked,
+                COUNT(e.id) FILTER (WHERE e.status = 'Untested')::int AS untested
+         FROM executions e
+         JOIN cycle_items ci ON ci.id = e.cycle_item_id
+         JOIN cycles c ON c.id = ci.cycle_id
+         WHERE c.project_id = $1 AND c.deleted_at IS NULL AND e.deleted_at IS NULL`,
         [projectId]
       ).catch(() => ({ rows: [] as Body[] }))
     ]);
     const defaultAutomationUrl = automationAuthRes.rows[0]?.login_url ? String(automationAuthRes.rows[0].login_url) : null;
     const selectedCasesSummary = selectedCasesRes.rows.length
       ? selectedCasesRes.rows
-          .map(
-            (tc) =>
-              `${tc.external_id || tc.id} (id: ${tc.id}) | ${tc.title} | status: ${tc.status || "Draft"} | hasScript: ${tc.has_script ? "yes" : "no"}${tc.script_target_url ? ` | scriptTargetUrl: ${tc.script_target_url}` : ""}`
-          )
-          .join("\n")
+        .map(
+          (tc) =>
+            `${tc.external_id || tc.id} (id: ${tc.id}) | ${tc.title} | status: ${tc.status || "Draft"} | hasScript: ${tc.has_script ? "yes" : "no"}${tc.script_target_url ? ` | scriptTargetUrl: ${tc.script_target_url}` : ""}`
+        )
+        .join("\n")
       : "No test cases explicitly selected in chat.";
     const existingRunsSummary = existingRunsRes.rows.length
-      ? existingRunsRes.rows.map((r) => `${r.name} (id: ${r.id}, status: ${r.status || "planned"}${r.environment ? `, env: ${r.environment}` : ""})`).join("\n")
+      ? existingRunsRes.rows.map((r) => {
+          const total = Number(r.total_executions ?? 0);
+          const stats = total > 0
+            ? `, passed: ${r.passed_count ?? 0}, failed: ${r.failed_count ?? 0}, blocked: ${r.blocked_count ?? 0}, untested: ${r.untested_count ?? 0}`
+            : "";
+          return `${r.name} (id: ${r.id}, status: ${r.status || "planned"}${r.environment ? `, env: ${r.environment}` : ""}${stats})`;
+        }).join("\n")
       : "No existing test runs.";
+    const recentFailedExecutionsSummary = recentFailedExecutionsRes.rows.length
+      ? recentFailedExecutionsRes.rows
+        .map((f) => {
+          const when = f.executed_at ? new Date(String(f.executed_at)).toISOString() : "—";
+          const reason = String(f.error_message || f.actual_result || "").trim().slice(0, 140);
+          return `${f.external_id || f.title} (${f.cycle_name}, executedAt: ${when})${reason ? ` — ${reason}` : ""}`;
+        })
+        .join("\n")
+      : "No recent failed executions.";
+    const automationScriptsSummary = automationScriptsRes.rows.length
+      ? automationScriptsRes.rows
+        .map((s) => {
+          const ranAt = s.ran_at ? new Date(String(s.ran_at)).toISOString() : "—";
+          const runPart = s.last_run_status
+            ? `lastRun: ${s.last_run_status} (${s.duration_ms ?? "—"}ms, ranAt: ${ranAt}${s.failure_title ? `, failure: ${s.failure_title}` : ""})`
+            : "lastRun: never run";
+          return `${s.external_id || s.testcase_id} | ${s.title} | scriptStatus: ${s.script_status || "draft"} | ${runPart}`;
+        })
+        .join("\n")
+      : "No Playwright automation scripts saved yet.";
+    const nyraRow = nyraSummaryRes.rows[0];
+    const nyraSummary = nyraRow && Number(nyraRow.linked_projects ?? 0) > 0
+      ? `Linked Nyra projects: ${nyraRow.linked_projects}, approved runs: ${nyraRow.approved_runs ?? 0}, reviewed items: ${nyraRow.total_reviewed_items ?? 0} (approved: ${nyraRow.approved_items ?? 0}, rejected: ${nyraRow.rejected_items ?? 0}).`
+      : "No Nyra autonomous exploration projects linked.";
+    const qRow = projectQualityRes.rows[0];
+    const qTotal = Number(qRow?.total_executions ?? 0);
+    const qExecuted = Number(qRow?.passed ?? 0) + Number(qRow?.failed ?? 0) + Number(qRow?.blocked ?? 0);
+    const passRatePct = qExecuted > 0 ? ((Number(qRow?.passed ?? 0) / qExecuted) * 100).toFixed(1) : "—";
+    const projectQualitySummary = qTotal > 0
+      ? `Total executions: ${qTotal} (Passed: ${qRow.passed ?? 0}, Failed: ${qRow.failed ?? 0}, Blocked: ${qRow.blocked ?? 0}, Untested: ${qRow.untested ?? 0}) | Executed Pass Rate: ${passRatePct}%.`
+      : "No execution metrics recorded yet.";
     const existingBugsSummary = existingBugsRes.rows.length
       ? existingBugsRes.rows.map((b) => `${b.external_id || b.id} | ${b.title} | status: ${b.status || "open"} | severity: ${b.severity || "medium"} | priority: ${b.priority || "medium"}`).join("\n")
       : "No existing bugs.";
+    const performanceTestsSummary = performanceTestsRes.rows.length
+      ? performanceTestsRes.rows
+        .map((p) => {
+          if (!p.run_id) {
+            return `${p.name} (id: ${p.id}, mode: ${p.mode}) | latestRun: none`;
+          }
+          const errPct = p.error_rate !== null && p.error_rate !== undefined ? `${(Number(p.error_rate) * 100).toFixed(2)}%` : "—";
+          const ranAt = p.ran_at ? new Date(String(p.ran_at)).toISOString() : "—";
+          return `${p.name} (id: ${p.id}, mode: ${p.mode}) | latestRun ${p.run_id} (ranAt: ${ranAt}): status=${p.run_status}, vus=${p.vus ?? "—"}, duration=${p.duration_sec ?? "—"}s, totalRequests=${p.total_requests ?? "—"}, rps=${p.rps ?? "—"}, avg=${p.avg_ms ?? "—"}ms, p95=${p.p95_ms ?? "—"}ms, errorRate=${errPct}, thresholdsPassed=${p.thresholds_passed ?? "—"}${p.error_message ? `, error="${String(p.error_message).slice(0, 120)}"` : ""}`;
+        })
+        .join("\n")
+      : "No existing Grafana k6 performance tests.";
 
     const knowledgeForChat = kbEnabled ? knowledge : [];
     const bugsForChat = kbEnabled ? bugs : [];
@@ -16272,7 +16521,7 @@ export class LegacyService implements OnModuleInit {
     const context = [
       "You are Zyra, an expert test engineer and edge-case designer for this product.",
       "Your workflow is: understand the user's query, decide which project context is needed, choose exactly one supported action, then return a structured plan.",
-      `Enabled capabilities for this project — generation (author new testcases): ${capabilities.generation ? "ON" : "OFF"}; knowledge base access: ${capabilities.knowledgeBase ? "ON" : "OFF"}; testcase storage (create/update/archive/bulk): ${capabilities.testcaseStorage ? "ON" : "OFF"}; suite operations (create/move): ${capabilities.suiteOperations ? "ON" : "OFF"}; run operations (create/update/delete): ${capabilities.runOperations ? "ON" : "OFF"}; bug operations (create/update/delete): ${capabilities.bugOperations ? "ON" : "OFF"}; automation operations (generate/run Playwright scripts): ${capabilities.automationOperations ? "ON" : "OFF"}.`,
+      `Enabled capabilities for this project — generation (author new testcases): ${capabilities.generation ? "ON" : "OFF"}; knowledge base access: ${capabilities.knowledgeBase ? "ON" : "OFF"}; testcase storage (create/update/archive/bulk): ${capabilities.testcaseStorage ? "ON" : "OFF"}; suite operations (create/move): ${capabilities.suiteOperations ? "ON" : "OFF"}; run operations (create/update/delete): ${capabilities.runOperations ? "ON" : "OFF"}; bug operations (create/update/delete): ${capabilities.bugOperations ? "ON" : "OFF"}; automation operations (generate/run Playwright scripts): ${capabilities.automationOperations ? "ON" : "OFF"}; performance operations (create/run/analyze Grafana k6 load tests): ${capabilities.performanceOperations ? "ON" : "OFF"}.`,
       `Configured test case volume for this project: "${projectTestcaseRange}" (${this.testcaseRangeConfig(projectTestcaseRange).instruction}). This is the default when the user does not ask for a specific number — do not promise or propose a count that contradicts it, and do not report requestedCount unless the user actually named one.`,
       "Before proposing or authoring anything, ground yourself in the context below: the knowledge base (semantic retrieval plus any folder the user named), the Jira tickets, and the existing testcases. Coverage answers must be based on the existing testcases shown, never guessed; new testcases must fill gaps in that coverage rather than duplicate it. Say which sources you used in reasoningSummary.",
       "If the user asks for an action whose capability is OFF, do NOT emit those operations — choose action 'answer' and briefly say that capability is disabled in Zyra settings and how to enable it. Never silently substitute a different mutation (e.g. do not create testcases when storage or generation is OFF).",
@@ -16294,8 +16543,19 @@ export class LegacyService implements OnModuleInit {
       "- create_run / update_run / delete_run: create, update, or delete a test run (cycle) when the user asks to manage test runs. Put runId or runName in the operation, and put fields (name, description, environment, buildVersion, releaseName, startDate, dueDate, status) in operation.fields.",
       "- create_bug / update_bug / delete_bug: create, update, or delete a bug when the user asks to report, edit, triage, or delete a bug. Put bugId, bugExternalId (e.g. BUG-1), or bugTitle in the operation, and put fields (title, description, severity, priority, status, externalUrl, dueDate) in operation.fields.",
       `- generate_script / run_script: generate (3-Agent Playwright generator/healer) or execute a Playwright TypeScript automation script for EXPLICITLY SELECTED or NAMED test case(s) ONLY. Put target test case IDs in operation.testcaseIds / operation.externalIds (or testcaseId / externalId). Optional: operation.targetUrl (if not supplied by user, use scriptTargetUrl or project automation loginUrl${defaultAutomationUrl ? `: ${defaultAutomationUrl}` : ""}; if no URL exists anywhere for generate_script, choose 'answer' and ask the user for the Target URL), operation.browser ('chromium'|'firefox'|'webkit'|'all' for run_script), operation.instructions. CRITICAL: NEVER emit generate_script or run_script without at least one explicit selected or named test case — if no test case is selected/named, choose 'answer' and ask the user to select test case(s) first.`,
+      "- create_performance_test / run_performance_test / analyze_performance_test: create, execute, or analyze a Grafana k6 performance/load test. For create_performance_test: put operation.performanceTestName (short descriptive title), operation.targetUrl (if missing and no URL is given, choose 'answer' and ask for the Target URL), and operation.fields with optional { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', vus: number, durationSec: number, loadProfile: 'fixed'|'ramping'|'constant-arrival-rate', targetRps: number, p95ThresholdMs: number, errorRateThresholdPct: number, abortOnFail: boolean, customMetrics: boolean, headers: {}, body: string }. If the user asks to create AND run in one message, emit create_performance_test followed by run_performance_test with the same performanceTestName. For run_performance_test or analyze_performance_test: set operation.performanceTestId or operation.performanceTestName.",
       "Selected test cases in chat (always use these exact IDs/externalIds when the user refers to 'selected test cases', 'test case ini', or asks to generate/run Playwright automation):",
       selectedCasesSummary,
+      "Existing Grafana k6 performance tests & latest run metrics in this project (use these real numbers when the user asks to analyze, list, or run performance tests):",
+      performanceTestsSummary,
+      "Project execution quality overview (analytics):",
+      projectQualitySummary,
+      "Recent failed test executions:",
+      recentFailedExecutionsSummary,
+      "Playwright automation scripts & latest run status:",
+      automationScriptsSummary,
+      "Nyra autonomous exploration summary:",
+      nyraSummary,
       "CRITICAL: 'create'/'update'/'archive' operations are STAGED for review, not applied immediately — nothing is inserted, changed, or removed in the repository until the user separately reviews and saves the staged batch. Still emit the operation as soon as you are confident the user wants it — do not add an extra 'would you like me to save these?' round-trip of your own in the chat, the review step already exists downstream and is not yours to gate. But your WORDING must match reality: describe what you produce as DRAFTED/PROPOSED and staged for review — never as 'created', 'saved', 'updated', or 'archived' (all past tense, all claims about work this turn did not do), however many testcases your reply text lists. If the user wants testcases, choose 'create' now; otherwise do not enumerate any as if they existed.",
       `What you create is staged as a draft pending the user's review — it does not exist in the repository yet. Once saved it lands with status Draft, in the suite the request named, or in "${LegacyService.ZYRA_DRAFT_SUITE_NAME}" if it named none. So say where it WILL be filed once saved, never where it "is" — nothing you create this turn is openable or runnable until the user reviews and saves it.`,
       `"Save them" / "save them to <suite>" after you already emitted a create operation is a move, not a new create: emit move_to_suite with fromLastPlan=true and the target suiteName — fromLastPlan reaches BOTH a batch already saved to the repository AND a batch still only staged/drafted (re-pointing the unsaved ones at the new suite; they still need the user's own Save afterwards, so describe that as staged/drafted, never as saved or moved). Re-creating them would duplicate every case. The signal for "was anything drafted for this" is the transcript's PROPOSAL annotation on a create-routed turn, or the recent-batch counts below (saved + staged) — NOT whether that turn "saved" anything, since a staged create always shows saved nothing and still has real drafts to move. Only treat "save them" as a brand-new create when NEITHER signal shows anything: a plain answer turn that only described hypothetical cases in prose, with no tracked batch below.`,
@@ -16314,7 +16574,7 @@ export class LegacyService implements OnModuleInit {
       "For a create request also report how many testcases the user asked for: set requestedCount to that number when they named one (in digits or words, e.g. 'fifteen' -> 15), and set exhaustive=true when they asked for everything ('all possible cases', 'as many as you can', 'full coverage'). Leave requestedCount null and exhaustive false when they did not say — the project's configured range is used then.",
       "For a create request also report its scope — what the test cases are FOR, judged from the meaning of the message and the conversation, not its exact words: \"named\" when this message names specific tickets; \"referenced\" when it points at tickets named earlier in the conversation or selected (\"all of them\", \"those tickets\", \"the selected ones\"); \"all_tickets\" when it means every ticket, requirement, issue or story in the project; \"project\" when it means the whole project or everything without naming tickets; \"feature\" when it is about one feature, area, page, document or folder; \"unspecified\" when it does not say what the test cases are for (e.g. just \"write all test cases\"). \"All\" means all of whatever the user refers to — do not widen it to every ticket unless they mean that.",
       "Return ONLY a single valid JSON object — no markdown fences, no text before or after the JSON:",
-      "{\"reply\":\"\",\"reasoningSummary\":\"\",\"action\":\"answer|list|jira_pending_testcases|create|update|archive|create_suite|move_to_suite|create_run|update_run|delete_run|create_bug|update_bug|delete_bug|generate_script|run_script\",\"actionType\":\"answer|create|update|archive|suite|run|bug|automation|mixed\",\"requestedCount\":null,\"exhaustive\":false,\"scope\":\"named|referenced|all_tickets|project|feature|unspecified\",\"operations\":[{\"type\":\"create|update|archive|create_suite|move_to_suite|create_run|update_run|delete_run|create_bug|update_bug|delete_bug|generate_script|run_script\",\"testcaseId\":\"\",\"externalId\":\"\",\"externalIds\":[],\"testcaseIds\":[],\"allExisting\":false,\"fromLastPlan\":false,\"suiteName\":\"\",\"suiteId\":\"\",\"runId\":\"\",\"runName\":\"\",\"bugId\":\"\",\"bugExternalId\":\"\",\"bugTitle\":\"\",\"targetUrl\":\"\",\"browser\":\"\",\"instructions\":\"\",\"draft\":{},\"fields\":{},\"reason\":\"\"}],\"testcases\":[{}]}",
+      "{\"reply\":\"\",\"reasoningSummary\":\"\",\"action\":\"answer|list|jira_pending_testcases|create|update|archive|create_suite|move_to_suite|create_run|update_run|delete_run|create_bug|update_bug|delete_bug|generate_script|run_script|create_performance_test|run_performance_test|analyze_performance_test\",\"actionType\":\"answer|create|update|archive|suite|run|bug|automation|performance|mixed\",\"requestedCount\":null,\"exhaustive\":false,\"scope\":\"named|referenced|all_tickets|project|feature|unspecified\",\"operations\":[{\"type\":\"create|update|archive|create_suite|move_to_suite|create_run|update_run|delete_run|create_bug|update_bug|delete_bug|generate_script|run_script|create_performance_test|run_performance_test|analyze_performance_test\",\"testcaseId\":\"\",\"externalId\":\"\",\"externalIds\":[],\"testcaseIds\":[],\"allExisting\":false,\"fromLastPlan\":false,\"suiteName\":\"\",\"suiteId\":\"\",\"runId\":\"\",\"runName\":\"\",\"bugId\":\"\",\"bugExternalId\":\"\",\"bugTitle\":\"\",\"performanceTestId\":\"\",\"performanceTestName\":\"\",\"targetUrl\":\"\",\"browser\":\"\",\"instructions\":\"\",\"draft\":{},\"fields\":{},\"reason\":\"\"}],\"testcases\":[{}]}",
       "REPLY FIELD RULES — reply is rendered as markdown in a chat UI, must be human-readable:",
       "  - Use ## for main headings, ### for subsections, **bold** for emphasis, - for bullets, 1. for numbered steps.",
       "  - For comparisons or tabular data use markdown table syntax: | Heading | Heading |\\n|---|---|\\n| value | value |",
@@ -16347,7 +16607,7 @@ export class LegacyService implements OnModuleInit {
       "",
       "Jira tickets relevant to this request (keys the user named, plus the closest matches from the synced Jira cache). Every synced ticket is also mirrored into the knowledge base above as a 'KEY: summary' document, so Jira context can reach you through either section:",
       mentionedJira.map((item) => `${item.key}: ${item.summary}\n${item.description}`).join("\n\n")
-        || "No Jira ticket matched this request. Do not conclude Jira is disconnected from this — say so only if the project snapshot shows no Jira tickets at all.",
+      || "No Jira ticket matched this request. Do not conclude Jira is disconnected from this — say so only if the project snapshot shows no Jira tickets at all.",
       "",
       "Existing testcases:",
       existingTestcases.map((tc) => `${tc.externalId} | ${tc.title} | ${tc.priority} | ${tc.status}\n${tc.description}\nSteps: ${tc.stepsSummary}`).join("\n\n") || "No existing testcases.",
@@ -16513,6 +16773,9 @@ export class LegacyService implements OnModuleInit {
       if (modelIntent === "automation" && !capabilities.automationOperations) {
         return blockedBy("automationOperations", modelIntent);
       }
+      if (modelIntent === "performance" && !capabilities.performanceOperations) {
+        return blockedBy("performanceOperations", modelIntent);
+      }
       if ((modelIntent === "update" || modelIntent === "archive") && !capabilities.testcaseStorage) {
         return blockedBy("testcaseStorage", modelIntent);
       }
@@ -16557,14 +16820,14 @@ export class LegacyService implements OnModuleInit {
         });
       }
       const normalized = this.normalizeZyraChatDecision(raw, message, existingTestcases, modelIntent);
-      if (normalized.operations.some((op) => op.type === "generate_script" || op.type === "run_script")) {
+      if (normalized.operations.some((op) => op.type === "generate_script" || op.type === "run_script" || op.type === "create_performance_test")) {
         const urlInMessage = message.match(/https?:\/\/[^\s"'`<>]+/i)?.[0];
         normalized.operations = normalized.operations.map((op) => {
-          if (op.type !== "generate_script" && op.type !== "run_script") return op;
+          if (op.type !== "generate_script" && op.type !== "run_script" && op.type !== "create_performance_test") return op;
           const hasExplicit = Boolean(op.testcaseId || op.externalId || op.testcaseIds?.length || op.externalIds?.length);
           return {
             ...op,
-            ...(hasExplicit || !selectedTestcaseIds?.length ? {} : { testcaseIds: selectedTestcaseIds }),
+            ...(op.type !== "create_performance_test" && !hasExplicit && selectedTestcaseIds?.length ? { testcaseIds: selectedTestcaseIds } : {}),
             ...(op.targetUrl || !urlInMessage ? {} : { targetUrl: urlInMessage }),
           };
         });
@@ -16875,6 +17138,7 @@ export class LegacyService implements OnModuleInit {
       if (op.type === "create_run" || op.type === "update_run" || op.type === "delete_run") return capabilities.runOperations;
       if (op.type === "create_bug" || op.type === "update_bug" || op.type === "delete_bug") return capabilities.bugOperations;
       if (op.type === "generate_script" || op.type === "run_script") return capabilities.automationOperations;
+      if (op.type === "create_performance_test" || op.type === "run_performance_test" || op.type === "analyze_performance_test") return capabilities.performanceOperations;
       return false;
     });
     // Ids created earlier in THIS batch — merged into fromLastPlan resolution below so a single
@@ -16934,332 +17198,332 @@ export class LegacyService implements OnModuleInit {
       // Deliberately NOT re-indented below (a ~200-line body) to keep this a minimal, reviewable
       // diff rather than a whitespace-only rewrite of the whole loop.
       try {
-      if (op.type === "create" && op.draft) {
-        // A create op may name a target suite directly (op.suiteId / op.suiteName) so a new
-        // testcase can land in the right suite in the same step, mirroring how the Task-based
-        // flow (zyraSave) resolves a suite before creating — chat creates used to always land
-        // unassigned (suite_id NULL) because this resolution never happened.
-        let suiteId: string | null = null;
-        if (op.suiteId) {
-          if (!createSuiteById.has(op.suiteId)) createSuiteById.set(op.suiteId, await this.getProjectSuite(projectId, op.suiteId));
-          const suite = createSuiteById.get(op.suiteId);
-          suiteId = suite ? suite.id : null;
-        }
-        // No suite named — or one named that no longer resolves — stages in Zyra's own suite rather
-        // than landing unassigned. The case is a real, openable, runnable row either way; what
-        // changes is that it is now identifiable as an unfiled agent draft.
-        const suiteName = op.suiteName || (suiteId ? null : LegacyService.ZYRA_DRAFT_SUITE_NAME);
-        if (!suiteId && suiteName) {
-          const known = createSuiteByName.get(suiteName);
-          // Only the lookup that created it says so — every later draft finds it existing.
-          const suite = known ? { ...known, created: false } : await this.resolveOrCreateSuiteByName(projectId, suiteName);
-          if (!known) createSuiteByName.set(suiteName, suite);
-          suiteId = suite.id;
-          if (suite.created) {
-            activity.push({ actor: "agent", title: "Created suite", detail: suite.name, createdAt: new Date().toISOString() });
-            await this.logProjectActivity(projectId, actorId, "zyra_suite_created", "suite", suite.id, suite.name, { source: "zyra_chat", reason: op.reason || null });
+        if (op.type === "create" && op.draft) {
+          // A create op may name a target suite directly (op.suiteId / op.suiteName) so a new
+          // testcase can land in the right suite in the same step, mirroring how the Task-based
+          // flow (zyraSave) resolves a suite before creating — chat creates used to always land
+          // unassigned (suite_id NULL) because this resolution never happened.
+          let suiteId: string | null = null;
+          if (op.suiteId) {
+            if (!createSuiteById.has(op.suiteId)) createSuiteById.set(op.suiteId, await this.getProjectSuite(projectId, op.suiteId));
+            const suite = createSuiteById.get(op.suiteId);
+            suiteId = suite ? suite.id : null;
           }
-        }
-        const draftPayload = {
-          suiteId,
-          title: op.draft.title,
-          description: op.draft.description || op.draft.expectedSummary || "",
-          preconditions: op.draft.preconditions || "",
-          stepsJson: this.safeSteps(op.draft.stepsJson || op.draft.steps),
-          testData: op.draft.testData || "",
-          priority: op.draft.priority || TESTCASE_PRIORITY_NOT_SET,
-          severity: op.draft.severity || null,
-          type: op.draft.type || "Functional",
-          status: op.draft.status || "Draft",
-          component: op.draft.component || null,
-          jiraIssueKey: op.draft.jiraIssueKey || null,
-          // Already resolved+verified by generateZyraChatTestcasesWithAi before this op ever
-          // reached the router's operations array — never re-trusted from raw model output here.
-          sourceRefs: Array.isArray(op.draft.sourceRefs) ? op.draft.sourceRefs : [],
-          // Same reasoning as sourceRefs above: already validated by normalizeZyraTechniques at
-          // generation time. Without this, a chat-confirmed create silently lost its technique
-          // tags the moment it was staged — chatDraftRow's own allowlist was necessary but not
-          // sufficient, since this object (not the model's original draft) is what actually gets
-          // persisted into generated_payload and re-read later.
-          techniques: Array.isArray(op.draft.techniques) ? op.draft.techniques : []
-        };
-        // Staged only — no insert, no external-id allocation, nothing to collide on yet. The
-        // draft is committed (and a real external id allocated) only by zyraSave, which is also
-        // where a 23505 collision can occur and is retried at the batch level.
-        proposals.push({ opType: "create", draft: draftPayload, reason: op.reason || "" });
-        testcases.push({
-          ...this.chatDraftRow(draftPayload, "proposed-create", op.reason),
-          draftIndex: proposals.length - 1
-        });
-        activity.push({ actor: "agent", title: "Drafted testcase for review", detail: draftPayload.title || "Untitled test case", createdAt: new Date().toISOString() });
-      } else if (op.type === "archive" && (op.allExisting || op.externalIds?.length || op.testcaseIds?.length)) {
-        // A set-wide archive ("delete all the test cases", or several named ids): resolved against
-        // the live repository the same way move_to_suite resolves its targets, then staged as one
-        // proposed-archive per test case — exactly the proposal shape the single-case branch below
-        // stages, so the review panel lists every case and nothing changes until zyraSave.
-        const { targets, requestedCount } = await this.resolveZyraMoveTargets(projectId, sessionId, op, null);
-        const rows = targets.length
-          ? (await this.db.query(
+          // No suite named — or one named that no longer resolves — stages in Zyra's own suite rather
+          // than landing unassigned. The case is a real, openable, runnable row either way; what
+          // changes is that it is now identifiable as an unfiled agent draft.
+          const suiteName = op.suiteName || (suiteId ? null : LegacyService.ZYRA_DRAFT_SUITE_NAME);
+          if (!suiteId && suiteName) {
+            const known = createSuiteByName.get(suiteName);
+            // Only the lookup that created it says so — every later draft finds it existing.
+            const suite = known ? { ...known, created: false } : await this.resolveOrCreateSuiteByName(projectId, suiteName);
+            if (!known) createSuiteByName.set(suiteName, suite);
+            suiteId = suite.id;
+            if (suite.created) {
+              activity.push({ actor: "agent", title: "Created suite", detail: suite.name, createdAt: new Date().toISOString() });
+              await this.logProjectActivity(projectId, actorId, "zyra_suite_created", "suite", suite.id, suite.name, { source: "zyra_chat", reason: op.reason || null });
+            }
+          }
+          const draftPayload = {
+            suiteId,
+            title: op.draft.title,
+            description: op.draft.description || op.draft.expectedSummary || "",
+            preconditions: op.draft.preconditions || "",
+            stepsJson: this.safeSteps(op.draft.stepsJson || op.draft.steps),
+            testData: op.draft.testData || "",
+            priority: op.draft.priority || TESTCASE_PRIORITY_NOT_SET,
+            severity: op.draft.severity || null,
+            type: op.draft.type || "Functional",
+            status: op.draft.status || "Draft",
+            component: op.draft.component || null,
+            jiraIssueKey: op.draft.jiraIssueKey || null,
+            // Already resolved+verified by generateZyraChatTestcasesWithAi before this op ever
+            // reached the router's operations array — never re-trusted from raw model output here.
+            sourceRefs: Array.isArray(op.draft.sourceRefs) ? op.draft.sourceRefs : [],
+            // Same reasoning as sourceRefs above: already validated by normalizeZyraTechniques at
+            // generation time. Without this, a chat-confirmed create silently lost its technique
+            // tags the moment it was staged — chatDraftRow's own allowlist was necessary but not
+            // sufficient, since this object (not the model's original draft) is what actually gets
+            // persisted into generated_payload and re-read later.
+            techniques: Array.isArray(op.draft.techniques) ? op.draft.techniques : []
+          };
+          // Staged only — no insert, no external-id allocation, nothing to collide on yet. The
+          // draft is committed (and a real external id allocated) only by zyraSave, which is also
+          // where a 23505 collision can occur and is retried at the batch level.
+          proposals.push({ opType: "create", draft: draftPayload, reason: op.reason || "" });
+          testcases.push({
+            ...this.chatDraftRow(draftPayload, "proposed-create", op.reason),
+            draftIndex: proposals.length - 1
+          });
+          activity.push({ actor: "agent", title: "Drafted testcase for review", detail: draftPayload.title || "Untitled test case", createdAt: new Date().toISOString() });
+        } else if (op.type === "archive" && (op.allExisting || op.externalIds?.length || op.testcaseIds?.length)) {
+          // A set-wide archive ("delete all the test cases", or several named ids): resolved against
+          // the live repository the same way move_to_suite resolves its targets, then staged as one
+          // proposed-archive per test case — exactly the proposal shape the single-case branch below
+          // stages, so the review panel lists every case and nothing changes until zyraSave.
+          const { targets, requestedCount } = await this.resolveZyraMoveTargets(projectId, sessionId, op, null);
+          const rows = targets.length
+            ? (await this.db.query(
               "SELECT * FROM testcases WHERE project_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL ORDER BY created_at ASC",
               [projectId, targets.map((target) => target.id)]
             )).rows.map((row) => toCamel(row))
-          : [];
-        const toArchive = rows.filter((row) => row.status !== "Archived");
-        const alreadyArchived = rows.length - toArchive.length;
-        const missing = requestedCount === null ? 0 : Math.max(0, requestedCount - rows.length);
-        const fields = { status: "Archived" };
-        for (const row of toArchive) {
-          proposals.push({ opType: "archive", testcaseId: row.id, externalId: row.externalId, fields, reason: op.reason || "" });
-          testcases.push({ ...this.chatTestcaseRow({ ...row, ...fields }, "proposed-archive", op.reason), draftIndex: proposals.length - 1 });
-        }
-        if (toArchive.length) {
-          activity.push({ actor: "agent", title: "Drafted archive for review", detail: `${toArchive.length} test case(s) staged for archiving.`, createdAt: new Date().toISOString() });
-        }
-        // Same "Could not …" shape the single-case branch uses, so reconcileZyraReply reports it
-        // instead of letting the reply claim everything was staged.
-        if (!toArchive.length || missing) {
-          activity.push({
-            actor: "agent",
-            title: "Could not archive testcases",
-            detail: !toArchive.length
-              ? (op.allExisting ? "There are no active test cases in this project to archive." : "None of the named test cases exist in this project or are still active, so there was nothing to archive.")
-              : `${missing} of the named test case(s) do not exist in this project, so they were not staged.`,
-            createdAt: new Date().toISOString()
-          });
-        }
-        if (alreadyArchived) {
-          activity.push({ actor: "agent", title: "Skipped archived testcases", detail: `${alreadyArchived} named test case(s) were already archived.`, createdAt: new Date().toISOString() });
-        }
-      } else if ((op.type === "update" || op.type === "archive") && (op.testcaseId || op.externalId)) {
-        const found = await this.findProjectTestcase(projectId, op.testcaseId, op.externalId);
-        if (!found) {
-          // Same failure shape move_to_suite already guards below: bailing with a bare `continue`
-          // leaves no activity entry and no signal that this op was dropped, while the model's reply
-          // can still describe it as done. reconcileZyraReply's partial-count branch already scans
-          // activity for "could not|skipped" (see zyraMoveBreakdownSuffix's sibling below), so this
-          // reason surfaces in the chat reply with no other change needed.
-          activity.push({
-            actor: "agent",
-            title: `Could not ${op.type} testcase`,
-            detail: `${op.testcaseId || op.externalId} does not exist in this project, so there was nothing to ${op.type}.`,
-            createdAt: new Date().toISOString()
-          });
-          continue;
-        }
-        const row = await this.getTestCase(found.id);
-        const fields = op.type === "archive" ? { status: "Archived" } : this.zyraEffectiveUpdateFields(this.sanitizeZyraUpdateFields(op.fields || {}), row);
-        // An update with nothing left to change is not staged. It used to be: a card showing the test
-        // case exactly as it is, under a reply describing a rewrite that was never carried in `fields`.
-        // The "Could not ..." title is what reconcileZyraReply reads to tell the user nothing was staged.
-        if (op.type === "update" && !Object.keys(fields).length) {
-          activity.push({
-            actor: "agent",
-            title: "Could not update testcase",
-            // authoringError: the drafting step itself failed (timeout/provider error) for this case —
-            // a different situation from a draft that genuinely changed nothing.
-            detail: op.authoringError || `${row.externalId}: the proposed update did not change any field, so nothing was staged for it.`,
-            createdAt: new Date().toISOString()
-          });
-          continue;
-        }
-        // Staged only — the real row is untouched until zyraSave applies `fields` to it.
-        // sourceRefs: what informed THIS change (authorZyraUpdates). Stored beside `fields`, not in
-        // them — they describe the proposal, and Save applies `fields` only, exactly as before.
-        proposals.push({ opType: op.type, testcaseId: found.id, externalId: row.externalId, fields, reason: op.reason || "", ...(op.sourceRefs?.length ? { sourceRefs: op.sourceRefs } : {}) });
-        const action = op.type === "archive" ? "proposed-archive" : "proposed-update";
-        // The review row previews what the case will look like AFTER saving (row + fields merged),
-        // not its current state — `row` alone would show what's about to change as if it already had.
-        const preview = { ...row, ...(fields.stepsJson !== undefined ? { steps: fields.stepsJson } : {}), ...fields, ...(op.sourceRefs?.length ? { sourceRefs: op.sourceRefs } : {}) };
-        testcases.push({ ...this.chatTestcaseRow(preview, action, op.reason), draftIndex: proposals.length - 1 });
-        activity.push({ actor: "agent", title: `Drafted ${op.type} for review`, detail: `${row.externalId} ${row.title}`, createdAt: new Date().toISOString() });
-      } else if (op.type === "create_suite" && op.suiteName) {
-        const suite = await this.resolveOrCreateSuiteByName(projectId, op.suiteName);
-        activity.push({ actor: "agent", title: suite.created ? "Created suite" : "Suite already exists", detail: suite.name, createdAt: new Date().toISOString() });
-        if (suite.created) {
-          await this.logProjectActivity(projectId, actorId, "zyra_suite_created", "suite", suite.id, suite.name, { source: "zyra_chat", reason: op.reason || null });
-        }
-      } else if (op.type === "move_to_suite" && (op.suiteName || op.suiteId)) {
-        const suite = op.suiteId
-          ? await this.getProjectSuite(projectId, op.suiteId)
-          : await this.resolveOrCreateSuiteByName(projectId, String(op.suiteName));
-        if (!suite) continue;
-        let matchedAnything = false;
-        let patchedTotal = 0;
+            : [];
+          const toArchive = rows.filter((row) => row.status !== "Archived");
+          const alreadyArchived = rows.length - toArchive.length;
+          const missing = requestedCount === null ? 0 : Math.max(0, requestedCount - rows.length);
+          const fields = { status: "Archived" };
+          for (const row of toArchive) {
+            proposals.push({ opType: "archive", testcaseId: row.id, externalId: row.externalId, fields, reason: op.reason || "" });
+            testcases.push({ ...this.chatTestcaseRow({ ...row, ...fields }, "proposed-archive", op.reason), draftIndex: proposals.length - 1 });
+          }
+          if (toArchive.length) {
+            activity.push({ actor: "agent", title: "Drafted archive for review", detail: `${toArchive.length} test case(s) staged for archiving.`, createdAt: new Date().toISOString() });
+          }
+          // Same "Could not …" shape the single-case branch uses, so reconcileZyraReply reports it
+          // instead of letting the reply claim everything was staged.
+          if (!toArchive.length || missing) {
+            activity.push({
+              actor: "agent",
+              title: "Could not archive testcases",
+              detail: !toArchive.length
+                ? (op.allExisting ? "There are no active test cases in this project to archive." : "None of the named test cases exist in this project or are still active, so there was nothing to archive.")
+                : `${missing} of the named test case(s) do not exist in this project, so they were not staged.`,
+              createdAt: new Date().toISOString()
+            });
+          }
+          if (alreadyArchived) {
+            activity.push({ actor: "agent", title: "Skipped archived testcases", detail: `${alreadyArchived} named test case(s) were already archived.`, createdAt: new Date().toISOString() });
+          }
+        } else if ((op.type === "update" || op.type === "archive") && (op.testcaseId || op.externalId)) {
+          const found = await this.findProjectTestcase(projectId, op.testcaseId, op.externalId);
+          if (!found) {
+            // Same failure shape move_to_suite already guards below: bailing with a bare `continue`
+            // leaves no activity entry and no signal that this op was dropped, while the model's reply
+            // can still describe it as done. reconcileZyraReply's partial-count branch already scans
+            // activity for "could not|skipped" (see zyraMoveBreakdownSuffix's sibling below), so this
+            // reason surfaces in the chat reply with no other change needed.
+            activity.push({
+              actor: "agent",
+              title: `Could not ${op.type} testcase`,
+              detail: `${op.testcaseId || op.externalId} does not exist in this project, so there was nothing to ${op.type}.`,
+              createdAt: new Date().toISOString()
+            });
+            continue;
+          }
+          const row = await this.getTestCase(found.id);
+          const fields = op.type === "archive" ? { status: "Archived" } : this.zyraEffectiveUpdateFields(this.sanitizeZyraUpdateFields(op.fields || {}), row);
+          // An update with nothing left to change is not staged. It used to be: a card showing the test
+          // case exactly as it is, under a reply describing a rewrite that was never carried in `fields`.
+          // The "Could not ..." title is what reconcileZyraReply reads to tell the user nothing was staged.
+          if (op.type === "update" && !Object.keys(fields).length) {
+            activity.push({
+              actor: "agent",
+              title: "Could not update testcase",
+              // authoringError: the drafting step itself failed (timeout/provider error) for this case —
+              // a different situation from a draft that genuinely changed nothing.
+              detail: op.authoringError || `${row.externalId}: the proposed update did not change any field, so nothing was staged for it.`,
+              createdAt: new Date().toISOString()
+            });
+            continue;
+          }
+          // Staged only — the real row is untouched until zyraSave applies `fields` to it.
+          // sourceRefs: what informed THIS change (authorZyraUpdates). Stored beside `fields`, not in
+          // them — they describe the proposal, and Save applies `fields` only, exactly as before.
+          proposals.push({ opType: op.type, testcaseId: found.id, externalId: row.externalId, fields, reason: op.reason || "", ...(op.sourceRefs?.length ? { sourceRefs: op.sourceRefs } : {}) });
+          const action = op.type === "archive" ? "proposed-archive" : "proposed-update";
+          // The review row previews what the case will look like AFTER saving (row + fields merged),
+          // not its current state — `row` alone would show what's about to change as if it already had.
+          const preview = { ...row, ...(fields.stepsJson !== undefined ? { steps: fields.stepsJson } : {}), ...fields, ...(op.sourceRefs?.length ? { sourceRefs: op.sourceRefs } : {}) };
+          testcases.push({ ...this.chatTestcaseRow(preview, action, op.reason), draftIndex: proposals.length - 1 });
+          activity.push({ actor: "agent", title: `Drafted ${op.type} for review`, detail: `${row.externalId} ${row.title}`, createdAt: new Date().toISOString() });
+        } else if (op.type === "create_suite" && op.suiteName) {
+          const suite = await this.resolveOrCreateSuiteByName(projectId, op.suiteName);
+          activity.push({ actor: "agent", title: suite.created ? "Created suite" : "Suite already exists", detail: suite.name, createdAt: new Date().toISOString() });
+          if (suite.created) {
+            await this.logProjectActivity(projectId, actorId, "zyra_suite_created", "suite", suite.id, suite.name, { source: "zyra_chat", reason: op.reason || null });
+          }
+        } else if (op.type === "move_to_suite" && (op.suiteName || op.suiteId)) {
+          const suite = op.suiteId
+            ? await this.getProjectSuite(projectId, op.suiteId)
+            : await this.resolveOrCreateSuiteByName(projectId, String(op.suiteName));
+          if (!suite) continue;
+          let matchedAnything = false;
+          let patchedTotal = 0;
 
-        // fromLastPlan can resolve to a batch that is still just staged drafts (the common case
-        // right after a generation — "save them to <suite>"), to a batch that was already saved via
-        // zyraSave earlier, or to both at once (a multi-batch plan, part saved, part not). A staged
-        // draft has no row in `testcases` at all, so there is nothing there for a DB move to act on
-        // — the only thing "move it" can honestly mean for one is "point it at this suite for when
-        // you do save it", which is exactly what this patches, directly in the pending
-        // ai_generation_requests row(s), never auto-saving it.
-        if (op.fromLastPlan) {
-          // zyraPendingCreateBatches is an unlocked candidate list only — the actual read-modify-
-          // write happens per-batch in patchZyraPendingBatchSuite, under the same row lock
-          // zyraSaveAttempt takes, so a Save landing concurrently (a separate request, not covered
-          // by sendZyraChatMessage's per-session processing_since claim) can never be overwritten by
-          // a stale pre-save copy of generated_payload — see that method's comment for what a lost
-          // update here would actually do (resurrect an already-saved draft, duplicating it on the
-          // next Save).
-          const pendingBatches = await this.zyraPendingCreateBatches(projectId, sessionId);
-          for (const batch of pendingBatches) {
-            const patched = await this.patchZyraPendingBatchSuite(projectId, batch.reviewRequestId, suite.id);
-            if (!patched) continue;
-            patchedTotal += patched.patchedCount;
-            patched.updatedDrafts.forEach((entry, index) => {
-              const row = entry as Body;
-              if (row.opType !== "create") return;
-              testcases.push({
-                ...this.chatDraftRow(row.draft as Body, "proposed-create", String(row.reason || "")),
-                draftIndex: index,
-                reviewRequestId: batch.reviewRequestId
+          // fromLastPlan can resolve to a batch that is still just staged drafts (the common case
+          // right after a generation — "save them to <suite>"), to a batch that was already saved via
+          // zyraSave earlier, or to both at once (a multi-batch plan, part saved, part not). A staged
+          // draft has no row in `testcases` at all, so there is nothing there for a DB move to act on
+          // — the only thing "move it" can honestly mean for one is "point it at this suite for when
+          // you do save it", which is exactly what this patches, directly in the pending
+          // ai_generation_requests row(s), never auto-saving it.
+          if (op.fromLastPlan) {
+            // zyraPendingCreateBatches is an unlocked candidate list only — the actual read-modify-
+            // write happens per-batch in patchZyraPendingBatchSuite, under the same row lock
+            // zyraSaveAttempt takes, so a Save landing concurrently (a separate request, not covered
+            // by sendZyraChatMessage's per-session processing_since claim) can never be overwritten by
+            // a stale pre-save copy of generated_payload — see that method's comment for what a lost
+            // update here would actually do (resurrect an already-saved draft, duplicating it on the
+            // next Save).
+            const pendingBatches = await this.zyraPendingCreateBatches(projectId, sessionId);
+            for (const batch of pendingBatches) {
+              const patched = await this.patchZyraPendingBatchSuite(projectId, batch.reviewRequestId, suite.id);
+              if (!patched) continue;
+              patchedTotal += patched.patchedCount;
+              patched.updatedDrafts.forEach((entry, index) => {
+                const row = entry as Body;
+                if (row.opType !== "create") return;
+                testcases.push({
+                  ...this.chatDraftRow(row.draft as Body, "proposed-create", String(row.reason || "")),
+                  draftIndex: index,
+                  reviewRequestId: batch.reviewRequestId
+                });
               });
-            });
+            }
+            if (patchedTotal > 0) {
+              matchedAnything = true;
+              activity.push({
+                actor: "agent",
+                title: `Set suite for ${patchedTotal} pending draft(s)`,
+                detail: `${patchedTotal} unsaved draft(s) from your last generation will be filed into "${suite.name}" once you save them — still not written to the repository.`,
+                createdAt: new Date().toISOString()
+              });
+            }
           }
-          if (patchedTotal > 0) {
+
+          const moveResolution = await this.resolveZyraMoveTargets(projectId, sessionId, op, suite.id, createdThisTurn);
+          const targets = moveResolution.targets;
+          if (moveResolution.requestedCount !== null && targets.length < moveResolution.requestedCount) {
+            const missing = moveResolution.requestedCount - targets.length;
+            unresolvedMoveTargetCount += missing;
+            // The full-failure case (targets.length === 0) is already covered by the "No testcases
+            // matched" entry below (matchedAnything stays false) — this is specifically the PARTIAL
+            // case, which had no activity entry and no reconcileZyraReply signal at all before this
+            // fix: some of the named ids resolved, so `!matchedAnything` never fires, and nothing
+            // else here ever compared "how many were named" against "how many resolved".
+            if (targets.length > 0) {
+              activity.push({
+                actor: "agent",
+                title: "Some testcases could not be moved",
+                detail: `${missing} of ${moveResolution.requestedCount} requested testcase(s) could not be found in this project and were skipped when moving into "${suite.name}".`,
+                createdAt: new Date().toISOString()
+              });
+            }
+          }
+          if (targets.length) {
             matchedAnything = true;
+            const movedIds = targets.map((target) => target.id);
+            for (const id of movedIds) moveTargetIds.add(id);
+            await this.db.query(
+              "UPDATE testcases SET suite_id = $2, updated_by = $4, updated_at = now() WHERE project_id = $1 AND id = ANY($3::uuid[]) AND deleted_at IS NULL",
+              [projectId, suite.id, movedIds, actorId]
+            );
+            for (const target of targets.slice(0, 25)) {
+              const row = await this.getTestCase(target.id);
+              testcases.push(this.chatTestcaseRow(row, "moved", op.reason || `Moved to suite ${suite.name}`));
+            }
+            activity.push({ actor: "agent", title: `Moved ${movedIds.length} testcase(s) to suite`, detail: `${suite.name}${"created" in suite && suite.created ? " (created)" : ""}`, createdAt: new Date().toISOString() });
+            await this.logProjectActivity(projectId, actorId, "zyra_moved_to_suite", "suite", suite.id, suite.name, { source: "zyra_chat", movedCount: movedIds.length, testcaseIds: movedIds, reason: op.reason || null });
+            await this.suitesCache.invalidate(projectId);
+            await this.testcasesListCache.invalidate(projectId);
+          }
+
+          // zyraMoveBreakdownSuffix's footer is DB-move ground truth ("Moved to suites (actual)") — it
+          // must never register a suite that was ONLY touched via the pending-draft patch above, or the
+          // footer reads "Suite: 0 (none matched)" directly alongside reviewHint's true "N staged for
+          // review, will be filed into Suite" for the very same turn, a self-contradiction of exactly
+          // the shape the 2026-09-02 moveBreakdown fix (see this doc's changelog) exists to prevent.
+          // Still registered at 0 when NOTHING matched either path, preserving the original "a suite
+          // the model claimed to move cases into must not silently disappear from the breakdown" intent
+          // for a genuine total failure.
+          if (targets.length || !matchedAnything) {
+            const existingMoveSuite = moveSuites.get(suite.id);
+            moveSuites.set(suite.id, {
+              suiteName: suite.name,
+              created: existingMoveSuite?.created || ("created" in suite && !!suite.created)
+            });
+          }
+
+          if (!matchedAnything) {
+            // resolveOrCreateSuiteByName above may have just created the suite, so bailing silently
+            // here left a new empty suite behind with no activity entry and no signal that the move
+            // matched nothing — while the model's reply still announced a successful save.
             activity.push({
               actor: "agent",
-              title: `Set suite for ${patchedTotal} pending draft(s)`,
-              detail: `${patchedTotal} unsaved draft(s) from your last generation will be filed into "${suite.name}" once you save them — still not written to the repository.`,
+              title: "No testcases matched",
+              detail: `Nothing was moved into "${suite.name}" — the requested testcases do not exist in this project yet.`,
               createdAt: new Date().toISOString()
             });
           }
-        }
-
-        const moveResolution = await this.resolveZyraMoveTargets(projectId, sessionId, op, suite.id, createdThisTurn);
-        const targets = moveResolution.targets;
-        if (moveResolution.requestedCount !== null && targets.length < moveResolution.requestedCount) {
-          const missing = moveResolution.requestedCount - targets.length;
-          unresolvedMoveTargetCount += missing;
-          // The full-failure case (targets.length === 0) is already covered by the "No testcases
-          // matched" entry below (matchedAnything stays false) — this is specifically the PARTIAL
-          // case, which had no activity entry and no reconcileZyraReply signal at all before this
-          // fix: some of the named ids resolved, so `!matchedAnything` never fires, and nothing
-          // else here ever compared "how many were named" against "how many resolved".
-          if (targets.length > 0) {
-            activity.push({
-              actor: "agent",
-              title: "Some testcases could not be moved",
-              detail: `${missing} of ${moveResolution.requestedCount} requested testcase(s) could not be found in this project and were skipped when moving into "${suite.name}".`,
-              createdAt: new Date().toISOString()
-            });
-          }
-        }
-        if (targets.length) {
-          matchedAnything = true;
-          const movedIds = targets.map((target) => target.id);
-          for (const id of movedIds) moveTargetIds.add(id);
-          await this.db.query(
-            "UPDATE testcases SET suite_id = $2, updated_by = $4, updated_at = now() WHERE project_id = $1 AND id = ANY($3::uuid[]) AND deleted_at IS NULL",
-            [projectId, suite.id, movedIds, actorId]
-          );
-          for (const target of targets.slice(0, 25)) {
-            const row = await this.getTestCase(target.id);
-            testcases.push(this.chatTestcaseRow(row, "moved", op.reason || `Moved to suite ${suite.name}`));
-          }
-          activity.push({ actor: "agent", title: `Moved ${movedIds.length} testcase(s) to suite`, detail: `${suite.name}${"created" in suite && suite.created ? " (created)" : ""}`, createdAt: new Date().toISOString() });
-          await this.logProjectActivity(projectId, actorId, "zyra_moved_to_suite", "suite", suite.id, suite.name, { source: "zyra_chat", movedCount: movedIds.length, testcaseIds: movedIds, reason: op.reason || null });
-          await this.suitesCache.invalidate(projectId);
-          await this.testcasesListCache.invalidate(projectId);
-        }
-
-        // zyraMoveBreakdownSuffix's footer is DB-move ground truth ("Moved to suites (actual)") — it
-        // must never register a suite that was ONLY touched via the pending-draft patch above, or the
-        // footer reads "Suite: 0 (none matched)" directly alongside reviewHint's true "N staged for
-        // review, will be filed into Suite" for the very same turn, a self-contradiction of exactly
-        // the shape the 2026-09-02 moveBreakdown fix (see this doc's changelog) exists to prevent.
-        // Still registered at 0 when NOTHING matched either path, preserving the original "a suite
-        // the model claimed to move cases into must not silently disappear from the breakdown" intent
-        // for a genuine total failure.
-        if (targets.length || !matchedAnything) {
-          const existingMoveSuite = moveSuites.get(suite.id);
-          moveSuites.set(suite.id, {
-            suiteName: suite.name,
-            created: existingMoveSuite?.created || ("created" in suite && !!suite.created)
-          });
-        }
-
-        if (!matchedAnything) {
-          // resolveOrCreateSuiteByName above may have just created the suite, so bailing silently
-          // here left a new empty suite behind with no activity entry and no signal that the move
-          // matched nothing — while the model's reply still announced a successful save.
-          activity.push({
-            actor: "agent",
-            title: "No testcases matched",
-            detail: `Nothing was moved into "${suite.name}" — the requested testcases do not exist in this project yet.`,
-            createdAt: new Date().toISOString()
-          });
-        }
-      } else if (op.type === "create_run") {
-        const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
-        const name = String(op.runName || fields.name || "Untitled run").trim();
-        const created = await this.createCycle(projectId, { ...fields, name, ownerId: actorId });
-        activity.push({ actor: "agent", title: "Created test run", detail: String(created.name || name), createdAt: new Date().toISOString() });
-        await this.logProjectActivity(projectId, actorId, "zyra_run_created", "cycle", String(created.id), String(created.name || name), { source: "zyra_chat", reason: op.reason || null });
-      } else if (op.type === "update_run" || op.type === "delete_run") {
-        const targetRes = op.runId
-          ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND id = $2 AND deleted_at IS NULL LIMIT 1", [projectId, op.runId])
-          : op.runName
-            ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, op.runName])
-            : { rows: [] as Body[] };
-        const cycle = targetRes.rows[0];
-        if (!cycle) {
-          activity.push({ actor: "agent", title: "Test run not found", detail: op.runName || op.runId || "Unknown test run", createdAt: new Date().toISOString() });
-        } else if (op.type === "update_run") {
+        } else if (op.type === "create_run") {
           const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
-          await this.updateCycle(String(cycle.id), actorId, fields);
-          const updatedName = String(fields.name || cycle.name);
-          activity.push({ actor: "agent", title: "Updated test run", detail: updatedName, createdAt: new Date().toISOString() });
-          await this.logProjectActivity(projectId, actorId, "zyra_run_updated", "cycle", String(cycle.id), updatedName, { source: "zyra_chat", reason: op.reason || null });
-        } else {
-          await this.deleteCycle(String(cycle.id), actorId);
-          activity.push({ actor: "agent", title: "Deleted test run", detail: String(cycle.name), createdAt: new Date().toISOString() });
-          await this.logProjectActivity(projectId, actorId, "zyra_run_deleted", "cycle", String(cycle.id), String(cycle.name), { source: "zyra_chat", reason: op.reason || null });
-        }
-      } else if (op.type === "create_bug") {
-        const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
-        const title = String(op.bugTitle || fields.title || "Untitled bug").trim();
-        const created = await this.createBug(projectId, actorId, { ...fields, title });
-        activity.push({ actor: "agent", title: "Created bug", detail: `${created.externalId || ""} ${created.title || title}`.trim(), createdAt: new Date().toISOString() });
-        await this.logProjectActivity(projectId, actorId, "zyra_bug_created", "bug", String(created.id), String(created.title || title), { source: "zyra_chat", reason: op.reason || null });
-      } else if (op.type === "update_bug" || op.type === "delete_bug") {
-        const targetRes = op.bugId
-          ? await this.db.query("SELECT id, external_id, title FROM bugs WHERE project_id = $1 AND id = $2 AND deleted_at IS NULL LIMIT 1", [projectId, op.bugId])
-          : op.bugExternalId
-            ? await this.db.query("SELECT id, external_id, title FROM bugs WHERE project_id = $1 AND LOWER(external_id) = LOWER($2) AND deleted_at IS NULL LIMIT 1", [projectId, op.bugExternalId])
-            : op.bugTitle
-              ? await this.db.query("SELECT id, external_id, title FROM bugs WHERE project_id = $1 AND LOWER(title) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, op.bugTitle])
+          const name = String(op.runName || fields.name || "Untitled run").trim();
+          const created = await this.createCycle(projectId, { ...fields, name, ownerId: actorId });
+          activity.push({ actor: "agent", title: "Created test run", detail: String(created.name || name), createdAt: new Date().toISOString() });
+          await this.logProjectActivity(projectId, actorId, "zyra_run_created", "cycle", String(created.id), String(created.name || name), { source: "zyra_chat", reason: op.reason || null });
+        } else if (op.type === "update_run" || op.type === "delete_run") {
+          const targetRes = op.runId
+            ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND id = $2 AND deleted_at IS NULL LIMIT 1", [projectId, op.runId])
+            : op.runName
+              ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, op.runName])
               : { rows: [] as Body[] };
-        const bug = targetRes.rows[0];
-        if (!bug) {
-          activity.push({ actor: "agent", title: "Bug not found", detail: op.bugExternalId || op.bugTitle || op.bugId || "Unknown bug", createdAt: new Date().toISOString() });
-        } else if (op.type === "update_bug") {
+          const cycle = targetRes.rows[0];
+          if (!cycle) {
+            activity.push({ actor: "agent", title: "Test run not found", detail: op.runName || op.runId || "Unknown test run", createdAt: new Date().toISOString() });
+          } else if (op.type === "update_run") {
+            const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+            await this.updateCycle(String(cycle.id), actorId, fields);
+            const updatedName = String(fields.name || cycle.name);
+            activity.push({ actor: "agent", title: "Updated test run", detail: updatedName, createdAt: new Date().toISOString() });
+            await this.logProjectActivity(projectId, actorId, "zyra_run_updated", "cycle", String(cycle.id), updatedName, { source: "zyra_chat", reason: op.reason || null });
+          } else {
+            await this.deleteCycle(String(cycle.id), actorId);
+            activity.push({ actor: "agent", title: "Deleted test run", detail: String(cycle.name), createdAt: new Date().toISOString() });
+            await this.logProjectActivity(projectId, actorId, "zyra_run_deleted", "cycle", String(cycle.id), String(cycle.name), { source: "zyra_chat", reason: op.reason || null });
+          }
+        } else if (op.type === "create_bug") {
           const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
-          await this.updateBug(actorId, String(bug.id), fields);
-          const updatedTitle = String(fields.title || bug.title);
-          activity.push({ actor: "agent", title: "Updated bug", detail: `${bug.external_id || ""} ${updatedTitle}`.trim(), createdAt: new Date().toISOString() });
-          await this.logProjectActivity(projectId, actorId, "zyra_bug_updated", "bug", String(bug.id), updatedTitle, { source: "zyra_chat", reason: op.reason || null });
-        } else {
-          await this.deleteBug(actorId, String(bug.id));
-          activity.push({ actor: "agent", title: "Deleted bug", detail: `${bug.external_id || ""} ${bug.title}`.trim(), createdAt: new Date().toISOString() });
-          await this.logProjectActivity(projectId, actorId, "zyra_bug_deleted", "bug", String(bug.id), String(bug.title), { source: "zyra_chat", reason: op.reason || null });
-        }
-      } else if (op.type === "generate_script" || op.type === "run_script") {
-        const rawIds = [
-          ...(op.testcaseId ? [op.testcaseId] : []),
-          ...(Array.isArray(op.testcaseIds) ? op.testcaseIds : [])
-        ].filter((id) => isUuid(id));
-        const rawExternalIds = [
-          ...(op.externalId ? [op.externalId] : []),
-          ...(Array.isArray(op.externalIds) ? op.externalIds : [])
-        ]
-          .map((e) => String(e || "").trim().toUpperCase())
-          .filter(Boolean);
+          const title = String(op.bugTitle || fields.title || "Untitled bug").trim();
+          const created = await this.createBug(projectId, actorId, { ...fields, title });
+          activity.push({ actor: "agent", title: "Created bug", detail: `${created.externalId || ""} ${created.title || title}`.trim(), createdAt: new Date().toISOString() });
+          await this.logProjectActivity(projectId, actorId, "zyra_bug_created", "bug", String(created.id), String(created.title || title), { source: "zyra_chat", reason: op.reason || null });
+        } else if (op.type === "update_bug" || op.type === "delete_bug") {
+          const targetRes = op.bugId
+            ? await this.db.query("SELECT id, external_id, title FROM bugs WHERE project_id = $1 AND id = $2 AND deleted_at IS NULL LIMIT 1", [projectId, op.bugId])
+            : op.bugExternalId
+              ? await this.db.query("SELECT id, external_id, title FROM bugs WHERE project_id = $1 AND LOWER(external_id) = LOWER($2) AND deleted_at IS NULL LIMIT 1", [projectId, op.bugExternalId])
+              : op.bugTitle
+                ? await this.db.query("SELECT id, external_id, title FROM bugs WHERE project_id = $1 AND LOWER(title) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, op.bugTitle])
+                : { rows: [] as Body[] };
+          const bug = targetRes.rows[0];
+          if (!bug) {
+            activity.push({ actor: "agent", title: "Bug not found", detail: op.bugExternalId || op.bugTitle || op.bugId || "Unknown bug", createdAt: new Date().toISOString() });
+          } else if (op.type === "update_bug") {
+            const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+            await this.updateBug(actorId, String(bug.id), fields);
+            const updatedTitle = String(fields.title || bug.title);
+            activity.push({ actor: "agent", title: "Updated bug", detail: `${bug.external_id || ""} ${updatedTitle}`.trim(), createdAt: new Date().toISOString() });
+            await this.logProjectActivity(projectId, actorId, "zyra_bug_updated", "bug", String(bug.id), updatedTitle, { source: "zyra_chat", reason: op.reason || null });
+          } else {
+            await this.deleteBug(actorId, String(bug.id));
+            activity.push({ actor: "agent", title: "Deleted bug", detail: `${bug.external_id || ""} ${bug.title}`.trim(), createdAt: new Date().toISOString() });
+            await this.logProjectActivity(projectId, actorId, "zyra_bug_deleted", "bug", String(bug.id), String(bug.title), { source: "zyra_chat", reason: op.reason || null });
+          }
+        } else if (op.type === "generate_script" || op.type === "run_script") {
+          const rawIds = [
+            ...(op.testcaseId ? [op.testcaseId] : []),
+            ...(Array.isArray(op.testcaseIds) ? op.testcaseIds : [])
+          ].filter((id) => isUuid(id));
+          const rawExternalIds = [
+            ...(op.externalId ? [op.externalId] : []),
+            ...(Array.isArray(op.externalIds) ? op.externalIds : [])
+          ]
+            .map((e) => String(e || "").trim().toUpperCase())
+            .filter(Boolean);
 
-        const targetCasesRes =
-          rawIds.length || rawExternalIds.length
-            ? await this.db.query(
+          const targetCasesRes =
+            rawIds.length || rawExternalIds.length
+              ? await this.db.query(
                 `SELECT tc.id, tc.external_id, tc.title,
                         sc.target_url AS script_target_url,
                         (sc.active_version_id IS NOT NULL) AS has_script
@@ -17275,83 +17539,153 @@ export class LegacyService implements OnModuleInit {
                  LIMIT 10`,
                 [projectId, rawIds.length ? rawIds : null, rawExternalIds.length ? rawExternalIds : null]
               )
-            : { rows: [] as Body[] };
+              : { rows: [] as Body[] };
 
-        if (!targetCasesRes.rows.length) {
-          activity.push({
-            actor: "agent",
-            title: "No selected test cases matched",
-            detail: "Select or specify at least one existing test case before generating or running Playwright automation.",
-            createdAt: new Date().toISOString()
-          });
-        } else if (op.type === "generate_script") {
-          if (!this.automationAgents) {
-            activity.push({ actor: "agent", title: "Automation generator unavailable", detail: "AutomationAgentsService is not available.", createdAt: new Date().toISOString() });
-          } else {
-            const authRes = await this.db
-              .query("SELECT login_url FROM project_automation_auth WHERE project_id = $1 LIMIT 1", [projectId])
-              .catch(() => ({ rows: [] as Body[] }));
-            const fallbackUrl = authRes.rows[0]?.login_url ? String(authRes.rows[0].login_url) : null;
+          if (!targetCasesRes.rows.length) {
+            activity.push({
+              actor: "agent",
+              title: "No selected test cases matched",
+              detail: "Select or specify at least one existing test case before generating or running Playwright automation.",
+              createdAt: new Date().toISOString()
+            });
+          } else if (op.type === "generate_script") {
+            if (!this.automationAgents) {
+              activity.push({ actor: "agent", title: "Automation generator unavailable", detail: "AutomationAgentsService is not available.", createdAt: new Date().toISOString() });
+            } else {
+              const authRes = await this.db
+                .query("SELECT login_url FROM project_automation_auth WHERE project_id = $1 LIMIT 1", [projectId])
+                .catch(() => ({ rows: [] as Body[] }));
+              const fallbackUrl = authRes.rows[0]?.login_url ? String(authRes.rows[0].login_url) : null;
 
-            for (const tc of targetCasesRes.rows) {
-              const resolvedUrl = op.targetUrl?.trim() || (tc.script_target_url ? String(tc.script_target_url) : null) || fallbackUrl;
-              if (!resolvedUrl) {
-                activity.push({
-                  actor: "agent",
-                  title: `Target URL required (${tc.external_id || tc.title})`,
-                  detail: "Provide a Target URL in chat or configure one on the test case script / Automation Auth settings.",
-                  createdAt: new Date().toISOString()
-                });
-                continue;
-              }
-              const wantsHeal = Boolean(tc.has_script && op.instructions && /\b(heal|fix|repair|update)\b/i.test(op.instructions));
-              const { job } = wantsHeal
-                ? await this.automationAgents.startHeal(userId, projectId, String(tc.id), {
+              for (const tc of targetCasesRes.rows) {
+                const resolvedUrl = op.targetUrl?.trim() || (tc.script_target_url ? String(tc.script_target_url) : null) || fallbackUrl;
+                if (!resolvedUrl) {
+                  activity.push({
+                    actor: "agent",
+                    title: `Target URL required (${tc.external_id || tc.title})`,
+                    detail: "Provide a Target URL in chat or configure one on the test case script / Automation Auth settings.",
+                    createdAt: new Date().toISOString()
+                  });
+                  continue;
+                }
+                const wantsHeal = Boolean(tc.has_script && op.instructions && /\b(heal|fix|repair|update)\b/i.test(op.instructions));
+                const { job } = wantsHeal
+                  ? await this.automationAgents.startHeal(userId, projectId, String(tc.id), {
                     targetUrl: resolvedUrl,
                     instructions: op.instructions || op.reason || null,
                     zyraSessionId: sessionId
                   })
-                : await this.automationAgents.startSingleGenerate(userId, projectId, String(tc.id), {
+                  : await this.automationAgents.startSingleGenerate(userId, projectId, String(tc.id), {
                     targetUrl: resolvedUrl,
                     instructions: op.instructions || op.reason || null,
                     zyraSessionId: sessionId
                   });
-              activity.push({
-                actor: "agent",
-                title: wantsHeal ? "Started Playwright Healer" : "Started 3-Agent Playwright Generator",
-                detail: `${tc.external_id || tc.title} — Job ${job.id} (${resolvedUrl})`,
-                createdAt: new Date().toISOString()
-              });
-            }
-          }
-        } else {
-          if (!this.scriptRunner) {
-            activity.push({ actor: "agent", title: "Script runner unavailable", detail: "ScriptRunnerService is not available.", createdAt: new Date().toISOString() });
-          } else {
-            for (const tc of targetCasesRes.rows) {
-              try {
-                const { run } = await this.scriptRunner.triggerRun(userId, projectId, String(tc.id), {
-                  targetUrl: op.targetUrl?.trim() || null,
-                  browser: (op.browser as "chromium" | "firefox" | "webkit" | "all" | undefined) || "chromium"
-                });
                 activity.push({
                   actor: "agent",
-                  title: "Queued Playwright script run",
-                  detail: `${tc.external_id || tc.title} — Run ${run.id}${run.cycleId ? ` (Cycle ${run.cycleId})` : ""}`,
+                  title: wantsHeal ? "Started Playwright Healer" : "Started 3-Agent Playwright Generator",
+                  detail: `${tc.external_id || tc.title} — Job ${job.id} (${resolvedUrl})`,
                   createdAt: new Date().toISOString()
                 });
-              } catch (err) {
+              }
+            }
+          } else {
+            if (!this.scriptRunner) {
+              activity.push({ actor: "agent", title: "Script runner unavailable", detail: "ScriptRunnerService is not available.", createdAt: new Date().toISOString() });
+            } else {
+              for (const tc of targetCasesRes.rows) {
+                try {
+                  const { run } = await this.scriptRunner.triggerRun(userId, projectId, String(tc.id), {
+                    targetUrl: op.targetUrl?.trim() || null,
+                    browser: (op.browser as "chromium" | "firefox" | "webkit" | "all" | undefined) || "chromium"
+                  });
+                  activity.push({
+                    actor: "agent",
+                    title: "Queued Playwright script run",
+                    detail: `${tc.external_id || tc.title} — Run ${run.id}${run.cycleId ? ` (Cycle ${run.cycleId})` : ""}`,
+                    createdAt: new Date().toISOString()
+                  });
+                } catch (err) {
+                  activity.push({
+                    actor: "agent",
+                    title: `Skipped run (${tc.external_id || tc.title})`,
+                    detail: err instanceof Error ? err.message : "Failed to queue script run.",
+                    createdAt: new Date().toISOString()
+                  });
+                }
+              }
+            }
+          }
+        } else if (op.type === "create_performance_test" || op.type === "run_performance_test" || op.type === "analyze_performance_test") {
+          if (!this.performanceTests) {
+            activity.push({ actor: "agent", title: "Performance test service unavailable", detail: "PerformanceTestsService is not available.", createdAt: new Date().toISOString() });
+          } else if (op.type === "create_performance_test") {
+            const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+            const targetUrl = String(op.targetUrl || fields.targetUrl || "").trim();
+            if (!targetUrl) {
+              activity.push({ actor: "agent", title: "Target URL required for k6 test", detail: "Provide a Target URL in chat to create a Grafana k6 performance test.", createdAt: new Date().toISOString() });
+            } else {
+              const name = String(op.performanceTestName || fields.name || `k6 Load Test (${new URL(targetUrl).hostname})`).trim().slice(0, 140);
+              const created = await this.performanceTests.createTest(userId, projectId, {
+                name,
+                description: op.reason || `Created by Zyra Chat for ${targetUrl}`,
+                mode: "builder",
+                builderConfig: {
+                  targetUrl,
+                  method: (String(fields.method || "GET").toUpperCase() as "GET" | "POST" | "PUT" | "PATCH" | "DELETE"),
+                  loadProfile: (fields.loadProfile as "fixed" | "ramping" | "constant-arrival-rate") || "fixed",
+                  vus: Number(fields.vus ?? 10),
+                  durationSec: Number(fields.durationSec ?? 30),
+                  targetRps: fields.targetRps !== undefined ? Number(fields.targetRps) : null,
+                  p95ThresholdMs: fields.p95ThresholdMs !== undefined ? Number(fields.p95ThresholdMs) : 500,
+                  errorRateThresholdPct: fields.errorRateThresholdPct !== undefined ? Number(fields.errorRateThresholdPct) : 5,
+                  abortOnFail: Boolean(fields.abortOnFail),
+                  customMetrics: fields.customMetrics !== false,
+                  headers: (fields.headers && typeof fields.headers === "object" ? fields.headers : {}) as Record<string, string>,
+                  body: typeof fields.body === "string" ? fields.body : null
+                }
+              });
+              activity.push({
+                actor: "agent",
+                title: "Created k6 performance test",
+                detail: `${created.test.name} (${created.test.id}) — ${targetUrl}`,
+                createdAt: new Date().toISOString()
+              });
+              await this.logProjectActivity(projectId, actorId, "zyra_performance_created", "performance_test", created.test.id, created.test.name, { source: "zyra_chat" });
+            }
+          } else {
+            const { list } = await this.performanceTests.listTests(userId, projectId);
+            const targetId = op.performanceTestId?.trim();
+            const targetName = op.performanceTestName?.trim().toLowerCase();
+            const matched =
+              (targetId && list.find((t) => t.id === targetId)) ||
+              (targetName && list.find((t) => t.name.toLowerCase().includes(targetName))) ||
+              list[0];
+            if (!matched) {
+              activity.push({ actor: "agent", title: "No performance test found", detail: "Create a k6 performance test first or specify its exact name/ID.", createdAt: new Date().toISOString() });
+            } else if (op.type === "run_performance_test") {
+              const { run } = await this.performanceTests.triggerRun(userId, projectId, matched.id);
+              activity.push({
+                actor: "agent",
+                title: "Queued k6 performance run",
+                detail: `${matched.name} — Run ${run.id} (${run.vus ?? 10} VUs, ${run.durationSec ?? 30}s)`,
+                createdAt: new Date().toISOString()
+              });
+            } else {
+              const latest = matched.latestRun;
+              if (!latest) {
+                activity.push({ actor: "agent", title: `No runs yet for ${matched.name}`, detail: "Run the k6 performance test first before analyzing results.", createdAt: new Date().toISOString() });
+              } else {
+                const errPct = latest.errorRate !== null ? `${(latest.errorRate * 100).toFixed(2)}%` : "—";
                 activity.push({
                   actor: "agent",
-                  title: `Skipped run (${tc.external_id || tc.title})`,
-                  detail: err instanceof Error ? err.message : "Failed to queue script run.",
+                  title: `k6 Run Summary: ${matched.name} (${latest.status})`,
+                  detail: `RPS: ${latest.rps ?? "—"} · p95: ${latest.p95Ms ?? "—"}ms · Avg: ${latest.avgMs ?? "—"}ms · Error: ${errPct} · Thresholds: ${latest.thresholdsPassed === null ? "—" : latest.thresholdsPassed ? "Passed" : "Failed"}`,
                   createdAt: new Date().toISOString()
                 });
               }
             }
           }
         }
-      }
       } catch (err) {
         this.logger.error(`Zyra chat operation (${op.type}) failed for project ${projectId}: ${err instanceof Error ? err.message : err}`);
         activity.push({
@@ -17758,12 +18092,12 @@ export class LegacyService implements OnModuleInit {
     const liveRecords: Array<{ keys: string[]; elements: number[] }> = [];
     const livePiece = live
       ? (scenarioOffset: number, size: number): ZyraDraftSink => {
-          const record = { keys: [] as string[], elements: [] as number[] };
-          liveRecords.push(record);
-          return (raw, element) => live.track(this.stageZyraLiveDraft({
-            live, record, raw, element, size, scenarioOffset, projectId: params.projectId, sourceRefIndex: liveSourceRefIndex, createOperation
-          }));
-        }
+        const record = { keys: [] as string[], elements: [] as number[] };
+        liveRecords.push(record);
+        return (raw, element) => live.track(this.stageZyraLiveDraft({
+          live, record, raw, element, size, scenarioOffset, projectId: params.projectId, sourceRefIndex: liveSourceRefIndex, createOperation
+        }));
+      }
       : undefined;
     const generated = params.planBatch && params.planBatch.scenarios.length > LegacyService.ZYRA_GENERATION_CHUNK
       ? await this.generateZyraChunkedDrafts(providerArgs, generationInput, params.planBatch, params.trace, livePiece)
@@ -17871,11 +18205,11 @@ export class LegacyService implements OnModuleInit {
     const stagedSuiteName = matchedSuite?.name ?? LegacyService.ZYRA_DRAFT_SUITE_NAME;
     const groundedReply = zyraReplyLanguage() === "ru"
       ? ZYRA_RU.draftedAfterReading(finalResult.drafts.length, [
-          ZYRA_RU.sourceKnowledge(params.knowledge.length, jiraFromKnowledge),
-          ZYRA_RU.sourceJira(jira.length),
-          ZYRA_RU.sourceExisting(params.existingTestcases.length),
-          bugs.length ? ZYRA_RU.sourceBugs(bugs.length) : ""
-        ].filter(Boolean)) + `\n\n${LegacyService.zyraDraftFilingHint(stagedSuiteName)}`
+        ZYRA_RU.sourceKnowledge(params.knowledge.length, jiraFromKnowledge),
+        ZYRA_RU.sourceJira(jira.length),
+        ZYRA_RU.sourceExisting(params.existingTestcases.length),
+        bugs.length ? ZYRA_RU.sourceBugs(bugs.length) : ""
+      ].filter(Boolean)) + `\n\n${LegacyService.zyraDraftFilingHint(stagedSuiteName)}`
       : [
         `I drafted ${finalResult.drafts.length} test case(s) after reading`,
         [
@@ -17889,7 +18223,7 @@ export class LegacyService implements OnModuleInit {
           bugs.length ? `${bugs.length} related bug(s)` : ""
         ].filter(Boolean).join(", "),
         "."
-    ].join(" ").replace(" .", ".") + `\n\n${LegacyService.zyraDraftFilingHint(stagedSuiteName)}`;
+      ].join(" ").replace(" .", ".") + `\n\n${LegacyService.zyraDraftFilingHint(stagedSuiteName)}`;
     // With knowledge-base access OFF the KB was never read, so the "nothing in your knowledge base —
     // add it and ask again" note would be wrong on both counts. Say plainly that access is off.
     const knowledgeBaseOff = !(await this.zyraProjectCapabilities(params.projectId)).knowledgeBase;
@@ -17897,10 +18231,10 @@ export class LegacyService implements OnModuleInit {
       reply: knowledgeBaseOff
         ? [LegacyService.zyraKnowledgeBaseOffNote(finalResult.drafts.length), LegacyService.zyraDraftFilingHint(stagedSuiteName)].join("\n\n")
         : ungrounded
-        ? [LegacyService.zyraUngroundedNote(finalResult.drafts.length), LegacyService.zyraDraftFilingHint(stagedSuiteName)].join("\n\n")
-        : weaklyGrounded
-          ? [LegacyService.zyraWeakGroundingNote(finalResult.drafts.length), LegacyService.zyraDraftFilingHint(stagedSuiteName)].join("\n\n")
-          : groundedReply,
+          ? [LegacyService.zyraUngroundedNote(finalResult.drafts.length), LegacyService.zyraDraftFilingHint(stagedSuiteName)].join("\n\n")
+          : weaklyGrounded
+            ? [LegacyService.zyraWeakGroundingNote(finalResult.drafts.length), LegacyService.zyraDraftFilingHint(stagedSuiteName)].join("\n\n")
+            : groundedReply,
       reasoningSummary: zyraReplyLanguage() === "ru"
         ? ZYRA_RU.generationReasoning(params.provider, params.model, params.jiraIssueKeys, finalResult.usage.input, finalResult.usage.output)
         : `AI generation used ${params.provider}/${params.model}. It considered Jira keys ${params.jiraIssueKeys.length ? params.jiraIssueKeys.join(", ") : "none explicitly mentioned"}, knowledge-base context, existing coverage for duplicate avoidance, and Zyra memory. Tokens: input ${finalResult.usage.input}, output ${finalResult.usage.output}.`,
@@ -18192,10 +18526,10 @@ export class LegacyService implements OnModuleInit {
         .filter((line): line is string => Boolean(line));
       const feedback = lines.length
         ? [
-            "Semantic similarity check found possible overlap with existing test case coverage (a signal, not a rule — decide for each one):",
-            ...lines,
-            "For each flagged draft: keep it unchanged if it's a genuinely distinct scenario, revise it to clearly differentiate from the existing coverage, or fold it in with a note — your judgment. Do not drop a flagged draft silently."
-          ].join("\n")
+          "Semantic similarity check found possible overlap with existing test case coverage (a signal, not a rule — decide for each one):",
+          ...lines,
+          "For each flagged draft: keep it unchanged if it's a genuinely distinct scenario, revise it to clearly differentiate from the existing coverage, or fold it in with a note — your judgment. Do not drop a flagged draft silently."
+        ].join("\n")
         : null;
       return { feedback, matchesByIndex };
     } catch (err) {
@@ -18683,8 +19017,8 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       const routedAllTickets = params.routedScope
         ? params.routedScope === "all_tickets" || params.routedScope === "project"
         : params.knowledgeConfidence !== "strong"
-          && !this.extractQuotedPhrases(params.message).length
-          && LegacyService.ZYRA_ALL_TICKETS_RE.test(`${params.message}\n${params.conversation || ""}`);
+        && !this.extractQuotedPhrases(params.message).length
+        && LegacyService.ZYRA_ALL_TICKETS_RE.test(`${params.message}\n${params.conversation || ""}`);
       const wantsAllTickets = routedAllTickets
         && !params.jiraIssueKeys.length
         && !this.extractJiraIssueKeys(params.message).length
@@ -19151,7 +19485,7 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
   }
 
   private async continueZyraChatPlanInLanguage(projectId: string, userId: string | null, sessionId: string, planId: string): Promise<void> {
-    for (;;) {
+    for (; ;) {
       // language is re-read with the plan on every batch, so a message sent from a Russian browser
       // mid-plan switches the remaining batches too — and a plan resumed on boot, with no request
       // at all, still writes in the language its session was last spoken in.
@@ -19297,17 +19631,17 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
         // Never announce a batch that wrote nothing — the same false-success trap the chat path had.
         const reply = !testcases.length && zyraReplyLanguage() === "ru"
           ? [
-              ZYRA_RU.planBatchSavedNothing(batch.length),
-              outcome.requeue.length ? ZYRA_RU.planBatchRetryLater(outcome.requeue.length) : "",
-              remaining.length ? ZYRA_RU.planContinuingRemaining(remaining.length) : ZYRA_RU.planLastBatch
-            ].filter(Boolean).join(" ")
+            ZYRA_RU.planBatchSavedNothing(batch.length),
+            outcome.requeue.length ? ZYRA_RU.planBatchRetryLater(outcome.requeue.length) : "",
+            remaining.length ? ZYRA_RU.planContinuingRemaining(remaining.length) : ZYRA_RU.planLastBatch
+          ].filter(Boolean).join(" ")
           : !testcases.length
-          ? [
+            ? [
               `⚠️ This batch saved nothing — none of the ${batch.length} scenario(s) produced a stored test case.`,
               outcome.requeue.length ? `${outcome.requeue.length} of them will be retried in a later batch.` : "",
               remaining.length ? `Continuing with the remaining ${remaining.length}.` : "That was the last batch."
             ].filter(Boolean).join(" ")
-          : LegacyService.zyraPlanBatchReply({ drafted: testcases.length, covered: newCovered, totalCount, remaining: remaining.length, requeued: outcome.requeue.length, skipped: outcome.skipped, unmapped: outcome.unmapped, moreTickets: Boolean(plan.ticketsHasMore) });
+            : LegacyService.zyraPlanBatchReply({ drafted: testcases.length, covered: newCovered, totalCount, remaining: remaining.length, requeued: outcome.requeue.length, skipped: outcome.skipped, unmapped: outcome.unmapped, moreTickets: Boolean(plan.ticketsHasMore) });
         // A ticket-scoped plan also reports tickets: progress on every batch, the full account on the last.
         const batchReply = ticketScope || LegacyService.zyraPlanTracksTickets(plan) ? `${reply}${LegacyService.zyraTicketPlanSummary(plan, !remaining.length && !plan.ticketsHasMore)}` : reply;
 
@@ -21181,12 +21515,12 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       selected.length
         ? Promise.resolve({ rows: [] as any[] })
         : this.db.query(
-            `SELECT id, original_file_name, file_extension, extracted_text, extraction_status FROM knowledge_files
+          `SELECT id, original_file_name, file_extension, extracted_text, extraction_status FROM knowledge_files
              WHERE project_id = $1 AND is_deleted = false
              ORDER BY updated_at DESC
              LIMIT 8`,
-            [projectId]
-          )
+          [projectId]
+        )
     ]);
     if (selected.length) {
       const focused = await this.ragRetrieval.focusOnQuery(res.rows.map((row) => String(row.content_text || "")), query);
@@ -21375,12 +21709,12 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     ).slice(0, LegacyService.ZYRA_NAMED_TESTCASE_LIMIT);
     const named = namedIds.length
       ? (await this.db.query(
-          `SELECT external_id, title, description, priority, status, steps, component
+        `SELECT external_id, title, description, priority, status, steps, component
            FROM testcases
            WHERE project_id = $1 AND deleted_at IS NULL AND status <> 'Archived' AND upper(external_id) = ANY($2::text[])
            ORDER BY updated_at DESC`,
-          [projectId, namedIds]
-        )).rows
+        [projectId, namedIds]
+      )).rows
       : [];
 
     const values: any[] = [projectId, named.map((row) => String(row.external_id))];
@@ -21630,18 +21964,18 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     const [docs, files] = await Promise.all([
       docIds.length
         ? this.db.query(
-            `SELECT id, title, content_text FROM knowledge_documents
+          `SELECT id, title, content_text FROM knowledge_documents
              WHERE project_id = $1 AND id::text = ANY($2::text[]) AND is_deleted = false
                AND (document_type != 'ai_memory' OR status = 'approved')`,
-            [projectId, docIds]
-          ).catch(() => empty)
+          [projectId, docIds]
+        ).catch(() => empty)
         : empty,
       fileIds.length
         ? this.db.query(
-            `SELECT id, original_file_name, file_extension, extracted_text, extraction_status FROM knowledge_files
+          `SELECT id, original_file_name, file_extension, extracted_text, extraction_status FROM knowledge_files
              WHERE project_id = $1 AND id::text = ANY($2::text[]) AND is_deleted = false`,
-            [projectId, fileIds]
-          ).catch(() => empty)
+          [projectId, fileIds]
+        ).catch(() => empty)
         : empty
     ]);
     const byRef = new Map<string, { title: string; content: string; citation: ZyraKnowledgeCitation }>();
@@ -23693,23 +24027,23 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       const uniqueRefIds = Array.from(new Set(refIdMatches)).slice(0, 5);
       const referencedCases = uniqueRefIds.length
         ? (await Promise.all(uniqueRefIds.map(async (extId) => {
-            const found = await this.findProjectTestcase(params.projectId, undefined, extId).catch(() => null);
-            if (!found) return null;
-            const full = await this.getTestCase(found.id).catch(() => null);
-            if (!full) return null;
-            return {
-              externalId: full.externalId,
-              title: full.title,
-              description: full.description || "",
-              preconditions: full.preconditions || "",
-              postconditions: full.postconditions || "",
-              stepsJson: (this.safeSteps(full.steps) as Body[]).map((step, index) => ({
-                stepNumber: index + 1,
-                action: step?.action || "",
-                expectedResult: step?.expectedResult || ""
-              }))
-            };
-          }))).filter((c): c is NonNullable<typeof c> => Boolean(c))
+          const found = await this.findProjectTestcase(params.projectId, undefined, extId).catch(() => null);
+          if (!found) return null;
+          const full = await this.getTestCase(found.id).catch(() => null);
+          if (!full) return null;
+          return {
+            externalId: full.externalId,
+            title: full.title,
+            description: full.description || "",
+            preconditions: full.preconditions || "",
+            postconditions: full.postconditions || "",
+            stepsJson: (this.safeSteps(full.steps) as Body[]).map((step, index) => ({
+              stepNumber: index + 1,
+              action: step?.action || "",
+              expectedResult: step?.expectedResult || ""
+            }))
+          };
+        }))).filter((c): c is NonNullable<typeof c> => Boolean(c))
         : [];
       const user = [
         `The user asked: ${params.message}`,
@@ -23861,6 +24195,9 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       "delete_bug",
       "generate_script",
       "run_script",
+      "create_performance_test",
+      "run_performance_test",
+      "analyze_performance_test",
     ];
     const operations = normalizeJsonArray(raw.operations)
       .map((op) => {
@@ -23885,6 +24222,8 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
           targetUrl: op?.targetUrl ? String(op.targetUrl).trim().slice(0, 1024) : undefined,
           browser: op?.browser ? String(op.browser).trim().toLowerCase().slice(0, 32) : undefined,
           instructions: op?.instructions ? String(op.instructions).trim().slice(0, 2000) : undefined,
+          performanceTestId: op?.performanceTestId ? String(op.performanceTestId).trim() : undefined,
+          performanceTestName: op?.performanceTestName ? String(op.performanceTestName).trim().slice(0, 140) : undefined,
           draft: op?.draft && typeof op.draft === "object" ? op.draft : undefined,
           fields: op?.fields && typeof op.fields === "object" ? op.fields : undefined,
           reason: op?.reason ? String(op.reason).slice(0, 500) : undefined,
@@ -23901,6 +24240,8 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
         if (op.type === "create_bug") return !!(op.bugTitle || op.fields?.title);
         if (op.type === "update_bug" || op.type === "delete_bug") return !!(op.bugId || op.bugExternalId || op.bugTitle);
         if (op.type === "generate_script" || op.type === "run_script") return !!(op.testcaseId || op.externalId || op.testcaseIds?.length || op.externalIds?.length);
+        if (op.type === "create_performance_test") return !!(op.targetUrl || op.fields?.targetUrl);
+        if (op.type === "run_performance_test" || op.type === "analyze_performance_test") return true;
         // An archive may name a SET (every existing testcase, or several ids) as well as one case —
         // a confirmed "delete all the test cases" arrives as allExisting:true, and dropping it here
         // is what left the confirmation with nothing to stage. applyZyraChatOperations expands it.
@@ -24198,7 +24539,8 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       suiteOperations: caps.suiteOperations !== false,
       runOperations: caps.runOperations !== false,
       bugOperations: caps.bugOperations !== false,
-      automationOperations: caps.automationOperations !== false
+      automationOperations: caps.automationOperations !== false,
+      performanceOperations: caps.performanceOperations !== false
     };
   }
 
@@ -24219,7 +24561,8 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     suiteOperations: "Suite operations are off for this project",
     runOperations: "Test run operations are off for this project",
     bugOperations: "Bug operations are off for this project",
-    automationOperations: "Playwright automation operations are off for this project"
+    automationOperations: "Playwright automation operations are off for this project",
+    performanceOperations: "Grafana k6 performance operations are off for this project"
   };
 
   private zyraCapabilityDisabled(capability: keyof ZyraCapabilities, existingCount: number): ZyraChatDecision {
@@ -24230,7 +24573,8 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       suiteOperations: "Suite operations (create, move/assign)",
       runOperations: "Test run operations (create, update, delete)",
       bugOperations: "Bug operations (create, update, delete)",
-      automationOperations: "Playwright automation operations (generate, heal, run scripts)"
+      automationOperations: "Playwright automation operations (generate, heal, run scripts)",
+      performanceOperations: "Grafana k6 performance operations (create, run, analyze load tests)"
     };
     const reason = zyraReplyLanguage() === "ru"
       ? ZYRA_RU.capabilityDisabled(ZYRA_RU.capabilityLabel[capability])
@@ -24976,11 +25320,11 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     if (!named.length) {
       const everyTicket = routedScope
         ? // The router's reading. "all_tickets"/"project" mean every ticket; an exhaustive request with
-          // no stated scope might, so it is asked about rather than assumed either way.
-          routedScope === "all_tickets" || routedScope === "project" || (routedScope === "unspecified" && plan.testcaseRange === "all")
+        // no stated scope might, so it is asked about rather than assumed either way.
+        routedScope === "all_tickets" || routedScope === "project" || (routedScope === "unspecified" && plan.testcaseRange === "all")
         : // Fallback, no router scope: the same preconditions as startZyraChatPlan's paged plan, plus an
-          // explicit "all/every", so "tests for the login requirement" is never mistaken for every ticket.
-          !this.extractQuotedPhrases(message).length && LegacyService.ZYRA_EVERY_TICKET_RE.test(message) && knowledgeConfidence !== "strong";
+        // explicit "all/every", so "tests for the login requirement" is never mistaken for every ticket.
+        !this.extractQuotedPhrases(message).length && LegacyService.ZYRA_EVERY_TICKET_RE.test(message) && knowledgeConfidence !== "strong";
       if (!everyTicket) return null;
       if (!(await this.zyraProjectCapabilities(projectId)).knowledgeBase) return null;
       ticketKeys = null;
@@ -25030,10 +25374,10 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
           // matched — what this request used to do without asking.
           ...(scope.unspecified
             ? [{
-                id: "matched",
-                label: ru ? ZYRA_RU.scopeMatchedLabel : "Just what this request matched",
-                description: ru ? ZYRA_RU.scopeMatchedDescription(scope.limit) : `Plan up to ${scope.limit} test cases from the knowledge this request matched.`
-              }]
+              id: "matched",
+              label: ru ? ZYRA_RU.scopeMatchedLabel : "Just what this request matched",
+              description: ru ? ZYRA_RU.scopeMatchedDescription(scope.limit) : `Plan up to ${scope.limit} test cases from the knowledge this request matched.`
+            }]
             : []),
           {
             id: "smaller",
@@ -25242,6 +25586,7 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       if (value === "run" || value === "create_run" || value === "update_run" || value === "delete_run") return "run";
       if (value === "bug" || value === "create_bug" || value === "update_bug" || value === "delete_bug") return "bug";
       if (value === "automation" || value === "generate_script" || value === "run_script") return "automation";
+      if (value === "performance" || value === "create_performance_test" || value === "run_performance_test" || value === "analyze_performance_test") return "performance";
       if (value === "create" || value === "create_testcases") return "create";
       if (value === "update" || value === "update_testcases") return "update";
       if (value === "archive" || value === "archive_testcases") return "archive";
@@ -25420,7 +25765,7 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
           ? ZYRA_RU.jiraNotSynced
           : ZYRA_RU.jiraNotConnected
       : totalTickets
-      ? [
+        ? [
           `I checked the Jira ticket cache and testcase links for this project.`,
           `Total Jira tickets: ${totalTickets}.`,
           `Tickets with at least one active linked testcase: ${coveredTickets}.`,
@@ -25429,9 +25774,9 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
           `Coverage by Jira ticket: ${coveragePct}%.`,
           pendingTickets ? "The pending tickets are listed in the table." : "No Jira tickets are currently pending testcase coverage."
         ].join("\n")
-      : connected
-        ? "Jira is connected, but I did not find synced Jira tickets in the local cache yet. Run Jira sync first, then ask me again and I will calculate pending testcase coverage."
-        : "Jira is not connected for this project yet, so I cannot calculate pending testcase coverage. Connect Jira and sync tickets first.";
+        : connected
+          ? "Jira is connected, but I did not find synced Jira tickets in the local cache yet. Run Jira sync first, then ask me again and I will calculate pending testcase coverage."
+          : "Jira is not connected for this project yet, so I cannot calculate pending testcase coverage. Connect Jira and sync tickets first.";
     return {
       reply,
       reasoningSummary: connected

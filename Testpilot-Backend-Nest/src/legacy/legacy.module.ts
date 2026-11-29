@@ -7,6 +7,7 @@ import { PlanLimitsModule } from "../plan-limits/plan-limits.module";
 import { CustomFieldsModule } from "../custom-fields/custom-fields.module";
 import { CustomTagsModule } from "../custom-tags/custom-tags.module";
 import { AutomationAgentsModule } from "../automation-agents/automation-agents.module";
+import { PerformanceTestsModule } from "../performance-tests/performance-tests.module";
 import { ScriptRunnerModule } from "../script-runner/script-runner.module";
 import { WelcomeEmailModule } from "../welcome-email/welcome-email.module";
 import { LegacyController } from "./legacy.controller";
@@ -28,6 +29,7 @@ import { KbExtractionRunnerService } from "./kb-extraction-runner.service";
     forwardRef(() => CustomFieldsModule),
     forwardRef(() => CustomTagsModule),
     forwardRef(() => AutomationAgentsModule),
+    forwardRef(() => PerformanceTestsModule),
     forwardRef(() => ScriptRunnerModule)
   ],
   controllers: [LegacyController, SignupController],

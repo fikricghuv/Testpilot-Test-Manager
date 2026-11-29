@@ -286,7 +286,7 @@ export default function ActivityPage() {
           )}
         </div>
 
-        <div className="lg:sticky lg:top-6">
+        <div className="lg:sticky lg:top-20">
           <ActivitySummaryPanel summary={summary} />
         </div>
       </div>

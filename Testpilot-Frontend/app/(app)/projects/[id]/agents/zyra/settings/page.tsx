@@ -47,6 +47,7 @@ const DEFAULT_CAPABILITIES: ZyraCapabilities = {
   runOperations: true,
   bugOperations: true,
   automationOperations: true,
+  performanceOperations: true,
 };
 
 const CAPABILITY_FIELDS: { key: keyof ZyraCapabilities; label: string; description: string }[] = [
@@ -57,6 +58,7 @@ const CAPABILITY_FIELDS: { key: keyof ZyraCapabilities; label: string; descripti
   { key: "runOperations", label: "Test run operations", description: "Create, update, and delete test runs (cycles) from chat." },
   { key: "bugOperations", label: "Bug operations", description: "Create, update, and delete bugs from chat." },
   { key: "automationOperations", label: "Playwright automation operations", description: "Generate, heal, and execute Playwright scripts from chat for selected test cases." },
+  { key: "performanceOperations", label: "Grafana k6 performance operations", description: "Create, run, and analyze Grafana k6 load & performance tests from chat." },
 ];
 
 function capitalize(value: string): string {

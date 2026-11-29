@@ -559,11 +559,16 @@ export class ScriptRunnerService {
       );
       const cycleItemId = cycleItemRes.rows[0].id;
 
+      const headedActualResult =
+        status === "passed"
+          ? `Automated headed Playwright run passed${durationMs !== null ? ` in ${(durationMs / 1000).toFixed(2)}s` : ""}.`
+          : (errorMessage ? errorMessage.slice(0, 1000) : "Automated headed Playwright run failed.");
+
       const execRes = await client.query<{ id: string }>(
-        `INSERT INTO executions (cycle_item_id, status, reported_by, executed_by, duration_ms, error_message)
-         VALUES ($1, $2, 'automation', $3, $4, $5)
+        `INSERT INTO executions (cycle_item_id, status, reported_by, executed_by, duration_ms, error_message, actual_result)
+         VALUES ($1, $2, 'automation', $3, $4, $5, $6)
          RETURNING id`,
-        [cycleItemId, execStatus, uid, durationMs, errorMessage]
+        [cycleItemId, execStatus, uid, durationMs, errorMessage, headedActualResult]
       );
       const executionId = execRes.rows[0].id;
 
@@ -1850,14 +1855,23 @@ export class ScriptRunnerService {
       );
 
       if (executionId) {
+        const durationSec = (outcome.durationMs / 1000).toFixed(2);
+        const actualResultText =
+          outcome.status === "passed"
+            ? `Automated Playwright run passed in ${durationSec}s.`
+            : failureAnalysis
+              ? `${failureAnalysis.title}${failureAnalysis.failedLine ? ` (${failureAnalysis.failedLine})` : ""}: ${failureAnalysis.summary}`
+              : (outcome.errorMessage || "Automated Playwright run failed.").slice(0, 1000);
+
         await client.query(
           `UPDATE executions
            SET status = $2,
                duration_ms = $3,
                error_message = $4,
+               actual_result = COALESCE(NULLIF(actual_result, ''), $5),
                executed_at = now()
            WHERE id = $1`,
-          [executionId, executionStatus, outcome.durationMs, outcome.errorMessage]
+          [executionId, executionStatus, outcome.durationMs, outcome.errorMessage, actualResultText]
         );
       }
 

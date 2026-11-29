@@ -1782,7 +1782,7 @@ export function ZyraWorkspace({
                 }`}
               >
                 {/* Sidebar header — aligned with chat header height */}
-                <div className="flex min-h-[57px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3.5 py-2.5">
+                <div className="flex h-[60px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3.5">
                   <div className="min-w-0">
                     <p className="truncate text-[13px] font-semibold text-[var(--foreground)]">{t("side.conversations")}</p>
                     <p className="font-mono text-[11px] tabular-nums text-[var(--muted-soft)]">
@@ -1871,8 +1871,8 @@ export function ZyraWorkspace({
               {/* ── Chat area ───────────────────────────────────────────────── */}
               <section className="flex flex-1 min-w-0 flex-col bg-[var(--surface-secondary)] overflow-hidden">
                 {/* Chat header — fixed */}
-                <div className="flex min-h-[57px] shrink-0 flex-col justify-center border-b border-[var(--border)] bg-[var(--surface)] px-5 py-2.5">
-                  <p className="text-sm font-semibold text-[var(--foreground)]">{activeSession?.title || "Zyra"}</p>
+                <div className="flex h-[60px] shrink-0 flex-col justify-center border-b border-[var(--border)] bg-[var(--surface)] px-5">
+                  <p className="truncate text-sm font-semibold text-[var(--foreground)]">{activeSession?.title || "Zyra"}</p>
                   <p className="mt-0.5 flex items-center gap-1.5">
                     {agent?.aiKey ? (
                       <>

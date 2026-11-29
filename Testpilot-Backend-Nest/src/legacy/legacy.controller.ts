@@ -330,6 +330,11 @@ export class LegacyController {
     return this.legacy.aiKeys(req.userId);
   }
 
+  @Get("/api/workspace/ai-keys/:keyId/balance")
+  aiKeyBalance(@Req() req: AuthenticatedRequest, @Param("keyId") keyId: string) {
+    return this.legacy.getWorkspaceAiKeyBalance(req.userId, keyId);
+  }
+
   @Post("/api/workspace/ai-keys")
   createAiKey(@Req() req: AuthenticatedRequest, @Body() body: Record<string, any>) {
     return this.legacy.createAiKey(req.userId, body);
