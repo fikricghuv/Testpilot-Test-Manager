@@ -1,9 +1,10 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthenticatedRequest } from "../common/request.types";
 import { ScriptRunnerService } from "./script-runner.service";
 import type {
   RecordHeadedRunInput,
+  ReviewTestScriptInput,
   TriggerScriptRunInput,
   TriggerSuiteRunInput,
   UpsertTestScriptInput
@@ -30,6 +31,31 @@ export class ScriptRunnerController {
     @Body() body: UpsertTestScriptInput
   ) {
     return this.scriptRunner.upsertScript(req.userId, projectId, testcaseId, body || ({} as UpsertTestScriptInput));
+  }
+
+  @Post("/api/projects/:projectId/testcases/:testcaseId/script/review")
+  reviewScript(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("testcaseId") testcaseId: string,
+    @Body() body: Record<string, unknown>
+  ) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new BadRequestException({ error: "Request body must be a JSON object." });
+    }
+    const allowedKeys = new Set(["decision", "versionId", "notes"]);
+    const unknownKeys = Object.keys(body).filter((k) => !allowedKeys.has(k));
+    if (unknownKeys.length > 0) {
+      throw new BadRequestException({
+        error: `Unsupported property in review request: ${unknownKeys.join(", ")}`
+      });
+    }
+    return this.scriptRunner.reviewScript(
+      req.userId,
+      projectId,
+      testcaseId,
+      body as unknown as ReviewTestScriptInput
+    );
   }
 
   @Post("/api/projects/:projectId/testcases/:testcaseId/script/versions/:versionId/activate")

@@ -126,3 +126,7 @@ coverage/
 
 # Local founder docs
 founder/
+
+# AI eval project targets (may contain API keys / Authorization headers)
+Testpilot-Backend-Nest/eval/projects/**/targets.json
+Testpilot-Backend-Nest/eval/projects/*/targets.json

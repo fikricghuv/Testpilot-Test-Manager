@@ -1,5 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
+import * as dns from "node:dns";
 import { isIP } from "node:net";
+import { classifyAddress } from "./safe-fetch";
 
 const BLOCKED_SCRIPT_PATTERNS: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
   {
@@ -40,55 +42,48 @@ export function assertSafePlaywrightScript(scriptContent: string): void {
   }
 }
 
-function isPrivateIpv4(host: string): boolean {
-  const parts = host.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n) || n < 0 || n > 255)) {
+export function allowPrivateAutomationTargets(
+  allowPrivateEnvKeys: readonly string[] = ["ALLOW_PRIVATE_AUTOMATION_TARGETS", "ALLOW_PRIVATE_PERFORMANCE_TARGETS"]
+): boolean {
+  return allowPrivateEnvKeys.some((key) => process.env[key] === "true");
+}
+
+export function allowInsecureAutomationTls(): boolean {
+  return process.env.ALLOW_INSECURE_AUTOMATION_TLS === "true";
+}
+
+function isLocalAutomationHost(host: string): boolean {
+  const normalized = host.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!normalized) return true;
+  if (normalized === "localhost" || !normalized.includes(".")) return true;
+  return (
+    normalized.endsWith(".localhost") ||
+    normalized.endsWith(".local") ||
+    normalized.endsWith(".internal") ||
+    normalized.endsWith(".home.arpa") ||
+    normalized.endsWith(".lan") ||
+    normalized.endsWith(".intranet") ||
+    normalized.endsWith(".corp") ||
+    normalized.endsWith(".localdomain")
+  );
+}
+
+export function isPrivateOrBlockedTargetHost(rawHost: string, allowPrivate = false): boolean {
+  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (!host) return true;
+  if (isIP(host)) {
+    const kind = classifyAddress(host);
+    if (kind === "blocked") return true;
+    if (kind === "private" && !allowPrivate) return true;
     return false;
   }
-  const [a, b] = parts;
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168)
-  );
-}
-
-function isPrivateIpv6(host: string): boolean {
-  if (host === "::" || host === "::1") return true;
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host);
-  if (mapped) return isPrivateIpv4(mapped[1]);
-  const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
-  if (mappedHex) {
-    const high = parseInt(mappedHex[1], 16);
-    const low = parseInt(mappedHex[2], 16);
-    return isPrivateIpv4(`${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`);
-  }
-  const first = parseInt(host.split(":")[0] || "0", 16);
-  return (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80;
-}
-
-export function isPrivateOrBlockedTargetHost(rawHost: string): boolean {
-  const host = rawHost.toLowerCase().replace(/^\[|\]$/g, "");
-  if (!host) return true;
-  const ipVersion = isIP(host);
-  if (ipVersion === 4) return isPrivateIpv4(host);
-  if (ipVersion === 6) return isPrivateIpv6(host);
-  return (
-    host === "localhost" ||
-    host.endsWith(".localhost") ||
-    host.endsWith(".local") ||
-    host.endsWith(".internal") ||
-    host.endsWith(".home.arpa")
-  );
+  return !allowPrivate && isLocalAutomationHost(host);
 }
 
 /**
- * Validates that an automation target URL uses http/https and is not pointing to
- * loopback, private network, or cloud metadata endpoints unless explicitly allowed.
+ * Validates that an automation target URL uses http/https, has no embedded credentials,
+ * and is not pointing to blocked metadata/link-local endpoints (always refused) or
+ * loopback/private network endpoints (refused unless explicitly allowed).
  */
 export function assertSafeTargetUrl(
   rawUrl: string,
@@ -105,13 +100,81 @@ export function assertSafeTargetUrl(
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     throw new BadRequestException("targetUrl must use http or https.");
   }
+  if (parsed.username || parsed.password) {
+    throw new BadRequestException("targetUrl must not contain embedded credentials.");
+  }
 
-  const allowPrivate = allowPrivateEnvKeys.some((key) => process.env[key] === "true");
-  if (!allowPrivate && isPrivateOrBlockedTargetHost(parsed.hostname)) {
+  const allowPrivate = allowPrivateAutomationTargets(allowPrivateEnvKeys);
+  if (isPrivateOrBlockedTargetHost(parsed.hostname, allowPrivate)) {
     throw new BadRequestException(
-      "Private or localhost target URLs are blocked. Set ALLOW_PRIVATE_AUTOMATION_TARGETS=true for local testing."
+      "Private, loopback, or metadata target URLs are blocked. Set ALLOW_PRIVATE_AUTOMATION_TARGETS=true for private non-metadata testing."
     );
   }
 
   return parsed.toString();
+}
+
+export type DnsLookupFn = (
+  host: string,
+  options: { all: true; verbatim: true }
+) => Promise<Array<{ address: string; family: number }>>;
+
+export interface ResolvedAutomationTarget {
+  url: URL;
+  address: string;
+  family: 4 | 6;
+}
+
+/**
+ * Syntax + DNS-resolved SSRF check for automation URLs.
+ * Resolves all A/AAAA records and rejects any blocked (metadata/link-local) or
+ * private (unless allowPrivate=true) IP address.
+ */
+export async function resolveSafeAutomationTarget(
+  rawUrl: string,
+  options: {
+    allowPrivate?: boolean;
+    allowPrivateEnvKeys?: readonly string[];
+    lookup?: DnsLookupFn;
+  } = {}
+): Promise<ResolvedAutomationTarget> {
+  const allowPrivate = options.allowPrivate ?? allowPrivateAutomationTargets(options.allowPrivateEnvKeys);
+  const safeStr = assertSafeTargetUrl(
+    rawUrl,
+    allowPrivate ? ["ALLOW_PRIVATE_AUTOMATION_TARGETS", "ALLOW_PRIVATE_PERFORMANCE_TARGETS"] : []
+  );
+  // Re-check explicitly when allowPrivate=false is forced via options
+  const url = new URL(safeStr);
+  const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  if (isPrivateOrBlockedTargetHost(host, allowPrivate)) {
+    throw new BadRequestException(
+      "Private, loopback, or metadata target URLs are blocked."
+    );
+  }
+
+  let addresses: Array<{ address: string; family: number }>;
+  if (isIP(host)) {
+    addresses = [{ address: host, family: isIP(host) }];
+  } else {
+    const lookup: DnsLookupFn = options.lookup ?? ((name, opts) => dns.promises.lookup(name, opts));
+    try {
+      addresses = await lookup(host, { all: true, verbatim: true });
+    } catch {
+      throw new BadRequestException("Target host name could not be resolved.");
+    }
+  }
+
+  if (!addresses.length) {
+    throw new BadRequestException("Target host name could not be resolved.");
+  }
+
+  for (const entry of addresses) {
+    const kind = classifyAddress(entry.address);
+    if (kind === "blocked" || (kind === "private" && !allowPrivate)) {
+      throw new BadRequestException("Target URL resolves to a blocked or private IP address.");
+    }
+  }
+
+  const chosen = addresses[0];
+  return { url, address: chosen.address, family: chosen.family === 6 ? 6 : 4 };
 }

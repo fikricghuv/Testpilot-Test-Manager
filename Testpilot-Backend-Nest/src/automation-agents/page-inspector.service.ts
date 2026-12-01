@@ -1,5 +1,11 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { chromium, type BrowserContext, type Frame, type Locator, type Page } from "playwright";
+import {
+  allowInsecureAutomationTls,
+  allowPrivateAutomationTargets,
+  resolveSafeAutomationTarget
+} from "../common/script-safety.util";
+import { startSsrfSafeProxy, type SsrfSafeProxyHandle } from "../common/ssrf-proxy.util";
 import { INSPECT_TIMEOUT_MS } from "./automation-agents.constants";
 import type {
   DecryptedAutomationAuth,
@@ -25,13 +31,24 @@ export class PageInspectorService {
     auth?: DecryptedAutomationAuth | null
   ): Promise<{
     browser: Awaited<ReturnType<typeof chromium.launch>>;
+    proxy: SsrfSafeProxyHandle;
     context: BrowserContext;
     page: Page;
     consoleErrors: PageConsoleIssue[];
     pageErrors: string[];
     failedRequests: PageFailedRequest[];
   }> {
-    const browser = await chromium.launch({ headless: true });
+    const allowPrivate = allowPrivateAutomationTargets(["ALLOW_PRIVATE_AUTOMATION_TARGETS"]);
+    await resolveSafeAutomationTarget(targetUrl, { allowPrivate });
+    if (auth?.loginUrl) {
+      await resolveSafeAutomationTarget(auth.loginUrl, { allowPrivate });
+    }
+
+    const proxy = await startSsrfSafeProxy({ allowPrivate });
+    const browser = await chromium.launch({
+      headless: true,
+      proxy: { server: proxy.serverUrl }
+    });
     let storageState: Record<string, unknown> | undefined;
     if (auth?.storageStateJson) {
       try {
@@ -42,9 +59,24 @@ export class PageInspectorService {
     }
 
     const context = await browser.newContext({
-      ignoreHTTPSErrors: true,
+      ignoreHTTPSErrors: allowInsecureAutomationTls(),
       ...(storageState ? { storageState: storageState as never } : {})
     });
+
+    await context.route("**/*", async (route) => {
+      const reqUrl = route.request().url();
+      if (reqUrl.startsWith("data:") || reqUrl.startsWith("blob:") || reqUrl === "about:blank") {
+        await route.continue();
+        return;
+      }
+      try {
+        await resolveSafeAutomationTarget(reqUrl, { allowPrivate });
+        await route.continue();
+      } catch {
+        await route.abort("blockedbyclient");
+      }
+    });
+
     const page = await context.newPage();
     page.setDefaultTimeout(INSPECT_TIMEOUT_MS);
 
@@ -89,7 +121,7 @@ export class PageInspectorService {
     await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: INSPECT_TIMEOUT_MS });
     await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => undefined);
 
-    return { browser, context, page, consoleErrors, pageErrors, failedRequests };
+    return { browser, proxy, context, page, consoleErrors, pageErrors, failedRequests };
   }
 
   private buildPlaywrightLocatorFromMeta(frame: Frame, el: InteractiveElement): Locator | null {
@@ -289,11 +321,12 @@ export class PageInspectorService {
    * and runtime console/network diagnostics.
    */
   async inspectPage(targetUrl: string, auth?: DecryptedAutomationAuth | null): Promise<PageSnapshot> {
-    const { browser, page, consoleErrors, pageErrors, failedRequests } = await this.openAuthenticatedPage(targetUrl, auth);
+    const { browser, proxy, page, consoleErrors, pageErrors, failedRequests } = await this.openAuthenticatedPage(targetUrl, auth);
     try {
       return await this.captureSnapshot(page, consoleErrors, pageErrors, failedRequests);
     } finally {
       await browser.close().catch(() => undefined);
+      await proxy.close().catch(() => undefined);
     }
   }
 
@@ -306,7 +339,7 @@ export class PageInspectorService {
     auth?: DecryptedAutomationAuth | null,
     maxSteps = 4
   ): Promise<MultiPageExplorationResult> {
-    const { browser, page, consoleErrors, pageErrors, failedRequests } = await this.openAuthenticatedPage(targetUrl, auth);
+    const { browser, proxy, page, consoleErrors, pageErrors, failedRequests } = await this.openAuthenticatedPage(targetUrl, auth);
     try {
       const origin = new URL(targetUrl).origin;
       const visitedPages: PageSnapshot[] = [];
@@ -367,6 +400,7 @@ export class PageInspectorService {
       };
     } finally {
       await browser.close().catch(() => undefined);
+      await proxy.close().catch(() => undefined);
     }
   }
 }

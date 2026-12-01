@@ -3,7 +3,8 @@ export type FailureTriageClassification =
   | "selector_drift"
   | "flaky_test"
   | "environment_issue"
-  | "script_bug";
+  | "script_bug"
+  | "needs_triage";
 
 export interface ZyraFailureTriageResult {
   classification: FailureTriageClassification;

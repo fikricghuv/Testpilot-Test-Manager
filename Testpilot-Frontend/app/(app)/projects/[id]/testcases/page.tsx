@@ -46,11 +46,13 @@ import {
   buildCustomFieldFiltersQueryParam,
   listBugs,
   listCustomTags,
+  listManualRequirements,
   getTestCaseTags,
   runSuiteScripts,
   UNASSIGNED_SUITE_ID,
   type TestScriptBrowser,
   type TestCaseListItem,
+  type ManualRequirementItem,
   type SuiteNode,
   type RepositorySummary,
   type CustomFieldDefinition,
@@ -63,6 +65,66 @@ import {
 } from "@/lib/api";
 import { ZyraContextDrawer } from "@/components/agents/ZyraContextDrawer";
 import { TestCaseScriptTab } from "@/components/testcases/TestCaseScriptTab";
+
+function ManualRequirementsMultiSelect({
+  requirements,
+  selectedIds,
+  onChange,
+}: {
+  requirements: ManualRequirementItem[];
+  selectedIds: string[];
+  onChange: (nextIds: string[]) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return requirements;
+    return requirements.filter(
+      (r) =>
+        r.reqKey.toLowerCase().includes(q) ||
+        r.title.toLowerCase().includes(q) ||
+        r.module.toLowerCase().includes(q)
+    );
+  }, [query, requirements]);
+
+  return (
+    <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/40 p-2.5">
+      <Input
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Filter requirements by ID, title, or module…"
+        className="h-8 text-xs"
+      />
+      <div className="max-h-36 space-y-1 overflow-y-auto">
+        {filtered.map((req) => {
+          const checked = selectedSet.has(req.id);
+          return (
+            <label
+              key={req.id}
+              className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs hover:bg-[var(--surface-secondary)]"
+            >
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => {
+                  onChange(
+                    checked ? selectedIds.filter((id) => id !== req.id) : [...selectedIds, req.id]
+                  );
+                }}
+                className="h-3.5 w-3.5 accent-[var(--brand-primary)]"
+              />
+              <span className="shrink-0 font-mono text-[11px] font-semibold text-[var(--accent-light)]">
+                {req.reqKey}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[var(--foreground)]">{req.title}</span>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 // Same 5-entry map as ZyraCitationsList/ZyraCitationsBadge — kept local rather than importing from
 // either, which don't export it (each of those components already keeps its own local copy too).
@@ -78,7 +140,11 @@ const CONTEXT_TYPE_LABEL: Record<ContextEntry["type"], string> = {
 
 import { buildContextEntries, isLinkedOnlyContext, type ContextEntry } from "@/lib/testcase-context";
 import { RepositoryTestCaseTable, type RepoTcSort, type RepoTcSortColumn } from "@/components/testcases/RepositoryTestCaseTable";
-import { RepositoryTestCaseGrid } from "@/components/testcases/RepositoryTestCaseGrid";
+import {
+  RepositoryTestCaseGrid,
+  formatExpectedResult,
+  formatStepsOnly,
+} from "@/components/testcases/RepositoryTestCaseGrid";
 import { useTopBarSlots } from "@/components/TopBarSlots";
 import { Breadcrumbs } from "@/components/workflows";
 import {
@@ -134,6 +200,7 @@ const TESTCASE_TYPES = [
   "API", "UI", "Performance", "Security",
   "Acceptance", "Usability", "Compatibility", "Exploratory", "Other",
 ];
+const TESTCASE_SCENARIO_TYPES = ["Positive", "Negative", "Edge Case"];
 const TESTCASE_AUTOMATION_TYPES = ["Automated", "Not Automated", "To Be Automated", "Can't Automate"];
 /* Matches SUITE_TEXT_MAX_LENGTH in legacy.service.ts: the most a suite description / preconditions may hold. */
 const SUITE_TEXT_MAX_LENGTH = 20000;
@@ -399,6 +466,7 @@ export default function TestCasesPage() {
   const [estimatedDuration, setEstimatedDuration] = useState("");
   const [attachments, setAttachments] = useState("");
   const [type, setType] = useState("Functional");
+  const [scenarioType, setScenarioType] = useState("");
   const [priority, setPriority] = useState("Not set");
   const [status, setStatus] = useState("Draft");
   const [automationStatus, setAutomationStatus] = useState("Not Automated");
@@ -434,6 +502,9 @@ export default function TestCasesPage() {
   const [customTags, setCustomTags] = useState<CustomTag[]>(cached?.customTags ?? []);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [panelTagIds, setPanelTagIds] = useState<string[]>([]);
+  const [manualRequirements, setManualRequirements] = useState<ManualRequirementItem[]>([]);
+  const [selectedManualReqIds, setSelectedManualReqIds] = useState<string[]>([]);
+  const [panelManualReqIds, setPanelManualReqIds] = useState<string[]>([]);
 
   const [selectedCaseIds, setSelectedCaseIds] = useState<string[]>([]);
   const [selectAllMatchingLoading, setSelectAllMatchingLoading] = useState(false);
@@ -485,11 +556,12 @@ export default function TestCasesPage() {
   }
 
   const loadData = useCallback(async () => {
-    const [suiteList, summary, activeCustomFields, tags] = await Promise.all([
+    const [suiteList, summary, activeCustomFields, tags, manualReqs] = await Promise.all([
       listSuites(projectId),
       getRepositorySummary(projectId).catch(() => null),
       listCustomFieldDefinitions(projectId, { statuses: ["active"] }).catch(() => []),
       listCustomTags(projectId).catch(() => []),
+      listManualRequirements(projectId).then((r) => r.list ?? []).catch(() => [] as ManualRequirementItem[]),
     ]);
     const next: TestCasesPageData = {
       suites: suiteList,
@@ -502,6 +574,7 @@ export default function TestCasesPage() {
     setRepoSummary(next.repoSummary);
     setCustomFieldDefinitions(next.customFieldDefinitions);
     setCustomTags(next.customTags);
+    setManualRequirements(manualReqs);
   }, [projectId]);
 
   /**
@@ -623,17 +696,41 @@ export default function TestCasesPage() {
   const testCasesTsv = useMemo(
     () =>
       toTsv(
-        ["ID", "Title", "Suite", "Priority", "Type", "Automation", "Status", "Updated"],
-        copyableCases.map((tc) => [
-          tc.externalId || tc.id,
+        [
+          "No",
+          "Module / Menu / Endpoint",
+          "Scenario / Test Case",
+          "Test Case ID",
+          "Pre-Condition",
+          "Test Data",
+          "Test Steps",
+          "Scenario Type",
+          "Expected Result",
+          "Notes",
+          "Suite",
+          "Priority",
+          "Test Type",
+          "Status",
+          "Automation",
+        ],
+        copyableCases.map((tc, idx) => [
+          idx + 1,
+          tc.component || "",
           tc.title,
+          tc.externalId || tc.id,
+          tc.preconditions || "",
+          tc.testData || "",
+          formatStepsOnly(tc.steps),
+          tc.scenarioType || "",
+          formatExpectedResult(tc.steps),
+          tc.description || "",
           (tc.suiteId && suiteNameMap.get(tc.suiteId)) || "",
           tc.priority,
           tc.type,
-          tc.automationStatus,
           tc.status,
-          tc.updatedAt ? formatDate(tc.updatedAt) : "",
-        ])
+          tc.automationStatus,
+        ]),
+        { multiline: true }
       ),
     [copyableCases, suiteNameMap]
   );
@@ -937,6 +1034,7 @@ export default function TestCasesPage() {
     // "Functional"/"P2"/"Not Automated" the moment the panel is reopened. Status keeps its
     // "Draft" default: it has no unselected state on the form to begin with.
     setType((data.type as string) ?? "");
+    setScenarioType((data.scenarioType as string) ?? "");
     setPriority((data.priority as string) ?? "");
     setStatus((data.status as string) ?? "Draft");
     setAutomationStatus((data.automationStatus as string) ?? "");
@@ -952,6 +1050,10 @@ export default function TestCasesPage() {
     setPanelOriginalStatus((data.status as string) ?? "Draft");
     setPanelOriginalSuiteId((data.suiteId as string) || null);
     setPanelSourceRefs(buildContextEntries(data));
+    const linkedReqs = Array.isArray(data.manualRequirements)
+      ? (data.manualRequirements as Array<{ id: string }>).map((r) => r.id)
+      : [];
+    setPanelManualReqIds(linkedReqs);
   }
 
   function resetForm(defaultSuiteId?: string | null) {
@@ -964,6 +1066,7 @@ export default function TestCasesPage() {
     setEstimatedDuration("");
     setAttachments("");
     setType("");
+    setScenarioType("");
     // New cases start as "Not set", not blank and not P2: the person has not chosen one yet.
     setPriority("Not set");
     setStatus("Draft");
@@ -986,6 +1089,8 @@ export default function TestCasesPage() {
     setPanelCustomFields([]);
     setSelectedTagIds([]);
     setPanelTagIds([]);
+    setSelectedManualReqIds([]);
+    setPanelManualReqIds([]);
   }
 
   async function openCreatePanel() {
@@ -1507,6 +1612,7 @@ export default function TestCasesPage() {
           estimatedDuration,
           attachments,
           type,
+          scenarioType: scenarioType || null,
           priority,
           status,
           automationStatus,
@@ -1515,6 +1621,7 @@ export default function TestCasesPage() {
           testcaseIdPrefix,
           customFieldValues,
           customTagIds: selectedTagIds,
+          manualRequirementIds: selectedManualReqIds,
         });
         setSuiteCasesPage(1);
         setSuiteSearch("");
@@ -1550,6 +1657,7 @@ export default function TestCasesPage() {
           estimatedDuration,
           attachments,
           type,
+          scenarioType: scenarioType || null,
           priority,
           status,
           automationStatus,
@@ -1557,6 +1665,7 @@ export default function TestCasesPage() {
           severity,
           customFieldValues,
           customTagIds: panelTagIds,
+          manualRequirementIds: panelManualReqIds,
         });
         setPanelSuccess("Test case updated successfully.");
         setTimeout(() => setPanelSuccess(null), 4000);
@@ -2424,6 +2533,7 @@ export default function TestCasesPage() {
                         projectId={projectId}
                         cases={selectedSuiteCases}
                         suites={suites}
+                        manualRequirements={manualRequirements}
                         activeSuiteId={activeSuiteId}
                         selectedCaseIdSet={selectedCaseIdSet}
                         areAllCasesSelected={areAllCasesSelected}
@@ -2665,6 +2775,13 @@ export default function TestCasesPage() {
                           </Select>
                         </Field>
                         <Field>
+                          <FieldLabel>Scenario Type</FieldLabel>
+                          <Select value={scenarioType} onChange={(e) => setScenarioType(e.target.value)}>
+                            <option value="">Select</option>
+                            {TESTCASE_SCENARIO_TYPES.map((st) => <option key={st} value={st}>{st}</option>)}
+                          </Select>
+                        </Field>
+                        <Field>
                           <FieldLabel>Priority</FieldLabel>
                           <Select value={priority} onChange={(e) => setPriority(e.target.value)}>
                             <option value="" disabled>Select</option>
@@ -2747,6 +2864,18 @@ export default function TestCasesPage() {
                         <FieldLabel>Notes</FieldLabel>
                         <Textarea value={attachments} onChange={(e) => setAttachments(e.target.value)} rows={2} placeholder="Add notes, links to screenshots, logs, or reference docs" />
                       </Field>
+                      {manualRequirements.length > 0 && (
+                        <div className="border-t border-[var(--border)] pt-5">
+                          <FieldLabel>Manual Requirements</FieldLabel>
+                          <div className="mt-3">
+                            <ManualRequirementsMultiSelect
+                              requirements={manualRequirements}
+                              selectedIds={selectedManualReqIds}
+                              onChange={setSelectedManualReqIds}
+                            />
+                          </div>
+                        </div>
+                      )}
                       {customTags.length > 0 && (
                         <div className="border-t border-[var(--border)] pt-5">
                           <FieldLabel>Custom Tags</FieldLabel>
@@ -2812,6 +2941,13 @@ export default function TestCasesPage() {
                               </Select>
                             </Field>
                             <Field>
+                              <FieldLabel>Scenario Type</FieldLabel>
+                              <Select value={scenarioType} onChange={(e) => setScenarioType(e.target.value)}>
+                                <option value="">Select</option>
+                                {TESTCASE_SCENARIO_TYPES.map((st) => <option key={st} value={st}>{st}</option>)}
+                              </Select>
+                            </Field>
+                            <Field>
                               <FieldLabel>Priority</FieldLabel>
                               <Select value={priority} onChange={(e) => setPriority(e.target.value)}>
                                 <option value="" disabled>Select</option>
@@ -2851,6 +2987,16 @@ export default function TestCasesPage() {
                             <FieldLabel>Notes</FieldLabel>
                             <Textarea value={attachments} onChange={(e) => setAttachments(e.target.value)} rows={2} placeholder="Add notes, links to screenshots, logs, or reference docs" />
                           </Field>
+                          {manualRequirements.length > 0 && (
+                            <Field>
+                              <FieldLabel>Manual Requirements</FieldLabel>
+                              <ManualRequirementsMultiSelect
+                                requirements={manualRequirements}
+                                selectedIds={panelManualReqIds}
+                                onChange={setPanelManualReqIds}
+                              />
+                            </Field>
+                          )}
                           {customTags.length > 0 && (
                             <Field>
                               <FieldLabel>Custom Tags</FieldLabel>

@@ -33,10 +33,11 @@ import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { getPageCache, setPageCache } from "@/lib/pageDataCache";
 import { renderMarkdown } from "@/lib/markdown";
+import ManualRequirementsPanel from "@/components/requirements/ManualRequirementsPanel";
 
 const PAGE_SIZE = 25;
 
-type Source = "all" | "jira" | "linear" | "notion";
+type Source = "all" | "jira" | "linear" | "notion" | "manual";
 type TicketSource = "jira" | "linear" | "notion";
 
 /** Normalized shape for a past (no-longer-current) Jira project / Linear team-or-project / Notion database this
@@ -109,6 +110,7 @@ const PROVIDERS: ProviderMeta[] = [
 ];
 
 const ALL_TAB = { id: "all" as const, label: "All Sources", logoBg: "#5A4F80", logoLetter: "Σ" };
+const MANUAL_TAB = { id: "manual" as const, label: "Manual", logoBg: "#0F766E", logoLetter: "M" };
 
 function providerFor(source: TicketSource): ProviderMeta | undefined {
   return PROVIDERS.find((p) => p.id === source);
@@ -310,9 +312,14 @@ export default function RequirementsPage() {
   const singleProvider = connectedProviders.length === 1 ? connectedProviders[0] : null;
   const allTab = connectedProviders.length >= 2 ? { ...ALL_TAB, label: "Sources" } : ALL_TAB;
   const sourceTabs: Array<{ id: Source; label: string; logoBg: string; logoLetter: string }> =
-    singleProvider ? [singleProvider] : [allTab, ...connectedProviders];
+    connectedProviders.length === 0
+      ? [MANUAL_TAB]
+      : singleProvider
+        ? [singleProvider, MANUAL_TAB]
+        : [allTab, ...connectedProviders, MANUAL_TAB];
   const anyConnected = connectedProviders.length > 0;
-  const sourceConnected = source === "all" ? anyConnected : connectedSources.includes(source);
+  const sourceConnected =
+    source === "manual" ? false : source === "all" ? anyConnected : connectedSources.includes(source);
   const stats = summary?.[source] ?? EMPTY_STATS;
   const coveragePct = stats.total ? Math.round((stats.covered / stats.total) * 100) : 0;
   const connectedPhrase = anyConnected
@@ -363,6 +370,11 @@ export default function RequirementsPage() {
       filters: { issueType?: string; status?: string; coverage?: "" | "covered" | "uncovered" },
       remoteId?: string
     ): Promise<{ tickets: Requirement[]; total: number } | undefined> => {
+      if (activeSource === "manual") {
+        setTickets([]);
+        setTotal(0);
+        return { tickets: [], total: 0 };
+      }
       const listParams = {
         limit: PAGE_SIZE,
         offset: pageNum * PAGE_SIZE,
@@ -545,10 +557,11 @@ export default function RequirementsPage() {
       setConnectedSources(connected);
       // With a single tracker connected there is no "All Sources" tab to sit under, so open
       // straight onto that provider and keep the active tab in sync with what's rendered.
-      const initialSource: Source = connected.length === 1 ? connected[0] : "all";
+      const initialSource: Source =
+        connected.length === 0 ? "manual" : connected.length === 1 ? connected[0] : "all";
       setSource(initialSource);
       const ticketsResult = await loadTickets(initialSource, 0, "", {});
-      if (initialSource !== "all") void refreshHistory(initialSource);
+      if (initialSource !== "all" && initialSource !== "manual") void refreshHistory(initialSource);
       const [linkedResult, summaryResult, kbFoldersResult] = await Promise.all([
         refreshLinkedKeys(),
         refreshSummary(),
@@ -594,7 +607,7 @@ export default function RequirementsPage() {
       // A provider's KB folder is created lazily on its first sync, so a run settling is exactly
       // when a previously-missing folder id can appear.
       void refreshKbFolders();
-      if (source !== "all") void refreshHistory(source);
+      if (source !== "all" && source !== "manual") void refreshHistory(source);
     }
     syncWasActiveRef.current = anySyncActive;
   }, [anySyncActive, source, page, search, typeFilter, statusFilter, coverageFilter, historicalRemoteId, loadTickets, refreshSummary, refreshLinkedKeys, refreshKbFolders, refreshHistory]);
@@ -617,7 +630,7 @@ export default function RequirementsPage() {
     setExpandedId(null);
     setHistoricalRemoteId(null);
     setSourceHistory([]);
-    if (next !== "all") void refreshHistory(next);
+    if (next !== "all" && next !== "manual") void refreshHistory(next);
   }
 
   // Fires the runs and returns; the ticket list is refreshed by the effect below when the last
@@ -692,7 +705,7 @@ export default function RequirementsPage() {
       }
     >
       {/* Source tabs + coverage stat strip */}
-      {(anyConnected || tickets.length > 0) && (
+      {(anyConnected || tickets.length > 0 || source === "manual") && (
         <div className="flex flex-wrap items-start justify-between gap-4">
           {sourceTabs.length > 0 && (
             <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1">
@@ -757,7 +770,11 @@ export default function RequirementsPage() {
         </div>
       )}
 
-      {sourceConnected && (
+      {source === "manual" && (
+        <ManualRequirementsPanel projectId={projectId} onChanged={() => void refreshSummary()} />
+      )}
+
+      {source !== "manual" && sourceConnected && (
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <button
@@ -766,7 +783,7 @@ export default function RequirementsPage() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--surface-tertiary)] text-[var(--foreground)] px-3 py-1.5 text-sm font-medium hover:bg-[var(--surface-tertiary)] disabled:opacity-50 transition-colors"
             >
               <IconRefresh size={15} stroke={1.75} className={anySyncActive ? "animate-spin" : undefined} />
-              {syncStarting ? "Starting…" : anySyncActive ? "Syncing…" : `Sync ${source === "all" ? "all sources" : providerLabel(source)}`}
+              {syncStarting ? "Starting…" : anySyncActive ? "Syncing…" : `Sync ${source === "all" ? "all sources" : providerLabel(source as TicketSource)}`}
             </button>
             {source !== "all" && (
               <Link
@@ -834,7 +851,7 @@ export default function RequirementsPage() {
         </div>
       )}
 
-      {!sourceConnected && tickets.length === 0 && (
+      {source !== "manual" && !sourceConnected && tickets.length === 0 && (
         <div className="rounded-xl border border-dashed border-[var(--border)] p-12 text-center">
           <div className="mx-auto w-14 h-14 rounded-full bg-[var(--brand-soft)] flex items-center justify-center">
             <IconPlug size={26} stroke={1.75} className="text-[var(--accent-light)]" />
@@ -842,7 +859,7 @@ export default function RequirementsPage() {
           <h2 className="mt-4 text-lg font-semibold text-[var(--foreground)]">
             {source === "all"
               ? "Connect an Issue Tracker to Get Started"
-              : `Connect ${providerLabel(source)} to Get Started`}
+              : `Connect ${providerLabel(source as TicketSource)} to Get Started`}
           </h2>
           <p className="mt-2 text-sm text-[var(--muted)] max-w-sm mx-auto">
             Connect an issue tracker in project settings to automatically import tickets as
@@ -857,7 +874,7 @@ export default function RequirementsPage() {
         </div>
       )}
 
-      {sourceConnected && tickets.length === 0 && !search && !typeFilter && !statusFilter && !coverageFilter && (
+      {source !== "manual" && sourceConnected && tickets.length === 0 && !search && !typeFilter && !statusFilter && !coverageFilter && (
         <div className="rounded-xl border border-dashed border-[var(--border)] p-12 text-center">
           <h2 className="text-lg font-semibold text-[var(--foreground)]">No Requirements Synced Yet</h2>
           <p className="mt-2 text-sm text-[var(--muted)] max-w-sm mx-auto">
@@ -876,14 +893,14 @@ export default function RequirementsPage() {
                 href={`/projects/${projectId}/settings/integrations/${source}`}
                 className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--foreground)] shadow-sm transition-colors hover:bg-[var(--surface-secondary)]"
               >
-                Manage {providerFor(source)?.manageLabel ?? providerLabel(source)}
+                Manage {providerFor(source as TicketSource)?.manageLabel ?? providerLabel(source as TicketSource)}
               </Link>
             )}
           </div>
         </div>
       )}
 
-      {(tickets.length > 0 || search || typeFilter || statusFilter || coverageFilter) && (
+      {source !== "manual" && (tickets.length > 0 || search || typeFilter || statusFilter || coverageFilter) && (
         <>
           <div className="flex flex-wrap items-center gap-2">
             <SearchBar

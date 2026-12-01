@@ -1566,7 +1566,7 @@ export async function saveZyraTask(
 }
 
 export interface ZyraFailureTriageResult {
-  classification: "application_bug" | "selector_drift" | "flaky_test" | "environment_issue" | "script_bug";
+  classification: "application_bug" | "selector_drift" | "flaky_test" | "environment_issue" | "script_bug" | "needs_triage";
   confidence: "high" | "medium" | "low";
   rootCause: string;
   suggestedFix: string;
@@ -1751,6 +1751,11 @@ export interface TestCaseListItem {
   notionUrl?: string | null;
   severity?: string | null;
   component?: string | null;
+  scenarioType?: string | null;
+  description?: string | null;
+  preconditions?: string | null;
+  testData?: string | null;
+  steps?: unknown;
   customFieldValues?: Record<string, unknown>;
   /** Which knowledge-base doc/file, Jira ticket, existing test case, or bug actually informed this
    * case when Zyra generated it — see ZyraSourceRef. Empty/absent for every manually-created,
@@ -1758,6 +1763,7 @@ export interface TestCaseListItem {
   sourceRefs?: ZyraSourceRef[];
   /** The project custom tags assigned to this case, sorted by name. */
   customTags?: { id: string; name: string }[];
+  manualRequirements?: { id: string; reqKey: string; title: string }[];
   unresolvedCommentCount?: number;
   totalCommentCount?: number;
 }
@@ -2563,12 +2569,12 @@ export async function getPlan(planId: string): Promise<Record<string, unknown>> 
   return api(`/api/plans/${planId}`);
 }
 
-export async function createPlan(projectId: string, data: { name: string; description?: string; targetRelease?: string; startDate?: string; dueDate?: string | null }): Promise<{ id: string }> {
+export async function createPlan(projectId: string, data: { name: string; description?: string; targetRelease?: string; startDate?: string; dueDate?: string | null; qaPlan?: Record<string, unknown> | null }): Promise<{ id: string }> {
   return api(`/api/projects/${projectId}/plans`, { method: "POST", body: data });
 }
 
 // dueDate: a day sets it, null clears it, omitted leaves it. startDate cannot be cleared.
-export async function updatePlan(planId: string, data: { name?: string; description?: string; targetRelease?: string; startDate?: string; dueDate?: string | null }): Promise<void> {
+export async function updatePlan(planId: string, data: { name?: string; description?: string; targetRelease?: string; startDate?: string; dueDate?: string | null; qaPlan?: Record<string, unknown> | null }): Promise<void> {
   await api(`/api/plans/${planId}`, { method: "PATCH", body: data });
 }
 
@@ -2956,6 +2962,10 @@ export async function updateExecution(cycleId: string, executionId: string, data
 
 export async function bulkAssignExecutions(cycleId: string, data: { executionIds: string[]; assigneeId: string | null }): Promise<{ updated: number; assigneeId: string | null }> {
   return api(`/api/cycles/${cycleId}/executions/bulk-assign`, { method: "POST", body: data });
+}
+
+export async function reorderCycleItems(cycleId: string, cycleItemIds: string[]): Promise<{ ok: boolean; updated: number }> {
+  return api(`/api/cycles/${cycleId}/executions/reorder`, { method: "POST", body: { cycleItemIds } });
 }
 
 export async function getExecutionAutomationReport(cycleId: string, executionId: string): Promise<ExecutionAutomationReport> {
@@ -3465,6 +3475,8 @@ export interface ReportsOverview {
   passRateTrend: CyclePassRatePoint[];
   trendDelta: number;
   suiteHealth: SuiteHealthRow[];
+  latestSuiteHealth?: SuiteHealthRow[];
+  latestPassRate?: number | null;
   aiSummary: string;
   flakyCount: number;
   coverageGapCount: number;
@@ -4059,6 +4071,106 @@ export interface RequirementsSummary {
   jira: TicketSourceStats;
   linear: TicketSourceStats;
   notion: TicketSourceStats;
+  manual?: TicketSourceStats;
+}
+
+export interface ManualRequirementLinkedTestCase {
+  id: string;
+  externalId: string;
+  title: string;
+  status: string;
+  priority: string;
+}
+
+export interface ManualRequirementItem {
+  id: string;
+  projectId: string;
+  reqKey: string;
+  title: string;
+  description: string;
+  module: string;
+  sourceDoc: string;
+  priority: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  linkedTestCases: ManualRequirementLinkedTestCase[];
+}
+
+export async function listManualRequirements(
+  projectId: string,
+  params?: { search?: string; status?: string; priority?: string }
+): Promise<{ list: ManualRequirementItem[] }> {
+  const sp = new URLSearchParams();
+  if (params?.search) sp.set("search", params.search);
+  if (params?.status) sp.set("status", params.status);
+  if (params?.priority) sp.set("priority", params.priority);
+  const q = sp.toString();
+  return api<{ list: ManualRequirementItem[] }>(
+    `/api/projects/${projectId}/manual-requirements${q ? `?${q}` : ""}`
+  );
+}
+
+export async function createManualRequirement(
+  projectId: string,
+  data: {
+    reqKey?: string;
+    title: string;
+    description?: string;
+    module?: string;
+    sourceDoc?: string;
+    priority?: string;
+    status?: string;
+  }
+): Promise<{ requirement: ManualRequirementItem }> {
+  return api<{ requirement: ManualRequirementItem }>(
+    `/api/projects/${projectId}/manual-requirements`,
+    { method: "POST", body: data }
+  );
+}
+
+export async function updateManualRequirement(
+  projectId: string,
+  requirementId: string,
+  data: Partial<{
+    reqKey: string;
+    title: string;
+    description: string;
+    module: string;
+    sourceDoc: string;
+    priority: string;
+    status: string;
+  }>
+): Promise<{ requirement: ManualRequirementItem }> {
+  return api<{ requirement: ManualRequirementItem }>(
+    `/api/projects/${projectId}/manual-requirements/${requirementId}`,
+    { method: "PUT", body: data }
+  );
+}
+
+export async function deleteManualRequirement(projectId: string, requirementId: string): Promise<void> {
+  await api(`/api/projects/${projectId}/manual-requirements/${requirementId}`, { method: "DELETE" });
+}
+
+export async function linkManualRequirementTestCases(
+  projectId: string,
+  requirementId: string,
+  testcaseIds: string[]
+): Promise<{ linked: number }> {
+  return api<{ linked: number }>(
+    `/api/projects/${projectId}/manual-requirements/${requirementId}/testcases`,
+    { method: "POST", body: { testcaseIds } }
+  );
+}
+
+export async function unlinkManualRequirementTestCase(
+  projectId: string,
+  requirementId: string,
+  testcaseId: string
+): Promise<void> {
+  await api(`/api/projects/${projectId}/manual-requirements/${requirementId}/testcases/${testcaseId}`, {
+    method: "DELETE",
+  });
 }
 
 export async function getRequirementsSummary(projectId: string): Promise<RequirementsSummary> {
@@ -4894,7 +5006,7 @@ export async function disconnectTelegramIntegration(projectId: string): Promise<
 
 // ─── Test Case Automation Scripts (Playwright) ───────────────────────────────
 export type TestScriptFramework = "playwright-ts";
-export type TestScriptStatus = "draft" | "verified" | "archived";
+export type TestScriptStatus = "draft" | "requires_review" | "verified" | "archived";
 export type TestScriptSource = "manual" | "zyra" | "healer" | "recorder";
 export type TestScriptBrowser = "chromium" | "firefox" | "webkit" | "all";
 export type TestScriptRunStatus = "queued" | "running" | "passed" | "failed" | "error" | "cancelled";
@@ -4914,6 +5026,92 @@ export interface TestScriptRecord {
   updatedAt: string;
 }
 
+export interface AssertionIntegrityReport {
+  classification?: "SAFE" | "REVIEW_REQUIRED" | "BLOCKED";
+  reasons?: string[];
+  status: "preserved" | "modified" | "uncertain";
+  assertionsModified: boolean;
+  summary: string;
+  originalCount: number;
+  healedCount: number;
+  removedAssertions: string[];
+  modifiedAssertions: string[];
+  addedConditionalAssertions: string[];
+  affectedAssertions?: string[];
+}
+
+export interface HealingPatchMetadata {
+  baselineHash: string;
+  proposedHash: string | null;
+  unifiedDiff: string;
+  diagnosis: string;
+  rationale: string;
+  evidence: string[];
+  affectedAssertions: string[];
+  classification: "SAFE" | "REVIEW_REQUIRED" | "BLOCKED";
+  integrityReasons: string[];
+  patchStatus: "applied" | "blocked" | "rejected";
+  createdAt: string;
+}
+
+export interface DifferentialVerificationRunEvidence {
+  phase: "BASELINE" | "HEALED_CANDIDATE" | "REPEAT_VERIFICATION";
+  runId: string;
+  testcaseId: string | null;
+  scriptVersionId: string | null;
+  scriptHash: string;
+  timestamp: string;
+  targetUrl: string;
+  browser: string;
+  passed: boolean;
+  durationMs: number;
+  discoveredTests: number;
+  executedTests: number;
+  passedTests: number;
+  failedTests: number;
+  skippedTests: number;
+  testTitles: string[];
+  failureCategory: string | null;
+  reporterComplete: boolean;
+  errorMessage: string | null;
+}
+
+export interface DifferentialVerificationSummary {
+  baselineOutcome: "REPRODUCIBLE_FAILURE" | "FLAKY_BASELINE" | "ENVIRONMENT_FAILURE" | "INCONCLUSIVE";
+  finalOutcome:
+    | "VERIFIED_PASS"
+    | "VERIFIED_FAILURE"
+    | "FLAKY"
+    | "ENVIRONMENT_FAILURE"
+    | "INCONCLUSIVE"
+    | "INTEGRITY_BLOCKED";
+  outcomeLabel: string;
+  eligibleForApproval: boolean;
+  ineligibleReasons: string[];
+  baseline: DifferentialVerificationRunEvidence;
+  candidate: DifferentialVerificationRunEvidence | null;
+  completeness: {
+    passed: boolean;
+    reasons: string[];
+    unexpectedSkips: boolean;
+    missingTests: boolean;
+    reporterIncomplete: boolean;
+    environmentMismatch: boolean;
+    assertionIntegrityBlocked: boolean;
+  } | null;
+  repeat: {
+    required: boolean;
+    reason: string | null;
+    runsExecuted: number;
+    passedRuns: number;
+    failedRuns: number;
+    flakyDetected: boolean;
+  };
+  oracleCompleteness: "complete" | "partial" | "missing";
+  integrityClassification: "SAFE" | "REVIEW_REQUIRED" | "BLOCKED" | null;
+  createdAt: string;
+}
+
 export interface TestScriptVersionRecord {
   id: string;
   scriptId: string;
@@ -4922,6 +5120,13 @@ export interface TestScriptVersionRecord {
   source: TestScriptSource;
   notes: string | null;
   verifiedLocators: Record<string, string>;
+  assertionAnalysis?: AssertionIntegrityReport | null;
+  healingPatch?: HealingPatchMetadata | null;
+  verificationSummary?: DifferentialVerificationSummary | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  reviewDecision?: "approved" | "rejected" | null;
+  reviewNotes?: string | null;
   createdBy: string | null;
   createdAt: string;
 }
@@ -4983,6 +5188,17 @@ export async function saveTestCaseScript(
     method: "PUT",
     body: data,
   });
+}
+
+export async function reviewTestCaseScript(
+  projectId: string,
+  testcaseId: string,
+  data: { decision: "approve" | "reject"; versionId?: string; notes?: string }
+): Promise<TestScriptStateResponse> {
+  return api<TestScriptStateResponse>(
+    `/api/projects/${projectId}/testcases/${testcaseId}/script/review`,
+    { method: "POST", body: data }
+  );
 }
 
 export async function activateTestCaseScriptVersion(

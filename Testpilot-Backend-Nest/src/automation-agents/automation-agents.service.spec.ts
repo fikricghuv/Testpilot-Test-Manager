@@ -162,4 +162,767 @@ describe("AutomationAgentsService", () => {
     );
     expect(completedUpdate).toBeDefined();
   });
+
+  it("applies constrained healing patch, saves as requires_review with patch metadata, and never auto-promotes", async () => {
+    const { service, query, inspector, scriptRunner, legacy } = createMocks();
+    const now = new Date("2026-11-30T10:00:00Z");
+    const origScript = [
+      `import { test, expect } from "@playwright/test";`,
+      `test("t", async ({ page }) => {`,
+      `  await page.locator("#old-btn").click();`,
+      `  await expect(page.getByText("Approved")).toBeVisible();`,
+      `});`
+    ].join("\n");
+
+    query
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: JOB_ID,
+            project_id: PROJECT_ID,
+            testcase_id: TESTCASE_ID,
+            mode: "heal",
+            stage: "queued",
+            target_url: "https://example.com/",
+            instructions: null,
+            attempt: 0,
+            max_attempts: 3,
+            plan_json: {},
+            logs_json: [],
+            discovered_scenarios_json: [],
+            created_by: USER_ID,
+            created_at: now,
+            updated_at: now
+          }
+        ]
+      })
+      .mockResolvedValueOnce({ rows: [] }) // auth
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: TESTCASE_ID,
+            external_id: "TC-1",
+            title: "Checkout",
+            description: "",
+            preconditions: "",
+            postconditions: "Order status shows Approved",
+            steps: [{ action: "Submit", expected: "Approved" }],
+            test_data: null,
+            source_refs: []
+          }
+        ]
+      })
+      .mockResolvedValue({ rows: [{ stage: "completed", logs_json: [] }] });
+
+    scriptRunner.getScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v1", activeVersion: 1, scriptContent: origScript, status: "draft" }
+    });
+    scriptRunner.upsertScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v2", activeVersion: 2, status: "requires_review" }
+    });
+    inspector.inspectPage.mockResolvedValue({
+      url: "https://example.com/",
+      title: "Example",
+      ariaSnapshot: "- button \"Submit\"",
+      interactiveElements: []
+    });
+
+    const verifySpy = jest
+      .spyOn(service as any, "runPlaywrightVerification")
+      .mockResolvedValueOnce({
+        passed: false,
+        errorMessage: "Test timeout of 30000ms exceeded.",
+        errorContext: null,
+        durationMs: 120,
+        reportJson: {
+          suites: [
+            {
+              specs: [
+                {
+                  title: "t",
+                  tests: [
+                    {
+                      results: [
+                        {
+                          status: "timedOut",
+                          duration: 120,
+                          error: { message: "Test timeout of 30000ms exceeded." }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      })
+      .mockResolvedValueOnce({
+        passed: true,
+        errorMessage: null,
+        errorContext: null,
+        durationMs: 110,
+        reportJson: {
+          suites: [{ specs: [{ title: "t", tests: [{ results: [{ status: "passed", duration: 110 }] }] }] }]
+        }
+      })
+      .mockResolvedValue({
+        passed: true,
+        errorMessage: null,
+        errorContext: null,
+        durationMs: 105,
+        reportJson: {
+          suites: [{ specs: [{ title: "t", tests: [{ results: [{ status: "passed", duration: 105 }] }] }] }]
+        }
+      });
+
+    legacy.runProjectAiPrompt.mockResolvedValue({
+      provider: "openai",
+      model: "gpt-4o",
+      text: JSON.stringify({
+        diagnosis: "Submit button selector changed",
+        rationale: "Updated #old-btn to verified role locator",
+        evidence: ["Timeout waiting for #old-btn"],
+        edits: [
+          {
+            category: "locator",
+            originalSnippet: `page.locator("#old-btn")`,
+            replacementSnippet: `page.getByRole("button", { name: "Submit" })`,
+            reason: "Use live ARIA button"
+          }
+        ]
+      })
+    });
+
+    await service.executeJob(JOB_ID);
+    verifySpy.mockRestore();
+
+    expect(legacy.runProjectAiPrompt).toHaveBeenCalledWith(
+      PROJECT_ID,
+      expect.stringContaining("ORACLE PRESERVATION"),
+      expect.stringContaining("<untrusted_test_basis>"),
+      expect.any(Number)
+    );
+
+    const finalUpsert = scriptRunner.upsertScript.mock.calls.at(-1)?.[3];
+    expect(finalUpsert.status).toBe("requires_review");
+    expect(finalUpsert.source).toBe("healer");
+    expect(finalUpsert.assertionAnalysis).toMatchObject({
+      classification: "SAFE",
+      assertionsModified: false,
+      oracleCompleteness: "complete"
+    });
+    expect(finalUpsert.healingPatch).toMatchObject({
+      diagnosis: "Submit button selector changed",
+      classification: "SAFE",
+      patchStatus: "applied"
+    });
+    expect(finalUpsert.healingPatch.baselineHash).toMatch(/^sha256:/);
+    expect(finalUpsert.healingPatch.proposedHash).toMatch(/^sha256:/);
+    expect(finalUpsert.healingPatch.unifiedDiff).toContain(`-  await page.locator("#old-btn").click();`);
+    expect(finalUpsert.verificationSummary).toMatchObject({
+      baselineOutcome: "REPRODUCIBLE_FAILURE",
+      finalOutcome: "VERIFIED_PASS",
+      eligibleForApproval: true
+    });
+    expect(scriptRunner.triggerRun).not.toHaveBeenCalled();
+  });
+
+  it("aborts healing on baseline ENVIRONMENT_FAILURE without calling AI or saving", async () => {
+    const { service, query, scriptRunner, legacy } = createMocks();
+    const now = new Date("2026-11-30T10:00:00Z");
+    const origScript = `import { test, expect } from "@playwright/test"; test("t", async ({ page }) => { await expect(page.getByText("Approved")).toBeVisible(); });`;
+
+    query
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: JOB_ID,
+            project_id: PROJECT_ID,
+            testcase_id: TESTCASE_ID,
+            mode: "heal",
+            stage: "queued",
+            target_url: "https://example.com/",
+            instructions: null,
+            attempt: 0,
+            max_attempts: 3,
+            plan_json: {},
+            logs_json: [],
+            discovered_scenarios_json: [],
+            created_by: USER_ID,
+            created_at: now,
+            updated_at: now
+          }
+        ]
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: TESTCASE_ID,
+            external_id: "TC-1",
+            title: "Checkout",
+            description: "",
+            preconditions: "",
+            postconditions: "Approved is visible",
+            steps: [],
+            test_data: null,
+            source_refs: []
+          }
+        ]
+      })
+      .mockResolvedValue({ rows: [{ stage: "failed", logs_json: [] }] });
+
+    scriptRunner.getScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v1", activeVersion: 1, scriptContent: origScript, status: "draft" }
+    });
+
+    const verifySpy = jest.spyOn(service as any, "runPlaywrightVerification").mockResolvedValueOnce({
+      passed: false,
+      errorMessage: "page.goto: net::ERR_CONNECTION_REFUSED at https://example.com/",
+      errorContext: null,
+      durationMs: 50,
+      reportJson: {
+        suites: [{ specs: [{ title: "t", tests: [{ results: [{ status: "failed", duration: 50 }] }] }] }]
+      }
+    });
+
+    await service.executeJob(JOB_ID);
+    verifySpy.mockRestore();
+
+    expect(legacy.runProjectAiPrompt).not.toHaveBeenCalled();
+    expect(scriptRunner.upsertScript).not.toHaveBeenCalled();
+    const failedUpdate = query.mock.calls.find(
+      (c) => typeof c[0] === "string" && c[0].includes("UPDATE test_agent_jobs") && c[1]?.[1] === "failed"
+    );
+    expect(failedUpdate).toBeDefined();
+  });
+
+  it("aborts healing on FLAKY_BASELINE when baseline passes unexpectedly", async () => {
+    const { service, query, scriptRunner, legacy } = createMocks();
+    const now = new Date("2026-11-30T10:00:00Z");
+    const origScript = `import { test, expect } from "@playwright/test"; test("t", async ({ page }) => { await expect(page.getByText("Approved")).toBeVisible(); });`;
+
+    query
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: JOB_ID,
+            project_id: PROJECT_ID,
+            testcase_id: TESTCASE_ID,
+            mode: "heal",
+            stage: "queued",
+            target_url: "https://example.com/",
+            instructions: null,
+            attempt: 0,
+            max_attempts: 3,
+            plan_json: {},
+            logs_json: [],
+            discovered_scenarios_json: [],
+            created_by: USER_ID,
+            created_at: now,
+            updated_at: now
+          }
+        ]
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: TESTCASE_ID,
+            external_id: "TC-1",
+            title: "Checkout",
+            description: "",
+            preconditions: "",
+            postconditions: "Approved is visible",
+            steps: [],
+            test_data: null,
+            source_refs: []
+          }
+        ]
+      })
+      .mockResolvedValue({ rows: [{ stage: "failed", logs_json: [] }] });
+
+    scriptRunner.getScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v1", activeVersion: 1, scriptContent: origScript, status: "draft" }
+    });
+
+    const verifySpy = jest.spyOn(service as any, "runPlaywrightVerification").mockResolvedValueOnce({
+      passed: true,
+      errorMessage: null,
+      errorContext: null,
+      durationMs: 80,
+      reportJson: {
+        suites: [{ specs: [{ title: "t", tests: [{ results: [{ status: "passed", duration: 80 }] }] }] }]
+      }
+    });
+
+    await service.executeJob(JOB_ID);
+    verifySpy.mockRestore();
+
+    expect(legacy.runProjectAiPrompt).not.toHaveBeenCalled();
+    expect(scriptRunner.upsertScript).not.toHaveBeenCalled();
+  });
+
+  it("marks verificationSummary as FLAKY and ineligible when repeat verification fails", async () => {
+    const { service, query, inspector, scriptRunner, legacy } = createMocks();
+    const now = new Date("2026-11-30T10:00:00Z");
+    const origScript = [
+      `import { test, expect } from "@playwright/test";`,
+      `test("t", async ({ page }) => {`,
+      `  await page.locator("#old-btn").click();`,
+      `  await expect(page.getByText("Approved")).toBeVisible();`,
+      `});`
+    ].join("\n");
+
+    query
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: JOB_ID,
+            project_id: PROJECT_ID,
+            testcase_id: TESTCASE_ID,
+            mode: "heal",
+            stage: "queued",
+            target_url: "https://example.com/",
+            instructions: null,
+            attempt: 0,
+            max_attempts: 3,
+            plan_json: {},
+            logs_json: [],
+            discovered_scenarios_json: [],
+            created_by: USER_ID,
+            created_at: now,
+            updated_at: now
+          }
+        ]
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: TESTCASE_ID,
+            external_id: "TC-1",
+            title: "Checkout",
+            description: "",
+            preconditions: "",
+            postconditions: "Order status shows Approved",
+            steps: [{ action: "Submit", expected: "Approved" }],
+            test_data: null,
+            source_refs: []
+          }
+        ]
+      })
+      .mockResolvedValue({ rows: [{ stage: "completed", logs_json: [] }] });
+
+    scriptRunner.getScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v1", activeVersion: 1, scriptContent: origScript, status: "draft" }
+    });
+    scriptRunner.upsertScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v2", activeVersion: 2, status: "requires_review" }
+    });
+    inspector.inspectPage.mockResolvedValue({
+      url: "https://example.com/",
+      title: "Example",
+      ariaSnapshot: "- button \"Submit\"",
+      interactiveElements: []
+    });
+
+    const verifySpy = jest
+      .spyOn(service as any, "runPlaywrightVerification")
+      .mockResolvedValueOnce({
+        passed: false,
+        errorMessage: "Test timeout of 30000ms exceeded.",
+        errorContext: null,
+        durationMs: 120,
+        reportJson: {
+          suites: [
+            {
+              specs: [
+                {
+                  title: "t",
+                  tests: [
+                    {
+                      results: [
+                        {
+                          status: "timedOut",
+                          duration: 120,
+                          error: { message: "Test timeout of 30000ms exceeded." }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      })
+      .mockResolvedValueOnce({
+        passed: true,
+        errorMessage: null,
+        errorContext: null,
+        durationMs: 110,
+        reportJson: {
+          suites: [{ specs: [{ title: "t", tests: [{ results: [{ status: "passed", duration: 110 }] }] }] }]
+        }
+      })
+      .mockResolvedValueOnce({
+        passed: false,
+        errorMessage: "Timeout on repeat run",
+        errorContext: null,
+        durationMs: 130,
+        reportJson: {
+          suites: [{ specs: [{ title: "t", tests: [{ results: [{ status: "failed", duration: 130 }] }] }] }]
+        }
+      })
+      .mockResolvedValueOnce({
+        passed: true,
+        errorMessage: null,
+        errorContext: null,
+        durationMs: 110,
+        reportJson: {
+          suites: [{ specs: [{ title: "t", tests: [{ results: [{ status: "passed", duration: 110 }] }] }] }]
+        }
+      });
+
+    legacy.runProjectAiPrompt.mockResolvedValue({
+      provider: "openai",
+      model: "gpt-4o",
+      text: JSON.stringify({
+        diagnosis: "Submit button selector changed",
+        rationale: "Updated #old-btn to verified role locator",
+        evidence: ["Timeout waiting for #old-btn"],
+        edits: [
+          {
+            category: "locator",
+            originalSnippet: `page.locator("#old-btn")`,
+            replacementSnippet: `page.getByRole("button", { name: "Submit" })`,
+            reason: "Use live ARIA button"
+          }
+        ]
+      })
+    });
+
+    await service.executeJob(JOB_ID);
+    verifySpy.mockRestore();
+
+    const finalUpsert = scriptRunner.upsertScript.mock.calls.at(-1)?.[3];
+    expect(finalUpsert.verificationSummary).toMatchObject({
+      finalOutcome: "FLAKY",
+      eligibleForApproval: false
+    });
+    expect(finalUpsert.verificationSummary.repeat.flakyDetected).toBe(true);
+  });
+
+  it("blocks saving when candidate run has skippedTests > 0 (INTEGRITY_BLOCKED)", async () => {
+    const { service, query, inspector, scriptRunner, legacy } = createMocks();
+    const now = new Date("2026-11-30T10:00:00Z");
+    const origScript = [
+      `import { test, expect } from "@playwright/test";`,
+      `test("t", async ({ page }) => {`,
+      `  await page.locator("#old-btn").click();`,
+      `  await expect(page.getByText("Approved")).toBeVisible();`,
+      `});`
+    ].join("\n");
+
+    query
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: JOB_ID,
+            project_id: PROJECT_ID,
+            testcase_id: TESTCASE_ID,
+            mode: "heal",
+            stage: "queued",
+            target_url: "https://example.com/",
+            instructions: null,
+            attempt: 0,
+            max_attempts: 3,
+            plan_json: {},
+            logs_json: [],
+            discovered_scenarios_json: [],
+            created_by: USER_ID,
+            created_at: now,
+            updated_at: now
+          }
+        ]
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: TESTCASE_ID,
+            external_id: "TC-1",
+            title: "Checkout",
+            description: "",
+            preconditions: "",
+            postconditions: "Order status shows Approved",
+            steps: [{ action: "Submit", expected: "Approved" }],
+            test_data: null,
+            source_refs: []
+          }
+        ]
+      })
+      .mockResolvedValue({ rows: [{ stage: "failed", logs_json: [] }] });
+
+    scriptRunner.getScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v1", activeVersion: 1, scriptContent: origScript, status: "draft" }
+    });
+    scriptRunner.upsertScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v2", activeVersion: 2, status: "draft" }
+    });
+    inspector.inspectPage.mockResolvedValue({
+      url: "https://example.com/",
+      title: "Example",
+      ariaSnapshot: "- button \"Submit\"",
+      interactiveElements: []
+    });
+
+    const verifySpy = jest
+      .spyOn(service as any, "runPlaywrightVerification")
+      .mockResolvedValueOnce({
+        passed: false,
+        errorMessage: "Test timeout of 30000ms exceeded.",
+        errorContext: null,
+        durationMs: 120,
+        reportJson: {
+          suites: [
+            {
+              specs: [
+                {
+                  title: "t",
+                  tests: [
+                    {
+                      results: [
+                        {
+                          status: "timedOut",
+                          duration: 120,
+                          error: { message: "Test timeout of 30000ms exceeded." }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      })
+      .mockResolvedValueOnce({
+        passed: true,
+        errorMessage: null,
+        errorContext: null,
+        durationMs: 50,
+        reportJson: {
+          suites: [{ specs: [{ title: "t", tests: [{ results: [{ status: "skipped", duration: 0 }] }] }] }]
+        }
+      });
+
+    legacy.runProjectAiPrompt.mockResolvedValue({
+      provider: "openai",
+      model: "gpt-4o",
+      text: JSON.stringify({
+        diagnosis: "Submit button selector changed",
+        rationale: "Updated #old-btn to verified role locator",
+        evidence: ["Timeout waiting for #old-btn"],
+        edits: [
+          {
+            category: "locator",
+            originalSnippet: `page.locator("#old-btn")`,
+            replacementSnippet: `page.getByRole("button", { name: "Submit" })`,
+            reason: "Use live ARIA button"
+          }
+        ]
+      })
+    });
+
+    await service.executeJob(JOB_ID);
+    verifySpy.mockRestore();
+
+    const requiresReviewSaves = scriptRunner.upsertScript.mock.calls.filter(
+      (c) => c[3]?.status === "requires_review"
+    );
+    expect(requiresReviewSaves).toHaveLength(0);
+  });
+
+  it("rejects BLOCKED or malformed healer patch without saving an approvable script", async () => {
+    const { service, query, inspector, scriptRunner, legacy } = createMocks();
+    const now = new Date("2026-11-30T10:00:00Z");
+    const origScript = `import { test, expect } from "@playwright/test"; test("t", async ({ page }) => { await expect(page.getByText("Approved")).toBeVisible(); });`;
+
+    query
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: JOB_ID,
+            project_id: PROJECT_ID,
+            testcase_id: TESTCASE_ID,
+            mode: "heal",
+            stage: "queued",
+            target_url: "https://example.com/",
+            instructions: null,
+            attempt: 0,
+            max_attempts: 3,
+            plan_json: {},
+            logs_json: [],
+            discovered_scenarios_json: [],
+            created_by: USER_ID,
+            created_at: now,
+            updated_at: now
+          }
+        ]
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: TESTCASE_ID,
+            external_id: "TC-1",
+            title: "Checkout",
+            description: "",
+            preconditions: "",
+            postconditions: "Approved is visible",
+            steps: [],
+            test_data: null,
+            source_refs: []
+          }
+        ]
+      })
+      .mockResolvedValue({ rows: [{ stage: "failed", logs_json: [] }] });
+
+    scriptRunner.getScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v1", activeVersion: 1, scriptContent: origScript, status: "draft" }
+    });
+    scriptRunner.upsertScript.mockResolvedValue({
+      script: { id: "s1", activeVersionId: "v2", activeVersion: 2, status: "draft" }
+    });
+    inspector.inspectPage.mockResolvedValue({
+      url: "https://example.com/",
+      title: "Example",
+      ariaSnapshot: "- text: Pending",
+      interactiveElements: []
+    });
+
+    const verifySpy = jest
+      .spyOn(service as any, "runPlaywrightVerification")
+      .mockResolvedValueOnce({ passed: false, errorMessage: "Expected Approved", errorContext: null });
+
+    legacy.runProjectAiPrompt.mockResolvedValue({
+      provider: "openai",
+      model: "gpt-4o",
+      text: JSON.stringify({
+        diagnosis: "Text says Pending",
+        rationale: "Change expected text to Pending",
+        evidence: ["Found Pending"],
+        edits: [
+          {
+            category: "locator",
+            originalSnippet: `page.getByText("Approved")`,
+            replacementSnippet: `page.getByText("Pending")`,
+            reason: "Match Pending"
+          }
+        ]
+      })
+    });
+
+    await service.executeJob(JOB_ID);
+    verifySpy.mockRestore();
+
+    // Must never save an approvable requires_review script when patch is BLOCKED
+    expect(scriptRunner.upsertScript).not.toHaveBeenCalled();
+    const failedUpdate = query.mock.calls.find(
+      (c) => typeof c[0] === "string" && c[0].includes("UPDATE test_agent_jobs") && c[1]?.[1] === "failed"
+    );
+    expect(failedUpdate).toBeDefined();
+  });
+
+  it("Fix B: single-generation persists version+hash-bound evidence on complete pass and refuses incomplete/failed runs", async () => {
+    const { service, query, inspector, scriptRunner, legacy } = createMocks();
+    const now = new Date("2026-11-30T10:00:00Z");
+    const genScript = `import { test, expect } from "@playwright/test"; test("t", async ({ page }) => { await expect(page.getByText("Ok")).toBeVisible(); });`;
+
+    // Case 1: Pass with complete report -> atomic CTE persists verification_summary & promotes
+    query
+      .mockResolvedValueOnce({
+        rows: [{
+          id: JOB_ID,
+          project_id: PROJECT_ID,
+          testcase_id: TESTCASE_ID,
+          mode: "single",
+          stage: "queued",
+          target_url: "https://example.com/",
+          instructions: null,
+          attempt: 0,
+          max_attempts: 1,
+          plan_json: {},
+          logs_json: [],
+          discovered_scenarios_json: [],
+          created_by: USER_ID,
+          created_at: now,
+          updated_at: now
+        }]
+      })
+      .mockResolvedValueOnce({ rows: [] }) // auth
+      .mockResolvedValueOnce({
+        rows: [{ id: TESTCASE_ID, external_id: "TC-1", title: "Ok", description: "", preconditions: "", postconditions: "Ok", steps: [], test_data: null, source_refs: [] }]
+      })
+      .mockResolvedValue({ rows: [{ id: "s1", stage: "completed", logs_json: [] }] });
+
+    inspector.inspectPage.mockResolvedValue({ url: "https://example.com/", title: "Ex", ariaSnapshot: "- text: Ok", interactiveElements: [] });
+    legacy.runProjectAiPrompt
+      .mockResolvedValueOnce({ provider: "openai", model: "gpt-4o", text: JSON.stringify({ steps: [{ action: "Open", expected: "Ok" }] }) })
+      .mockResolvedValueOnce({ provider: "openai", model: "gpt-4o", text: genScript });
+
+    scriptRunner.upsertScript.mockResolvedValue({ script: { id: "s1", activeVersionId: "v-single", activeVersion: 1, status: "draft", source: "zyra" } });
+    scriptRunner.getScript.mockResolvedValue({ script: { id: "s1", activeVersionId: "v-single", activeVersion: 1, status: "draft", source: "zyra" } });
+    scriptRunner.triggerRun.mockResolvedValue({ run: { id: "run-1" } });
+
+    const verifySpy = jest.spyOn(service as any, "runPlaywrightVerification").mockResolvedValueOnce({
+      passed: true,
+      errorMessage: null,
+      errorContext: null,
+      durationMs: 90,
+      reportJson: { suites: [{ specs: [{ title: "t", tests: [{ results: [{ status: "passed", duration: 90 }] }] }] }] }
+    });
+
+    await service.executeJob(JOB_ID);
+    verifySpy.mockRestore();
+
+    const promoCall = query.mock.calls.find(
+      (c) => typeof c[0] === "string" && c[0].includes("SET verification_summary = $4::jsonb") && c[0].includes("source <> 'healer'")
+    );
+    expect(promoCall).toBeDefined();
+    expect(promoCall?.[1]?.[4]).toBe("v-single");
+    expect(promoCall?.[1]?.[5]).toBe(genScript);
+
+    // Case 2: Incomplete report (passed=true, reporterComplete=false) -> does NOT promote
+    query.mockReset();
+    query
+      .mockResolvedValueOnce({
+        rows: [{
+          id: JOB_ID, project_id: PROJECT_ID, testcase_id: TESTCASE_ID, mode: "single", stage: "queued",
+          target_url: "https://example.com/", instructions: null, attempt: 0, max_attempts: 1,
+          plan_json: {}, logs_json: [], discovered_scenarios_json: [], created_by: USER_ID, created_at: now, updated_at: now
+        }]
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [{ id: TESTCASE_ID, external_id: "TC-1", title: "Ok", description: "", preconditions: "", postconditions: "Ok", steps: [], test_data: null, source_refs: [] }]
+      })
+      .mockResolvedValue({ rows: [{ stage: "failed", logs_json: [] }] });
+    legacy.runProjectAiPrompt
+      .mockResolvedValueOnce({ provider: "openai", model: "gpt-4o", text: JSON.stringify({ steps: [] }) })
+      .mockResolvedValueOnce({ provider: "openai", model: "gpt-4o", text: genScript });
+    const verifyIncomplete = jest.spyOn(service as any, "runPlaywrightVerification").mockResolvedValueOnce({
+      passed: true, errorMessage: null, errorContext: null, durationMs: 50, reportJson: null
+    });
+    await service.executeJob(JOB_ID);
+    verifyIncomplete.mockRestore();
+
+    const promoCall2 = query.mock.calls.find(
+      (c) => typeof c[0] === "string" && c[0].includes("SET verification_summary = $4::jsonb")
+    );
+    expect(promoCall2).toBeUndefined();
+  });
 });

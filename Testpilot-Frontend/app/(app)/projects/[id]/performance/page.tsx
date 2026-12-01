@@ -399,11 +399,12 @@ export default function PerformanceTestsPage() {
       {tests.length === 0 ? (
         <Card className="p-8">
           <EmptyStateBlock
+            className="!border-0 !bg-transparent !p-2 !shadow-none"
             icon={<IconActivity size={28} />}
             title="No performance tests yet"
             description="Record a multi-step web business flow or create a single-API Grafana k6 scenario."
             action={
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button variant="secondary" onClick={() => setRecorderOpen(true)}>
                   <IconRadar2 size={16} />
                   Record Web Flow

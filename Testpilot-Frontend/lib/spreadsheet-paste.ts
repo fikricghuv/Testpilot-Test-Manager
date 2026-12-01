@@ -12,6 +12,7 @@ export interface ParsedSpreadsheetRow {
   testData?: string;
   steps: ParsedStep[];
   type: string;
+  scenarioType?: string;
   expectedResult?: string;
   detectedPrefix?: string;
   /** Optional execution columns if the user copied a full sheet including results. */
@@ -83,8 +84,34 @@ export function parseTsvGrid(raw: string): string[][] {
   return rows;
 }
 
+function looksLikeJsonPayload(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.startsWith("{") || trimmed.startsWith("[");
+}
+
+function looksLikeApiEndpoint(moduleValue?: string): boolean {
+  if (!moduleValue) return false;
+  const trimmed = moduleValue.trim();
+  return (
+    /^https?:\/\//i.test(trimmed) ||
+    /^(GET|POST|PUT|PATCH|DELETE)\s+\S+/i.test(trimmed) ||
+    trimmed.startsWith("/api/")
+  );
+}
+
 /** Splits multi-line numbered steps (e.g. "1. Buka...\n2. Input...") into structured Step objects. */
 export function parseMultilineSteps(rawSteps: string, expectedResult?: string): ParsedStep[] {
+  const trimmed = rawSteps.trim();
+  if (trimmed && looksLikeJsonPayload(trimmed)) {
+    return [
+      {
+        stepNumber: 1,
+        action: trimmed,
+        expectedResult: expectedResult ? expectedResult.trim() : "",
+      },
+    ];
+  }
+
   const lines = rawSteps
     .split(/\n+/)
     .map((line) => line.replace(/^\s*\d+[\.\)]\s*/, "").trim())
@@ -134,6 +161,7 @@ type ColumnMap = {
   testData?: number;
   steps?: number;
   testType?: number;
+  scenarioType?: number;
   expectedResult?: number;
   actualResult?: number;
   result?: number;
@@ -147,6 +175,7 @@ function buildHeaderMap(headerCells: string[]): ColumnMap {
     if (h === "no" || h === "#") map.no = idx;
     else if (h.includes("module") || h.includes("menu") || h.includes("endpoint") || h === "component") map.module = idx;
     else if (h === "test case id" || h === "tc id" || h === "id") map.externalId = idx;
+    else if (h.includes("scenario type") || h.includes("case type")) map.scenarioType = idx;
     else if (h.includes("scenario") || h.includes("test case") || h === "title") map.title = idx;
     else if (h.includes("pre condition") || h.includes("precondition")) map.preconditions = idx;
     else if (h.includes("test data")) map.testData = idx;
@@ -158,6 +187,39 @@ function buildHeaderMap(headerCells: string[]): ColumnMap {
     else if (h === "notes" || h === "note") map.notes = idx;
   });
   return map;
+}
+
+function resolveTypesFromCells(
+  rawType: string,
+  rawScenarioType: string,
+  detectedPrefix?: string,
+  moduleValue?: string
+): { type: string; scenarioType?: string } {
+  const scenarioSource = (rawScenarioType || rawType).toLowerCase();
+  const scenarioType = scenarioSource.includes("positive")
+    ? "Positive"
+    : scenarioSource.includes("negative")
+      ? "Negative"
+      : scenarioSource.includes("edge")
+        ? "Edge Case"
+        : undefined;
+
+  const lowerType = rawType.toLowerCase();
+  const type =
+    (detectedPrefix && PREFIX_TO_TYPE[detectedPrefix]) ||
+    (lowerType.includes("smoke")
+      ? "Smoke"
+      : lowerType.includes("reg")
+        ? "Regression"
+        : lowerType.includes("api")
+          ? "API"
+          : lowerType.includes("ui")
+            ? "UI"
+            : looksLikeApiEndpoint(moduleValue)
+              ? "API"
+              : "Functional");
+
+  return { type, scenarioType };
 }
 
 /**
@@ -193,18 +255,24 @@ export function parseSpreadsheetPaste(raw: string): ParsedSpreadsheetRow[] {
       const expectedResult = colMap.expectedResult !== undefined ? cells[colMap.expectedResult] || undefined : undefined;
       const rawSteps = colMap.steps !== undefined ? cells[colMap.steps] || "" : "";
       const rawType = colMap.testType !== undefined ? cells[colMap.testType] || "" : "";
-      const mappedType =
-        (detectedPrefix && PREFIX_TO_TYPE[detectedPrefix]) ||
-        (rawType.toLowerCase().includes("smoke") ? "Smoke" : rawType.toLowerCase().includes("reg") ? "Regression" : "Functional");
+      const rawScenarioType = colMap.scenarioType !== undefined ? cells[colMap.scenarioType] || "" : "";
+      const moduleValue = colMap.module !== undefined ? cells[colMap.module] || undefined : undefined;
+      const { type: mappedType, scenarioType } = resolveTypesFromCells(
+        rawType,
+        rawScenarioType,
+        detectedPrefix,
+        moduleValue
+      );
 
       results.push({
         externalId,
-        component: colMap.module !== undefined ? cells[colMap.module] || undefined : undefined,
+        component: moduleValue,
         title,
         preconditions: colMap.preconditions !== undefined ? cells[colMap.preconditions] || undefined : undefined,
         testData: colMap.testData !== undefined ? cells[colMap.testData] || undefined : undefined,
         steps: parseMultilineSteps(rawSteps, expectedResult),
         type: mappedType,
+        scenarioType,
         expectedResult,
         detectedPrefix,
         actualResult: colMap.actualResult !== undefined ? cells[colMap.actualResult] || undefined : undefined,
@@ -227,16 +295,23 @@ export function parseSpreadsheetPaste(raw: string): ParsedSpreadsheetRow[] {
       const externalId = cells[3] || undefined;
       const detectedPrefix = detectPrefixFromExternalId(externalId);
       const expectedResult = cells[8] || undefined;
-      const mappedType = (detectedPrefix && PREFIX_TO_TYPE[detectedPrefix]) || "Functional";
+      const moduleValue = cells[1] || undefined;
+      const { type: mappedType, scenarioType } = resolveTypesFromCells(
+        cells[7] || "",
+        "",
+        detectedPrefix,
+        moduleValue
+      );
 
       results.push({
         externalId,
-        component: cells[1] || undefined,
+        component: moduleValue,
         title,
         preconditions: cells[4] || undefined,
         testData: cells[5] || undefined,
         steps: parseMultilineSteps(cells[6] || "", expectedResult),
         type: mappedType,
+        scenarioType,
         expectedResult,
         detectedPrefix,
         actualResult: cells[9] || undefined,

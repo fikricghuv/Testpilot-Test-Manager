@@ -103,6 +103,7 @@ export default function ReportsPage() {
   const { project, projectMembers: members } = useProjectData();
   const projectName = String(project.name || "");
   const [activeView, setActiveView] = useState<ReportView>("overview");
+  const [overviewScope, setOverviewScope] = useState<"latest" | "all">("latest");
 
   // Header-stat lists (Runs count, Open bugs) — eager, feeds the chips visible on every tab.
   const headerStatsCacheKey = `reports:${projectId}:headerStats`;
@@ -317,11 +318,15 @@ export default function ReportsPage() {
     // and re-dividing compounds rounding error across every run in the trend.
     let passRate: number | null = null;
     if (overview) {
-      const totals = overview.passRateTrend.reduce(
-        (acc, p) => ({ passed: acc.passed + p.passed, failed: acc.failed + p.failed, blocked: acc.blocked + p.blocked }),
-        { passed: 0, failed: 0, blocked: 0 }
-      );
-      passRate = computePassRate(totals);
+      if (overviewScope === "latest" && overview.latestPassRate !== undefined) {
+        passRate = overview.latestPassRate;
+      } else {
+        const totals = overview.passRateTrend.reduce(
+          (acc, p) => ({ passed: acc.passed + p.passed, failed: acc.failed + p.failed, blocked: acc.blocked + p.blocked }),
+          { passed: 0, failed: 0, blocked: 0 }
+        );
+        passRate = computePassRate(totals);
+      }
     }
     let coverage: number | null = null;
     if (insights) {
@@ -330,7 +335,7 @@ export default function ReportsPage() {
       coverage = totalCases > 0 ? Math.round((totalCovered / totalCases) * 100) : 0;
     }
     return { passRate, coverage };
-  }, [overview, insights]);
+  }, [overview, insights, overviewScope]);
 
   /*
    * Export menu state. Declared here, above the `if (!auth)` return below — a hook underneath an
@@ -487,6 +492,8 @@ export default function ReportsPage() {
                 loading={overviewLoading}
                 performanceReport={perfReport}
                 onOpenPerformance={() => setActiveView("performance")}
+                scope={overviewScope}
+                onScopeChange={setOverviewScope}
               />
             )}
             {activeView === "execution" && (

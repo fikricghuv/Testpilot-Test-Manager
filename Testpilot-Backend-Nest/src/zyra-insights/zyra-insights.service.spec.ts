@@ -170,4 +170,45 @@ describe("ZyraInsightsService", () => {
     await expect(service.generateTestData("user-1", PROJECT_ID, {})).rejects.toThrow(BadRequestException);
     await expect(service.triageFailure("user-1", "bad-id", { runId: RUN_ID })).rejects.toThrow(NotFoundException);
   });
+
+  it("falls back to needs_triage with low confidence when LLM classification is invalid or missing", async () => {
+    const runRow = {
+      id: RUN_ID,
+      status: "failed",
+      error_message: "Unknown failure",
+      stdout: "",
+      stderr: "error",
+      failure_analysis: null,
+      target_url: "https://example.com",
+      browser: "chromium",
+      tc_title: "Checkout",
+      tc_external_id: "TC-9",
+      tc_steps: [],
+      tc_expected: "Order confirmed"
+    };
+
+    const invalidClassSvc = makeService(
+      { "FROM test_script_runs r": [[runRow]] },
+      JSON.stringify({ classification: "hallucinated_category", confidence: "high", rootCause: "unclear" })
+    );
+    const invalidRes = await invalidClassSvc.service.triageFailure("user-1", PROJECT_ID, { runId: RUN_ID });
+    expect(invalidRes.classification).toBe("needs_triage");
+    expect(invalidRes.confidence).toBe("low");
+
+    const missingClassSvc = makeService(
+      { "FROM test_script_runs r": [[runRow]] },
+      JSON.stringify({ confidence: "high", rootCause: "missing class" })
+    );
+    const missingRes = await missingClassSvc.service.triageFailure("user-1", PROJECT_ID, { runId: RUN_ID });
+    expect(missingRes.classification).toBe("needs_triage");
+    expect(missingRes.confidence).toBe("low");
+
+    const invalidConfSvc = makeService(
+      { "FROM test_script_runs r": [[runRow]] },
+      JSON.stringify({ classification: "flaky_test", confidence: "super_sure", rootCause: "timing" })
+    );
+    const confRes = await invalidConfSvc.service.triageFailure("user-1", PROJECT_ID, { runId: RUN_ID });
+    expect(confRes.classification).toBe("flaky_test");
+    expect(confRes.confidence).toBe("low");
+  });
 });

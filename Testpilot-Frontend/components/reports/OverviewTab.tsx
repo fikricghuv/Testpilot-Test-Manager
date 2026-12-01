@@ -42,12 +42,16 @@ export function OverviewTab({
   loading,
   performanceReport,
   onOpenPerformance,
+  scope = "latest",
+  onScopeChange,
 }: {
   projectId?: string;
   overview: ReportsOverview | null;
   loading: boolean;
   performanceReport?: PerformanceProjectReport | null;
   onOpenPerformance?: () => void;
+  scope?: "latest" | "all";
+  onScopeChange?: (next: "latest" | "all") => void;
 }) {
   if (loading) return <LoadingBlock label="Loading overview…" />;
   if (!overview) return <LoadingBlock label="No data available." />;
@@ -55,12 +59,46 @@ export function OverviewTab({
   const trendPositive = overview.trendDelta >= 0;
   const points = overview.passRateTrend.map((p) => p.passRate);
   const labels = overview.passRateTrend.map((p) => new Date(p.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  const activeSuiteHealth =
+    scope === "latest" && overview.latestSuiteHealth ? overview.latestSuiteHealth : overview.suiteHealth;
 
   return (
     <div className="fade-in">
-      <div className="mb-4">
-        <div className="mb-0.5 text-[15px] font-semibold text-[var(--foreground)]">Overview</div>
-        <div className="text-[12px] text-[var(--muted-soft)]">Across all suites and runs</div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="mb-0.5 text-[15px] font-semibold text-[var(--foreground)]">Overview</div>
+          <div className="text-[12px] text-[var(--muted-soft)]">
+            {scope === "latest"
+              ? "Latest execution status per test case (current readiness)"
+              : "Cumulative across all suites and runs"}
+          </div>
+        </div>
+        {onScopeChange && (
+          <div className="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] p-0.5 text-[11.5px]">
+            <button
+              type="button"
+              onClick={() => onScopeChange("latest")}
+              className={`cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors ${
+                scope === "latest"
+                  ? "bg-[var(--surface)] text-[var(--foreground)] shadow-sm"
+                  : "text-[var(--muted)] hover:text-[var(--foreground)]"
+              }`}
+            >
+              Latest status
+            </button>
+            <button
+              type="button"
+              onClick={() => onScopeChange("all")}
+              className={`cursor-pointer rounded-md px-2.5 py-1 font-medium transition-colors ${
+                scope === "all"
+                  ? "bg-[var(--surface)] text-[var(--foreground)] shadow-sm"
+                  : "text-[var(--muted)] hover:text-[var(--foreground)]"
+              }`}
+            >
+              All runs
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -80,8 +118,13 @@ export function OverviewTab({
           <TrendLineChart points={points} labels={labels} color="var(--status-pass-dot)" />
         </div>
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
-          <h3 className="mb-3.5 text-[13px] font-semibold text-[var(--foreground)]">Suite health</h3>
-          <SuiteHealthBars rows={overview.suiteHealth} />
+          <div className="mb-3.5 flex items-center justify-between gap-2">
+            <h3 className="text-[13px] font-semibold text-[var(--foreground)]">Suite health</h3>
+            <span className="text-[11px] text-[var(--muted-soft)]">
+              {scope === "latest" ? "Latest result per case" : "All runs combined"}
+            </span>
+          </div>
+          <SuiteHealthBars rows={activeSuiteHealth} />
         </div>
       </div>
 

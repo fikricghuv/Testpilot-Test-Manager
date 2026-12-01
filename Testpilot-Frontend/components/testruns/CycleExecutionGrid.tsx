@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   IconBug,
   IconCheck,
   IconExternalLink,
+  IconGripVertical,
   IconLoader2,
   IconPaperclip,
   IconPhoto,
@@ -39,22 +41,28 @@ function statusSelectStyle(status: string): string {
   }
 }
 
+export type LinkedBugSummary = { id: string; bugKey: string; title: string };
+
 export type CycleExecutionGridProps = {
+  projectId: string;
   cycleId: string;
   executions: ExecutionItem[];
   isCompleted: boolean;
   statusSaving: string | null;
-  linkedBugsByExecId: Map<string, Array<{ bugKey: string; title: string }>>;
+  linkedBugsByExecId: Map<string, LinkedBugSummary[]>;
   onStatusChange: (executionId: string, newStatus: string) => Promise<void> | void;
   onPatchExecutionLocal: (executionId: string, patch: Partial<ExecutionItem>) => void;
   onOpenDetail: (execution: ExecutionItem) => void;
   onLogBug: (execution: ExecutionItem) => void;
   onEvidenceUploaded: (executionId: string, newTotal: number) => void;
+  canReorder?: boolean;
+  onReorder?: (draggedCycleItemId: string, targetCycleItemId: string) => Promise<void> | void;
 };
 
-type EditableExecField = "actualResult" | "defectKey";
+type EditableExecField = "actualResult";
 
 export function CycleExecutionGrid({
+  projectId,
   cycleId,
   executions,
   isCompleted,
@@ -65,6 +73,8 @@ export function CycleExecutionGrid({
   onOpenDetail,
   onLogBug,
   onEvidenceUploaded,
+  canReorder = false,
+  onReorder,
 }: CycleExecutionGridProps) {
   const [editingCell, setEditingCell] = useState<{
     execId: string;
@@ -75,6 +85,8 @@ export function CycleExecutionGrid({
   const [uploadingExecId, setUploadingExecId] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [draggedCycleItemId, setDraggedCycleItemId] = useState<string | null>(null);
+  const [dragOverCycleItemId, setDragOverCycleItemId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadTargetExecIdRef = useRef<string | null>(null);
@@ -130,20 +142,10 @@ export function CycleExecutionGrid({
       }
 
       if (idx >= 0 && move) {
-        if (move === "down" && idx + 1 < executions.length) {
+        if ((move === "down" || move === "next") && idx + 1 < executions.length) {
           startEditing(executions[idx + 1], field);
-        } else if (move === "next") {
-          if (field === "actualResult") {
-            startEditing(executions[idx], "defectKey");
-          } else if (idx + 1 < executions.length) {
-            startEditing(executions[idx + 1], "actualResult");
-          }
-        } else if (move === "prev") {
-          if (field === "defectKey") {
-            startEditing(executions[idx], "actualResult");
-          } else if (idx > 0) {
-            startEditing(executions[idx - 1], "defectKey");
-          }
+        } else if (move === "prev" && idx > 0) {
+          startEditing(executions[idx - 1], field);
         }
       }
     },
@@ -191,6 +193,7 @@ export function CycleExecutionGrid({
           <span>
             Execution Grid &middot; Click row + <kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">Ctrl+V</kbd> to paste screenshot evidence &middot;{" "}
             <kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">Enter</kbd> next row
+            {canReorder && <> &middot; Drag row to reorder</>}
           </span>
           {saveState === "saving" && (
             <span className="inline-flex items-center gap-1 text-[var(--brand-primary)]">
@@ -243,21 +246,77 @@ export function CycleExecutionGrid({
               const isRowActive = activeRowId === exec.id;
               const isEditingActual =
                 editingCell?.execId === exec.id && editingCell.field === "actualResult";
-              const isEditingDefect =
-                editingCell?.execId === exec.id && editingCell.field === "defectKey";
               const linkedBugs = linkedBugsByExecId.get(exec.id) ?? [];
               const evidenceCount = exec.evidenceCount ?? 0;
+              const isDragging = Boolean(draggedCycleItemId && draggedCycleItemId === exec.cycleItemId);
+              const isDragOver = Boolean(dragOverCycleItemId && dragOverCycleItemId === exec.cycleItemId);
+              const rowDraggable = Boolean(canReorder && !editingCell && exec.cycleItemId);
 
               return (
                 <tr
                   key={exec.id}
+                  draggable={rowDraggable}
+                  onDragStart={(e) => {
+                    if (!rowDraggable || !exec.cycleItemId) {
+                      e.preventDefault();
+                      return;
+                    }
+                    setDraggedCycleItemId(exec.cycleItemId);
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", exec.cycleItemId);
+                  }}
+                  onDragOver={(e) => {
+                    if (!canReorder || !draggedCycleItemId || draggedCycleItemId === exec.cycleItemId) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    if (dragOverCycleItemId !== exec.cycleItemId) {
+                      setDragOverCycleItemId(exec.cycleItemId);
+                    }
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverCycleItemId === exec.cycleItemId) {
+                      setDragOverCycleItemId(null);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const sourceId = draggedCycleItemId || e.dataTransfer.getData("text/plain");
+                    setDraggedCycleItemId(null);
+                    setDragOverCycleItemId(null);
+                    if (canReorder && onReorder && sourceId && exec.cycleItemId && sourceId !== exec.cycleItemId) {
+                      void onReorder(sourceId, exec.cycleItemId);
+                    }
+                  }}
+                  onDragEnd={() => {
+                    setDraggedCycleItemId(null);
+                    setDragOverCycleItemId(null);
+                  }}
                   onClick={() => setActiveRowId(exec.id)}
-                  className={`transition-colors ${
-                    isRowActive ? "bg-[var(--brand-soft)]/50" : "hover:bg-[var(--surface-secondary)]/60"
+                  className={`group transition-colors ${
+                    isDragging
+                      ? "opacity-45"
+                      : isDragOver
+                      ? "bg-[var(--brand-soft)]/40 ring-1 ring-inset ring-[var(--brand-primary)]"
+                      : isRowActive
+                      ? "bg-[var(--brand-soft)]/50"
+                      : "hover:bg-[var(--surface-secondary)]/60"
                   }`}
                 >
-                  <td className="border-r border-[var(--border)] px-2 py-1.5 text-center text-[11px] text-[var(--muted-soft)]">
-                    {idx + 1}
+                  <td
+                    title={canReorder ? "Drag to reorder" : undefined}
+                    className={`border-r border-[var(--border)] px-2 py-1.5 text-center text-[11px] text-[var(--muted-soft)] ${
+                      canReorder ? "cursor-grab active:cursor-grabbing" : ""
+                    }`}
+                  >
+                    <span className="inline-flex items-center justify-center gap-1">
+                      {canReorder && (
+                        <IconGripVertical
+                          size={13}
+                          className="shrink-0 opacity-50 transition-opacity group-hover:opacity-100"
+                        />
+                      )}
+                      <span>{idx + 1}</span>
+                    </span>
                   </td>
                   <td className="border-r border-[var(--border)] px-2.5 py-1.5 font-mono text-[11.5px] text-[var(--foreground)]">
                     <span className="block truncate">{exec.externalId}</span>
@@ -327,49 +386,53 @@ export function CycleExecutionGrid({
 
                   {/* Defect ID / Log Bug */}
                   <td className="border-r border-[var(--border)] px-2 py-1">
-                    <div className="flex items-center justify-between gap-1">
-                      {isEditingDefect ? (
-                        <input
-                          autoFocus
-                          value={editDraft}
-                          onChange={(e) => setEditDraft(e.target.value)}
-                          onBlur={() => void commitEditing()}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              void commitEditing("down");
-                            } else if (e.key === "Tab") {
-                              e.preventDefault();
-                              void commitEditing(e.shiftKey ? "prev" : "next");
-                            } else if (e.key === "Escape") {
-                              setEditingCell(null);
-                            }
-                          }}
-                          placeholder="e.g. BUG-12"
-                          className="w-full rounded border border-[var(--brand-primary)] bg-[var(--background)] px-1.5 py-0.5 font-mono text-[11.5px] outline-none"
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => startEditing(exec, "defectKey")}
-                          className="min-w-0 flex-1 truncate text-left font-mono text-[11.5px] text-[var(--muted)] hover:text-[var(--foreground)]"
-                        >
-                          {linkedBugs.length > 0
-                            ? linkedBugs.map((b) => b.bugKey).join(", ")
-                            : exec.defectKey || <span className="opacity-35">—</span>}
-                        </button>
-                      )}
-                      {!isCompleted && (
-                        <button
-                          type="button"
-                          onClick={() => onLogBug(exec)}
-                          title="Log or link bug"
-                          className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-[var(--border)] px-1.5 text-[11px] text-[var(--muted)] hover:border-[var(--error-foreground,#B91C1C)] hover:text-[var(--error-foreground,#B91C1C)]"
-                        >
-                          <IconBug size={12} />
-                        </button>
-                      )}
-                    </div>
+                    {linkedBugs.length > 0 ? (
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                          {linkedBugs.map((bug) => (
+                            <Link
+                              key={bug.id}
+                              href={`/projects/${projectId}/bugs/${encodeURIComponent(bug.id)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={bug.title ? `${bug.bugKey}: ${bug.title}` : bug.bugKey}
+                              className="inline-flex max-w-full items-center gap-1 truncate rounded border border-[var(--error-foreground,#B91C1C)]/30 bg-[var(--error-soft,#FEE2E2)]/60 px-1.5 py-0.5 font-mono text-[11px] text-[var(--error-foreground,#B91C1C)] hover:underline"
+                            >
+                              <IconBug size={11} className="shrink-0" />
+                              <span className="truncate">{bug.bugKey}</span>
+                            </Link>
+                          ))}
+                        </div>
+                        {!isCompleted && (
+                          <button
+                            type="button"
+                            onClick={() => onLogBug(exec)}
+                            title="Link or log another bug"
+                            className="inline-flex h-6 shrink-0 items-center gap-1 rounded border border-[var(--border)] px-1.5 text-[11px] text-[var(--muted)] hover:border-[var(--error-foreground,#B91C1C)] hover:text-[var(--error-foreground,#B91C1C)]"
+                          >
+                            <IconBug size={12} />
+                          </button>
+                        )}
+                      </div>
+                    ) : !isCompleted ? (
+                      <button
+                        type="button"
+                        onClick={() => onLogBug(exec)}
+                        title="Link existing bug or log new bug"
+                        className="inline-flex w-full items-center justify-between gap-1.5 rounded px-1.5 py-1 text-left text-[11.5px] text-[var(--muted)] hover:bg-[var(--surface-secondary)] hover:text-[var(--error-foreground,#B91C1C)]"
+                      >
+                        <span className="truncate font-mono">
+                          {exec.defectKey || (
+                            <span className="font-sans opacity-60">+ Link / Log bug</span>
+                          )}
+                        </span>
+                        <IconBug size={12} className="shrink-0 opacity-75" />
+                      </button>
+                    ) : (
+                      <span className="block truncate px-1 font-mono text-[11.5px] text-[var(--muted)]">
+                        {exec.defectKey || <span className="opacity-35">—</span>}
+                      </span>
+                    )}
                   </td>
 
                   {/* Evidence */}

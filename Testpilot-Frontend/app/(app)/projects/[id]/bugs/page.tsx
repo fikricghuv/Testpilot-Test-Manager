@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useParams } from "@/lib/routeParams";
 import Link from "next/link";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { IconPencil, IconShare2, IconTrash } from "@tabler/icons-react";
+import { IconPencil, IconPrinter, IconShare2, IconTrash } from "@tabler/icons-react";
 import {
   listBugs,
   createBug,
@@ -54,6 +54,7 @@ import {
 } from "@/components/bugs/BugBadges";
 import BugDiscussion from "@/components/bugs/BugDiscussion";
 import BugDetailsBody from "@/components/bugs/BugDetailsBody";
+import BugReportModal from "@/components/bugs/BugReportModal";
 import { getPageCache, setPageCache } from "@/lib/pageDataCache";
 
 interface BugsData {
@@ -474,6 +475,7 @@ export default function BugsPage() {
 
   /* create modal */
   const [showCreate, setShowCreate] = useState(false);
+  const [showReportModal, setShowReportModal] = useState(false);
   const [createTitle, setCreateTitle] = useState("");
   const [createDesc, setCreateDesc] = useState("");
   const [createPriority, setCreatePriority] = useState<BugPriority | "">("");
@@ -809,22 +811,32 @@ export default function BugsPage() {
                 />
               }
               actions={
-                <Button variant="primary" onClick={() => setShowCreate(true)}>
-                  <svg
-                    className="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    onClick={() => setShowReportModal(true)}
+                    disabled={bugs.length === 0}
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
-                  Report Bug
-                </Button>
+                    <IconPrinter size={15} stroke={1.75} />
+                    Export Report
+                  </Button>
+                  <Button variant="primary" onClick={() => setShowCreate(true)}>
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M12 4v16m8-8H4"
+                      />
+                    </svg>
+                    Report Bug
+                  </Button>
+                </div>
               }
             />
           }
@@ -1502,6 +1514,17 @@ export default function BugsPage() {
           </Button>
         </div>
       </Modal>
+
+      <BugReportModal
+        open={showReportModal}
+        onClose={() => setShowReportModal(false)}
+        projectId={projectId}
+        projectName={projectName}
+        generatedBy={currentUser?.name || currentUser?.email || "QA Team"}
+        allBugs={bugs}
+        filteredBugs={filtered}
+        hasActiveFilters={Boolean(hasActiveFilters)}
+      />
     </>
   );
 }

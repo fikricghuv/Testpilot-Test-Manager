@@ -44,6 +44,7 @@ import {
   listCycleExecutions,
   updateExecution,
   bulkAssignExecutions,
+  reorderCycleItems,
   addTestCasesToRun,
   removeTestCaseFromRun,
   removeTestCasesFromRun,
@@ -414,10 +415,26 @@ export default function TestRunDetailPage() {
     setRunViewMode(mode);
     writeStoredValue("testpilot_run_view_mode", mode);
   }, []);
-  const emptyLinkedBugsMap = useMemo(
-    () => new Map<string, Array<{ bugKey: string; title: string }>>(),
-    []
-  );
+  const [cycleBugs, setCycleBugs] = useState<BugItem[]>([]);
+  const linkedBugsByExecId = useMemo(() => {
+    const map = new Map<string, Array<{ id: string; bugKey: string; title: string }>>();
+    for (const bug of cycleBugs) {
+      const bugId = bug.externalId || bug.id;
+      const bugKey = bug.integrationIssueKey || bug.externalId || "";
+      if (!bugId || !bugKey) continue;
+      for (const link of bug.links ?? []) {
+        if (!link.executionId) continue;
+        const entry = { id: bugId, bugKey, title: bug.title || "" };
+        const existing = map.get(link.executionId);
+        if (existing) {
+          if (!existing.some((b) => b.id === bugId)) existing.push(entry);
+        } else {
+          map.set(link.executionId, [entry]);
+        }
+      }
+    }
+    return map;
+  }, [cycleBugs]);
   const [executions, setExecutions] = useState<ExecutionItem[]>([]);
   const [scriptRuns, setScriptRuns] = useState<TestScriptRunRecord[]>([]);
   const [reportFormat, setReportFormat] = useState<CycleReportFormat>("pdf");
@@ -514,11 +531,13 @@ export default function TestRunDetailPage() {
       getTestRun(cycleId),
       listCycleExecutions(cycleId),
       getCycleScriptRuns(projectId, cycleId).catch(() => ({ runs: [] })),
+      listBugs(projectId, { cycleId }).catch(() => [] as BugItem[]),
     ])
-      .then(([r, e, sr]) => {
+      .then(([r, e, sr, bugs]) => {
         setRun(r);
         setExecutions(e);
         setScriptRuns(sr.runs ?? []);
+        setCycleBugs(bugs);
         setShareEnabled(r.shareEnabled ?? false);
         setShareToken(r.shareToken ?? null);
       })
@@ -767,6 +786,32 @@ export default function TestRunDetailPage() {
      itself is a single fast query, but the UI made the user wait for it anyway. The new value is
      shown the instant it's picked; a failed PATCH rolls the row back and surfaces why via
      statusError, the same revert-on-failure convention handleRemoveCase already uses. */
+  async function handleReorderExecutions(draggedCycleItemId: string, targetCycleItemId: string) {
+    const fromIndex = executions.findIndex((e) => e.cycleItemId === draggedCycleItemId);
+    const toIndex = executions.findIndex((e) => e.cycleItemId === targetCycleItemId);
+    if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return;
+
+    const prev = executions;
+    const next = [...executions];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+
+    setStatusError(null);
+    setExecutions(next);
+    try {
+      await reorderCycleItems(
+        cycleId,
+        next.map((e) => e.cycleItemId)
+      );
+    } catch (err) {
+      setExecutions(prev);
+      setStatusError({
+        id: draggedCycleItemId,
+        message: err instanceof Error ? err.message : "Failed to reorder test cases",
+      });
+    }
+  }
+
   async function handleStatusChange(executionId: string, newStatus: string) {
     const prevStatus = executions.find((e) => e.id === executionId)?.status;
     setStatusSaving(executionId);
@@ -833,6 +878,9 @@ export default function TestRunDetailPage() {
     try {
       await removeBugLink(bugToUnlink.id, link.id);
       loadPanelBug(panelExecution);
+      listBugs(projectId, { cycleId })
+        .then(setCycleBugs)
+        .catch(() => {});
       setBugToUnlink(null);
     } finally {
       setUnlinkingBug(false);
@@ -1566,11 +1614,12 @@ export default function TestRunDetailPage() {
             </div>
           ) : runViewMode === "grid" ? (
             <CycleExecutionGrid
+              projectId={projectId}
               cycleId={cycleId}
               executions={pagedExecutions}
               isCompleted={isCompleted}
               statusSaving={statusSaving}
-              linkedBugsByExecId={emptyLinkedBugsMap}
+              linkedBugsByExecId={linkedBugsByExecId}
               onStatusChange={handleStatusChange}
               onPatchExecutionLocal={(executionId, patch) => {
                 setExecutions((prev) =>
@@ -1584,6 +1633,8 @@ export default function TestRunDetailPage() {
                   prev.map((e) => (e.id === executionId ? { ...e, evidenceCount: newTotal } : e))
                 );
               }}
+              canReorder={!isCompleted && !runSort}
+              onReorder={handleReorderExecutions}
             />
           ) : (
             <div className="overflow-x-auto">

@@ -5,6 +5,7 @@ import { AiEvalReportController } from "./ai-eval-report.controller";
 import { BaselineReportService } from "./baseline-report.service";
 import { EvalReportService } from "./eval-report.service";
 import { EvalRunnerService } from "./eval-runner.service";
+import { HealerEvalService } from "./healer-eval.service";
 import { HumanReviewService } from "./human-review.service";
 import { ProjectAiEvalController } from "./project-ai-eval.controller";
 import { ProjectAiEvalService } from "./project-ai-eval.service";
@@ -19,7 +20,8 @@ import { RootCauseService } from "./root-cause.service";
     HumanReviewService,
     RootCauseService,
     BaselineReportService,
-    ProjectAiEvalService
+    ProjectAiEvalService,
+    HealerEvalService
   ],
   exports: [
     EvalRunnerService,
@@ -27,7 +29,8 @@ import { RootCauseService } from "./root-cause.service";
     HumanReviewService,
     RootCauseService,
     BaselineReportService,
-    ProjectAiEvalService
+    ProjectAiEvalService,
+    HealerEvalService
   ]
 })
 export class AiEvalModule {}

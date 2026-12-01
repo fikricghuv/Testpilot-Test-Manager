@@ -739,7 +739,7 @@ function validateProjectKey(rawKey: string | undefined): void {
 const PROJECT_NAME_MIN_LENGTH = 3;
 // Product-chosen cap, well under the projects.name VARCHAR(255) column — this is a UX/display
 // limit, not the column limit.
-const PROJECT_NAME_MAX_LENGTH = 30;
+const PROJECT_NAME_MAX_LENGTH = 100;
 const PROJECT_DESCRIPTION_MAX_LENGTH = 500;
 
 // Mirrors AVATAR_COLORS in Testpilot-Frontend/lib/avatarColors.ts. Every swatch there is chosen to clear
@@ -4795,7 +4795,7 @@ export class LegacyService implements OnModuleInit {
         `ELSE 4 END) ${sortDir}, testcases.priority ${sortDir}, testcases.id ${sortDir}`
       );
     }
-    return "testcases.created_at DESC, testcases.id DESC";
+    return "testcases.created_at ASC, testcases.id ASC";
   }
 
   private async listTestCasesUncached(projectId: string, query: Body, limit: number, offset: number) {
@@ -4815,7 +4815,8 @@ export class LegacyService implements OnModuleInit {
               testcases.suite_id, testcases.owner_id, testcases.updated_at, testcases.jira_issue_key,
               testcases.jira_url, testcases.linear_issue_key, testcases.linear_url,
               testcases.notion_page_id, testcases.notion_url,
-              testcases.severity, testcases.component, testcases.source_refs,
+              testcases.severity, testcases.component, testcases.scenario_type, testcases.description,
+              testcases.preconditions, testcases.test_data, testcases.steps, testcases.source_refs,
               COALESCE(
                 (SELECT jsonb_object_agg(v.definition_id, v.value) FROM custom_field_values v WHERE v.testcase_id = testcases.id),
                 '{}'::jsonb
@@ -4826,6 +4827,13 @@ export class LegacyService implements OnModuleInit {
                  WHERE tct.testcase_id = testcases.id),
                 '[]'::json
               ) AS custom_tags,
+              COALESCE(
+                (SELECT json_agg(json_build_object('id', mr.id, 'reqKey', mr.req_key, 'title', mr.title) ORDER BY mr.created_at ASC, mr.id ASC)
+                 FROM testcase_manual_requirements tmr
+                 JOIN manual_requirements mr ON mr.id = tmr.requirement_id AND mr.deleted_at IS NULL
+                 WHERE tmr.testcase_id = testcases.id),
+                '[]'::json
+              ) AS manual_requirements,
               (SELECT COUNT(*)::int FROM testcase_comments tc_c WHERE tc_c.testcase_id = testcases.id AND tc_c.resolved = false) AS unresolved_comment_count,
               (SELECT COUNT(*)::int FROM testcase_comments tc_c WHERE tc_c.testcase_id = testcases.id) AS total_comment_count,
               COUNT(*) OVER () AS total_count
@@ -4978,10 +4986,48 @@ export class LegacyService implements OnModuleInit {
    * Kept unguarded for the Zyra chat flow, which re-reads a row it has just written through an
    * already-authorized path. Route traffic goes through getTestCaseForUser.
    */
-  async getTestCase(id: string) {
+  async getTestCase(id: string): Promise<Body> {
     const res = await this.db.query("SELECT * FROM testcases WHERE id = $1 AND deleted_at IS NULL", [id]);
     if (!res.rows[0]) throw new NotFoundException({ error: "Test case not found" });
-    return toCamel(res.rows[0]);
+    const reqRes = await this.db.query<{ id: string; req_key: string; title: string }>(
+      `SELECT mr.id, mr.req_key, mr.title
+       FROM testcase_manual_requirements tmr
+       JOIN manual_requirements mr ON mr.id = tmr.requirement_id AND mr.deleted_at IS NULL
+       WHERE tmr.testcase_id = $1
+       ORDER BY mr.created_at ASC, mr.id ASC`,
+      [id]
+    );
+    const tc: Body = toCamel(res.rows[0]);
+    tc.manualRequirements = reqRes.rows.map((r) => ({ id: r.id, reqKey: r.req_key, title: r.title }));
+    return tc;
+  }
+
+  private async syncManualRequirementsForTestCase(
+    projectId: string,
+    testcaseId: string,
+    rawIds: unknown,
+    client: PoolClient
+  ) {
+    const ids = Array.isArray(rawIds)
+      ? Array.from(new Set(rawIds.filter((v): v is string => typeof v === "string" && isUuid(v))))
+      : [];
+    await client.query(
+      `DELETE FROM testcase_manual_requirements WHERE project_id = $1 AND testcase_id = $2`,
+      [projectId, testcaseId]
+    );
+    if (ids.length === 0) return;
+    const validRes = await client.query<{ id: string }>(
+      `SELECT id FROM manual_requirements WHERE project_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL`,
+      [projectId, ids]
+    );
+    for (const row of validRes.rows) {
+      await client.query(
+        `INSERT INTO testcase_manual_requirements (project_id, requirement_id, testcase_id)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (requirement_id, testcase_id) DO NOTHING`,
+        [projectId, row.id, testcaseId]
+      );
+    }
   }
 
   /**
@@ -5189,8 +5235,8 @@ export class LegacyService implements OnModuleInit {
         priority, severity, type, automation_status, automation_repo, automation_path, automation_test_name,
         automation_framework, automation_tags, owner_id, component, status, jira_issue_key, jira_url,
         linear_issue_key, linear_url, attachments, created_by, updated_by, estimated_duration, source_refs,
-        notion_page_id, notion_url)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$27,$28,$29::jsonb,$30,$31)
+        notion_page_id, notion_url, scenario_type)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$27,$28,$29::jsonb,$30,$31,$32)
        RETURNING *`,
       [
         projectId,
@@ -5232,7 +5278,8 @@ export class LegacyService implements OnModuleInit {
         this.normalizeEstimatedDuration(body.estimatedDuration),
         JSON.stringify(LegacyService.sanitizeSourceRefsInput(body.sourceRefs)),
         body.notionPageId || null,
-        body.notionUrl || null
+        body.notionUrl || null,
+        body.scenarioType || null
       ]
     );
     const row = res.rows[0];
@@ -5245,6 +5292,9 @@ export class LegacyService implements OnModuleInit {
       testCaseIsNew: true
     });
     await this.customTags.setTagsForTestCase(projectId, row.id, Array.isArray(body.customTagIds) ? body.customTagIds : [], client);
+    if (body.manualRequirementIds !== undefined) {
+      await this.syncManualRequirementsForTestCase(projectId, row.id, body.manualRequirementIds, client);
+    }
     // NOT enqueued here: this method also runs nested inside zyraSave's shared transaction
     // (via processZyraSaveEntriesSequential/Batched), where the embedding worker — a separate
     // connection — could query for this row before that outer transaction commits and find
@@ -5331,6 +5381,7 @@ export class LegacyService implements OnModuleInit {
         automation_tags: row.automationTags || null,
         owner_id: row.ownerId || null,
         component: row.component || null,
+        scenario_type: row.scenarioType || null,
         status: row.status || "Draft",
         jira_issue_key: row.jiraIssueKey || null,
         jira_url: row.jiraUrl || null,
@@ -5349,18 +5400,19 @@ export class LegacyService implements OnModuleInit {
         `INSERT INTO testcases
            (project_id, suite_id, external_id, title, description, preconditions, postconditions, steps, test_data,
             priority, severity, type, automation_status, automation_repo, automation_path, automation_test_name,
-            automation_framework, automation_tags, owner_id, component, status, jira_issue_key, jira_url,
-            linear_issue_key, linear_url, notion_page_id, notion_url, attachments, created_by, updated_by)
+            automation_framework, automation_tags, owner_id, component, scenario_type, status, jira_issue_key, jira_url,
+            linear_issue_key, linear_url, notion_page_id, notion_url, attachments, created_by, updated_by, created_at)
          SELECT $1::uuid, r.suite_id, r.external_id, r.title, r.description, r.preconditions, r.postconditions,
                 r.steps, r.test_data, r.priority, r.severity, r.type, r.automation_status, r.automation_repo,
                 r.automation_path, r.automation_test_name, r.automation_framework, r.automation_tags, r.owner_id,
-                r.component, r.status, r.jira_issue_key, r.jira_url, r.linear_issue_key, r.linear_url,
-                r.notion_page_id, r.notion_url, r.attachments, $2::uuid, $2::uuid
+                r.component, r.scenario_type, r.status, r.jira_issue_key, r.jira_url, r.linear_issue_key, r.linear_url,
+                r.notion_page_id, r.notion_url, r.attachments, $2::uuid, $2::uuid,
+                now() + (r.ord * interval '1 millisecond')
          FROM jsonb_to_recordset($3::jsonb) AS r(
            ord int, suite_id uuid, external_id text, title text, description text, preconditions text,
            postconditions text, steps jsonb, test_data text, priority text, severity text, type text,
            automation_status text, automation_repo text, automation_path text, automation_test_name text,
-           automation_framework text, automation_tags text, owner_id uuid, component text, status text,
+           automation_framework text, automation_tags text, owner_id uuid, component text, scenario_type text, status text,
            jira_issue_key text, jira_url text, linear_issue_key text, linear_url text, notion_page_id text, notion_url text, attachments text
          )
          ORDER BY r.ord
@@ -5968,6 +6020,7 @@ export class LegacyService implements OnModuleInit {
     const clearsJira = body.jiraIssueKey === null || body.jiraIssueKey === "";
     const clearsLinear = body.linearIssueKey === null || body.linearIssueKey === "";
     const clearsNotion = body.notionPageId === null || body.notionPageId === "";
+    const clearsScenarioType = body.scenarioType === null || body.scenarioType === "";
     const res = await client.query(
       `UPDATE testcases SET
        suite_id=$2, title=COALESCE($3,title), description=COALESCE($4,description),
@@ -5986,7 +6039,8 @@ export class LegacyService implements OnModuleInit {
        notion_url=CASE WHEN $33::boolean THEN NULL ELSE COALESCE($32,notion_url) END,
        attachments=COALESCE($25,attachments), updated_by=$26,
        estimated_duration=COALESCE($27,estimated_duration),
-       source_refs=COALESCE($28::jsonb,source_refs), external_id=COALESCE($34,external_id), updated_at=now()
+       source_refs=COALESCE($28::jsonb,source_refs), external_id=COALESCE($34,external_id),
+       scenario_type=CASE WHEN $36::boolean THEN NULL ELSE COALESCE($35,scenario_type) END, updated_at=now()
        WHERE id=$1 AND deleted_at IS NULL
        RETURNING *`,
       [
@@ -6027,7 +6081,9 @@ export class LegacyService implements OnModuleInit {
         body.notionPageId ?? null,
         body.notionUrl ?? null,
         clearsNotion,
-        newExternalId
+        newExternalId,
+        body.scenarioType ?? null,
+        clearsScenarioType
       ]
     );
     const row = res.rows[0];
@@ -6037,6 +6093,9 @@ export class LegacyService implements OnModuleInit {
     await this.customFields.setValuesForTestCase(uid, projectId, id, body.customFieldValues || {}, client, "skip-if-disabled");
     if (body.customTagIds !== undefined) {
       await this.customTags.setTagsForTestCase(projectId, id, Array.isArray(body.customTagIds) ? body.customTagIds : [], client);
+    }
+    if (body.manualRequirementIds !== undefined) {
+      await this.syncManualRequirementsForTestCase(projectId, id, body.manualRequirementIds, client);
     }
     // NOT enqueued here — same reasoning as insertTestCaseWithClient's comment (this method is
     // also called nested inside zyraSave's shared transaction). Callers enqueue post-commit.
@@ -6146,8 +6205,8 @@ export class LegacyService implements OnModuleInit {
          (project_id, suite_id, external_id, title, description, preconditions, postconditions, steps, test_data,
           priority, severity, type, automation_status, automation_repo, automation_path, automation_test_name,
           automation_framework, automation_tags, owner_id, component, status, jira_issue_key, jira_url,
-          linear_issue_key, linear_url, attachments, created_by, updated_by, notion_page_id, notion_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$27,$28,$29)
+          linear_issue_key, linear_url, attachments, created_by, updated_by, notion_page_id, notion_url, scenario_type)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$27,$28,$29,$30)
          RETURNING *`,
         [
           src.project_id,
@@ -6178,7 +6237,8 @@ export class LegacyService implements OnModuleInit {
           src.attachments,
           uid,
           src.notion_page_id,
-          src.notion_url
+          src.notion_url,
+          src.scenario_type
         ]
       );
       const row = res.rows[0];
@@ -6535,11 +6595,12 @@ export class LegacyService implements OnModuleInit {
     assertStartNotInPast(startDate, today);
     const dueDate = parseDay(body.dueDate, "dueDate", "Due date");
     assertDateRange(startDate, dueDate);
+    const qaPlanJson = body.qaPlan && typeof body.qaPlan === "object" ? JSON.stringify(body.qaPlan) : null;
     const res = await this.db.query(
-      `INSERT INTO plans(project_id, name, description, target_release, owner_id, start_date, due_date)
-       VALUES ($1,$2,$3,$4,$5,$6::date,$7::date)
+      `INSERT INTO plans(project_id, name, description, target_release, owner_id, start_date, due_date, qa_plan)
+       VALUES ($1,$2,$3,$4,$5,$6::date,$7::date,$8::jsonb)
        RETURNING *, to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(due_date, 'YYYY-MM-DD') AS due_date`,
-      [projectId, body.name || "Untitled plan", body.description || "", body.targetRelease || null, body.ownerId || null, startDate, dueDate]
+      [projectId, body.name || "Untitled plan", body.description || "", body.targetRelease || null, body.ownerId || null, startDate, dueDate, qaPlanJson]
     );
     return LegacyService.withDueState(toCamel(res.rows[0]), today, false);
   }
@@ -6574,12 +6635,19 @@ export class LegacyService implements OnModuleInit {
       : undefined;
     const today = todayIn(await this.projectTimezone(projectId));
     const dates = resolveDateChange(body, { startDate: current?.start_date ?? null, dueDate: current?.due_date ?? null }, today);
+    const qaPlanJson =
+      body.qaPlan === null
+        ? null
+        : body.qaPlan && typeof body.qaPlan === "object"
+          ? JSON.stringify(body.qaPlan)
+          : null;
     await this.db.query(
       `UPDATE plans SET name=COALESCE($2,name), description=COALESCE($3,description), target_release=COALESCE($4,target_release),
        start_date=COALESCE($5::date,start_date),
        due_date=CASE WHEN $6::boolean THEN NULL ELSE COALESCE($7::date,due_date) END,
+       qa_plan=COALESCE($8::jsonb,qa_plan),
        updated_at=now() WHERE id=$1`,
-      [planId, body.name || null, body.description || null, body.targetRelease || null, dates.startDate, dates.clearsDueDate, dates.dueDate]
+      [planId, body.name || null, body.description || null, body.targetRelease || null, dates.startDate, dates.clearsDueDate, dates.dueDate, qaPlanJson]
     );
   }
 
@@ -7226,6 +7294,22 @@ export class LegacyService implements OnModuleInit {
       );
     });
     return { requested, removed };
+  }
+
+  /** Reorders cycle_items positions within a test run based on the caller-supplied cycleItemIds order. */
+  async reorderCycleItems(cycleId: string, userId: string | null | undefined, body: Body) {
+    await this.requireCycleAccess(userId, cycleId);
+    const ids = [...new Set(normalizeJsonArray(body.cycleItemIds).map((id) => String(id)).filter((id) => isUuid(id)))];
+    if (!ids.length) return { ok: true, updated: 0 };
+
+    const res = await this.db.query(
+      `UPDATE cycle_items ci
+       SET position = u.ord::int
+       FROM unnest($2::uuid[]) WITH ORDINALITY AS u(id, ord)
+       WHERE ci.id = u.id AND ci.cycle_id = $1 AND ci.deleted_at IS NULL`,
+      [cycleId, ids]
+    );
+    return { ok: true, updated: res.rowCount ?? 0 };
   }
 
   /** The guarded entry point for GET /api/cycles/:cycleId/executions. */
@@ -9969,7 +10053,22 @@ export class LegacyService implements OnModuleInit {
     });
   }
 
-  private async suiteHealth(projectId: string) {
+  private async suiteHealth(projectId: string, latestOnly = false) {
+    const joinClause = latestOnly
+      ? `LEFT JOIN LATERAL (
+           SELECT e.id, e.status
+           FROM cycle_items ci
+           JOIN cycles c ON c.id = ci.cycle_id AND c.project_id = t.project_id AND c.deleted_at IS NULL
+           JOIN executions e ON e.cycle_item_id = ci.id AND e.deleted_at IS NULL
+           WHERE ci.testcase_id = t.id AND ci.deleted_at IS NULL
+             AND e.status IS NOT NULL AND e.status <> 'Untested'
+           ORDER BY COALESCE(e.executed_at, c.created_at) DESC, c.created_at DESC, e.id DESC
+           LIMIT 1
+         ) e ON true`
+      : `LEFT JOIN cycle_items ci ON ci.testcase_id = t.id AND ci.deleted_at IS NULL
+           AND EXISTS (SELECT 1 FROM cycles c WHERE c.id = ci.cycle_id AND c.project_id = t.project_id AND c.deleted_at IS NULL)
+         LEFT JOIN executions e ON e.cycle_item_id = ci.id AND e.deleted_at IS NULL`;
+
     const res = await this.db.heavyQuery<{
       suite_name: string;
       total_cases: string;
@@ -9984,9 +10083,7 @@ export class LegacyService implements OnModuleInit {
        LEFT JOIN suites s ON s.id = t.suite_id AND s.deleted_at IS NULL
        -- Only items still in a live run of this project. The cycles join used to be a LEFT JOIN
        -- that filtered nothing, so results from deleted runs and removed items kept counting here.
-       LEFT JOIN cycle_items ci ON ci.testcase_id = t.id AND ci.deleted_at IS NULL
-         AND EXISTS (SELECT 1 FROM cycles c WHERE c.id = ci.cycle_id AND c.project_id = t.project_id AND c.deleted_at IS NULL)
-       LEFT JOIN executions e ON e.cycle_item_id = ci.id AND e.deleted_at IS NULL
+       ${joinClause}
        WHERE t.project_id = $1 AND ${LegacyService.countedTestcase("t")}
        GROUP BY s.name
        ORDER BY s.name`,
@@ -10006,6 +10103,9 @@ export class LegacyService implements OnModuleInit {
       return {
         suiteName: r.suite_name,
         executed: metrics.executed,
+        passed,
+        failed,
+        blocked,
         skipped,
         executionProgress: metrics.executionProgress,
         passedPct: pct(passed),
@@ -10144,13 +10244,25 @@ export class LegacyService implements OnModuleInit {
   async reportsOverview(projectId: string) {
     // The Reports page requests overview and insights at the same moment and they share four of these
     // reads; dedupe() lets the second request ride on the first one's in-flight query.
-    const [passRateSeries, suiteHealth, coverage, untestedP1, flaky] = await Promise.all([
+    const [passRateSeries, suiteHealth, latestSuiteHealth, coverage, untestedP1, flaky] = await Promise.all([
       this.dedupe(`passRate10:${projectId}`, () => this.cyclePassRateSeries(projectId, 10)),
-      this.suiteHealth(projectId),
+      this.suiteHealth(projectId, false),
+      this.suiteHealth(projectId, true),
       this.dedupe(`coverage:${projectId}`, () => this.coverageBySuite(projectId)),
       this.dedupe(`untestedP1:${projectId}`, () => this.untestedP1Count(projectId)),
       this.dedupe(`flaky:${projectId}`, () => this.detectFlakyTests(projectId))
     ]);
+    const latestTotals = latestSuiteHealth.reduce(
+      (acc, s) => ({
+        passed: acc.passed + s.passed,
+        failed: acc.failed + s.failed,
+        blocked: acc.blocked + s.blocked,
+        skipped: acc.skipped + s.skipped,
+        totalCases: acc.totalCases + s.executed,
+      }),
+      { passed: 0, failed: 0, blocked: 0, skipped: 0, totalCases: 0 }
+    );
+    const latestPassRate = LegacyService.computeExecutionMetrics(latestTotals).passRate;
     const withRate = passRateSeries.filter((p) => p.passRate !== null);
     const trendDelta = withRate.length >= 2 ? withRate[withRate.length - 1].passRate! - withRate[0].passRate! : 0;
     const coverageGaps = coverage.filter((c) => c.pct < 70);
@@ -10173,6 +10285,8 @@ export class LegacyService implements OnModuleInit {
       passRateTrend: passRateSeries,
       trendDelta,
       suiteHealth,
+      latestSuiteHealth,
+      latestPassRate,
       aiSummary: summaryParts.join(" "),
       flakyCount: flaky.length,
       coverageGapCount: coverageGaps.length,
@@ -14246,11 +14360,31 @@ export class LegacyService implements OnModuleInit {
         statuses: statuses.rows.map((r) => r.status as string)
       };
     };
-    const [jira, linear, notion] = await Promise.all([
+    const [jira, linear, notion, manualStats] = await Promise.all([
       bySource("jira_tickets", "jira_issue_key", "jira_project_mappings", "jira_project_id"),
       bySource("linear_tickets", "linear_issue_key", "linear_project_mappings", "linear_team_id"),
-      bySource("notion_pages", "notion_page_id", "notion_project_mappings", "notion_database_id")
+      bySource("notion_pages", "notion_page_id", "notion_project_mappings", "notion_database_id"),
+      this.db.query<{ total: number; covered: number }>(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(*) FILTER (WHERE EXISTS (
+                  SELECT 1 FROM testcase_manual_requirements tmr
+                  JOIN testcases t ON t.id = tmr.testcase_id
+                  WHERE tmr.requirement_id = mr.id AND ${LegacyService.countedTestcase("t")}
+                ))::int AS covered
+         FROM manual_requirements mr
+         WHERE mr.project_id = $1 AND mr.deleted_at IS NULL`,
+        [projectId]
+      )
     ]);
+    const manualTotal = manualStats.rows[0]?.total ?? 0;
+    const manualCovered = manualStats.rows[0]?.covered ?? 0;
+    const manual = {
+      total: manualTotal,
+      covered: manualCovered,
+      uncovered: manualTotal - manualCovered,
+      types: [] as string[],
+      statuses: ["Draft", "In Review", "Approved", "Deprecated"]
+    };
     const all = {
       total: jira.total + linear.total + notion.total,
       covered: jira.covered + linear.covered + notion.covered,
@@ -14258,7 +14392,201 @@ export class LegacyService implements OnModuleInit {
       types: Array.from(new Set([...jira.types, ...linear.types, ...notion.types])).sort(),
       statuses: Array.from(new Set([...jira.statuses, ...linear.statuses, ...notion.statuses])).sort()
     };
-    return { all, jira, linear, notion };
+    return { all, jira, linear, notion, manual };
+  }
+
+  private async nextManualReqKey(projectId: string): Promise<string> {
+    const res = await this.db.query<{ req_key: string }>(
+      `SELECT req_key FROM manual_requirements WHERE project_id = $1 AND deleted_at IS NULL`,
+      [projectId]
+    );
+    let maxNum = 0;
+    for (const row of res.rows) {
+      const m = /^REQ-(\d+)$/i.exec(row.req_key.trim());
+      if (m) {
+        const n = Number.parseInt(m[1], 10);
+        if (Number.isFinite(n) && n > maxNum) maxNum = n;
+      }
+    }
+    return `REQ-${String(maxNum + 1).padStart(3, "0")}`;
+  }
+
+  async listManualRequirements(projectId: string, userId: string | null | undefined, query: Body = {}) {
+    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    const filters = ["mr.project_id = $1", "mr.deleted_at IS NULL"];
+    const values: unknown[] = [projectId];
+    if (query.status) {
+      values.push(String(query.status));
+      filters.push(`mr.status = $${values.length}`);
+    }
+    if (query.priority) {
+      values.push(String(query.priority));
+      filters.push(`mr.priority = $${values.length}`);
+    }
+    if (query.search) {
+      values.push(`%${String(query.search).trim()}%`);
+      filters.push(
+        `(mr.req_key ILIKE $${values.length} OR mr.title ILIKE $${values.length} OR mr.module ILIKE $${values.length} OR mr.source_doc ILIKE $${values.length})`
+      );
+    }
+
+    const res = await this.db.query(
+      `SELECT mr.*,
+              COALESCE(
+                (SELECT json_agg(
+                  json_build_object(
+                    'id', t.id,
+                    'externalId', t.external_id,
+                    'title', t.title,
+                    'status', t.status,
+                    'priority', t.priority
+                  ) ORDER BY t.created_at ASC, t.id ASC
+                )
+                FROM testcase_manual_requirements tmr
+                JOIN testcases t ON t.id = tmr.testcase_id
+                WHERE tmr.requirement_id = mr.id AND ${LegacyService.countedTestcase("t")}),
+                '[]'::json
+              ) AS linked_test_cases
+       FROM manual_requirements mr
+       WHERE ${filters.join(" AND ")}
+       ORDER BY mr.created_at ASC, mr.id ASC`,
+      values
+    );
+    return { list: res.rows.map(toCamel) };
+  }
+
+  async createManualRequirement(projectId: string, userId: string | null | undefined, body: Body) {
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
+    const title = String(body.title ?? "").trim();
+    if (!title) throw new BadRequestException({ error: "Requirement title is required" });
+    const reqKey = String(body.reqKey ?? "").trim() || (await this.nextManualReqKey(projectId));
+    const description = String(body.description ?? "").trim();
+    const moduleName = String(body.module ?? "").trim();
+    const sourceDoc = String(body.sourceDoc ?? "").trim();
+    const priority = String(body.priority ?? "Medium").trim() || "Medium";
+    const status = String(body.status ?? "Approved").trim() || "Approved";
+
+    try {
+      const res = await this.db.query(
+        `INSERT INTO manual_requirements
+           (project_id, req_key, title, description, module, source_doc, priority, status, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING *`,
+        [projectId, reqKey, title, description, moduleName, sourceDoc, priority, status, uid]
+      );
+      return { requirement: { ...toCamel(res.rows[0]), linkedTestCases: [] } };
+    } catch (err: any) {
+      if (err?.code === "23505") {
+        throw new ConflictException({ error: `Requirement ID "${reqKey}" already exists in this project` });
+      }
+      throw err;
+    }
+  }
+
+  async updateManualRequirement(projectId: string, requirementId: string, userId: string | null | undefined, body: Body) {
+    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    if (!isUuid(requirementId)) throw new NotFoundException({ error: "Requirement not found" });
+    const title = body.title !== undefined ? String(body.title).trim() : null;
+    if (title !== null && !title) throw new BadRequestException({ error: "Requirement title is required" });
+    const reqKey = body.reqKey !== undefined ? String(body.reqKey).trim() : null;
+    if (reqKey !== null && !reqKey) throw new BadRequestException({ error: "Requirement ID cannot be empty" });
+
+    try {
+      const res = await this.db.query(
+        `UPDATE manual_requirements
+         SET req_key = COALESCE($3, req_key),
+             title = COALESCE($4, title),
+             description = COALESCE($5, description),
+             module = COALESCE($6, module),
+             source_doc = COALESCE($7, source_doc),
+             priority = COALESCE($8, priority),
+             status = COALESCE($9, status),
+             updated_at = now()
+         WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL
+         RETURNING *`,
+        [
+          requirementId,
+          projectId,
+          reqKey,
+          title,
+          body.description !== undefined ? String(body.description) : null,
+          body.module !== undefined ? String(body.module) : null,
+          body.sourceDoc !== undefined ? String(body.sourceDoc) : null,
+          body.priority !== undefined ? String(body.priority) : null,
+          body.status !== undefined ? String(body.status) : null
+        ]
+      );
+      if (!res.rows[0]) throw new NotFoundException({ error: "Requirement not found" });
+      return { requirement: toCamel(res.rows[0]) };
+    } catch (err: any) {
+      if (err?.code === "23505") {
+        throw new ConflictException({ error: `Requirement ID "${reqKey}" already exists in this project` });
+      }
+      throw err;
+    }
+  }
+
+  async deleteManualRequirement(projectId: string, requirementId: string, userId: string | null | undefined) {
+    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    if (!isUuid(requirementId)) throw new NotFoundException({ error: "Requirement not found" });
+    const res = await this.db.query(
+      `UPDATE manual_requirements SET deleted_at = now(), updated_at = now()
+       WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+      [requirementId, projectId]
+    );
+    if (!res.rowCount) throw new NotFoundException({ error: "Requirement not found" });
+    return { deleted: true };
+  }
+
+  async linkManualRequirementTestCases(
+    projectId: string,
+    requirementId: string,
+    userId: string | null | undefined,
+    body: Body
+  ) {
+    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    if (!isUuid(requirementId)) throw new NotFoundException({ error: "Requirement not found" });
+    const exists = await this.db.query(
+      `SELECT id FROM manual_requirements WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+      [requirementId, projectId]
+    );
+    if (!exists.rows[0]) throw new NotFoundException({ error: "Requirement not found" });
+
+    const testcaseIds = Array.isArray(body.testcaseIds)
+      ? body.testcaseIds.filter((id: unknown): id is string => typeof id === "string" && isUuid(id))
+      : [];
+    if (testcaseIds.length === 0) return { linked: 0 };
+
+    const validRes = await this.db.query<{ id: string }>(
+      `SELECT id FROM testcases WHERE project_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL`,
+      [projectId, testcaseIds]
+    );
+    for (const row of validRes.rows) {
+      await this.db.query(
+        `INSERT INTO testcase_manual_requirements (project_id, requirement_id, testcase_id)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (requirement_id, testcase_id) DO NOTHING`,
+        [projectId, requirementId, row.id]
+      );
+    }
+    return { linked: validRes.rows.length };
+  }
+
+  async unlinkManualRequirementTestCase(
+    projectId: string,
+    requirementId: string,
+    testcaseId: string,
+    userId: string | null | undefined
+  ) {
+    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    if (!isUuid(requirementId) || !isUuid(testcaseId)) throw new NotFoundException({ error: "Link not found" });
+    await this.db.query(
+      `DELETE FROM testcase_manual_requirements
+       WHERE project_id = $1 AND requirement_id = $2 AND testcase_id = $3`,
+      [projectId, requirementId, testcaseId]
+    );
+    return { deleted: true };
   }
 
   async linearComment(projectId: string, userId: string | null | undefined, body: Body) {

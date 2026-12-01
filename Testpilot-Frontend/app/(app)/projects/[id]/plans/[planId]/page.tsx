@@ -23,6 +23,7 @@ import {
   IconArrowRight,
   IconServer,
   IconX,
+  IconPrinter,
 } from "@tabler/icons-react";
 import {
   getPlan,
@@ -52,6 +53,11 @@ import { planStatus, formatLastRun, OwnerAvatar, PlanStatusBadge } from "@/compo
 import { DateRangeFields, DateRangeSummary, dateRangeError, startDateError, type DueState } from "@/components/testplans/DueDates";
 import { todayInZone } from "@/lib/date";
 import { statusTone, formatDate, RunAvatar, RunProgressBar } from "@/components/testruns/runDisplay";
+import QaTestPlanForm, {
+  normalizeQaTestPlan,
+  exportQaTestPlanPdf,
+  type QaTestPlanData,
+} from "@/components/plans/QaTestPlanForm";
 
 /* ───── Helpers ───── */
 
@@ -173,6 +179,12 @@ export default function PlanDetailPage() {
   const [editDueDate, setEditDueDate] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
 
+  // QA Test Plan form
+  const [activeTab, setActiveTab] = useState<"runs" | "qa_plan">("runs");
+  const [qaPlan, setQaPlan] = useState<QaTestPlanData | null>(null);
+  const [savingQaPlan, setSavingQaPlan] = useState(false);
+  const [savedQaPlan, setSavedQaPlan] = useState(false);
+
   const environmentOptions = useMemo(() => getTestRunEnvironments(project.settings), [project]);
   const ownerNames = useMemo(
     () => Object.fromEntries(projectMembers.map((m) => [m.userId, m.name || m.email || "Unknown user"])),
@@ -198,6 +210,13 @@ export default function PlanDetailPage() {
       setRuns(r);
       setProgress(pg);
       setAllPlans(plansList);
+      setQaPlan(
+        normalizeQaTestPlan(
+          p.qaPlan,
+          typeof p.name === "string" ? p.name : "",
+          typeof p.targetRelease === "string" ? p.targetRelease : "",
+        ),
+      );
     } catch {
       router.replace("/projects");
     }
@@ -277,6 +296,19 @@ export default function PlanDetailPage() {
     }
     setEditing(false);
     await loadData();
+  }
+
+  async function handleSaveQaPlan() {
+    if (!qaPlan) return;
+    setSavingQaPlan(true);
+    setSavedQaPlan(false);
+    try {
+      await updatePlan(planId, { qaPlan: qaPlan as unknown as Record<string, unknown> });
+      setSavedQaPlan(true);
+      setTimeout(() => setSavedQaPlan(false), 2500);
+    } finally {
+      setSavingQaPlan(false);
+    }
   }
 
   function handleDelete() {
@@ -372,6 +404,15 @@ export default function PlanDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               {!editing && (
                 <>
+                  <button
+                    type="button"
+                    onClick={() => qaPlan && exportQaTestPlanPdf(qaPlan)}
+                    disabled={!qaPlan}
+                    className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)] disabled:opacity-50"
+                  >
+                    <IconPrinter size={13} stroke={1.75} />
+                    Export PDF
+                  </button>
                   <button
                     type="button"
                     onClick={() => { setEditName(planName); setEditDesc(planDescription); setEditRelease(planTargetRelease); setEditStartDate(planStartDate); setEditDueDate(planDueDate); setEditError(null); setEditing(true); }}
@@ -511,9 +552,51 @@ export default function PlanDetailPage() {
           )}
         </div>
 
-        {/* Test runs */}
+        {/* Test runs & QA Test Plan Form */}
         <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-6 pt-3">
+            <div className="flex items-center gap-6">
+              <button
+                type="button"
+                onClick={() => setActiveTab("runs")}
+                className={`cursor-pointer border-b-2 pb-2.5 text-[13px] font-medium transition-colors ${
+                  activeTab === "runs"
+                    ? "border-[var(--brand-primary)] text-[var(--foreground)]"
+                    : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+                }`}
+              >
+                Test Runs ({visibleRuns.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("qa_plan")}
+                className={`cursor-pointer border-b-2 pb-2.5 text-[13px] font-medium transition-colors ${
+                  activeTab === "qa_plan"
+                    ? "border-[var(--brand-primary)] text-[var(--foreground)]"
+                    : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+                }`}
+              >
+                QA Test Plan Form
+              </button>
+            </div>
+          </div>
+
           <div className="min-h-0 flex-1 overflow-y-auto p-6">
+            {activeTab === "qa_plan" ? (
+              qaPlan ? (
+                <QaTestPlanForm
+                  value={qaPlan}
+                  onChange={(next) => {
+                    setQaPlan(next);
+                    if (savedQaPlan) setSavedQaPlan(false);
+                  }}
+                  onSave={handleSaveQaPlan}
+                  saving={savingQaPlan}
+                  saved={savedQaPlan}
+                />
+              ) : null
+            ) : (
+              <>
             {/* Overall progress */}
               {derivedProgress && total > 0 && (
                 <section className="mb-5 rounded-[10px] border border-[var(--border)] p-5">
@@ -728,6 +811,8 @@ export default function PlanDetailPage() {
                   </div>
                 )}
               </section>
+              </>
+            )}
           </div>
         </div>
       </div>

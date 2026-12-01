@@ -1,6 +1,7 @@
 import { InjectQueue } from "@nestjs/bullmq";
 import {
   BadRequestException,
+  ForbiddenException,
   forwardRef,
   Inject,
   Injectable,
@@ -19,12 +20,21 @@ import { promisify } from "node:util";
 import * as zlib from "node:zlib";
 import { chromium } from "playwright";
 import { ApiTokenService } from "../auth/api-token.service";
+import { assertVerificationEligibleForApproval } from "../automation-agents/differential-verifier.util";
+import { sha256Script } from "../automation-agents/healing-patch.util";
 import { buildSafeChildEnv, redactSensitiveOutput } from "../common/child-env.util";
-import { assertSafePlaywrightScript, assertSafeTargetUrl } from "../common/script-safety.util";
+import {
+  allowInsecureAutomationTls,
+  allowPrivateAutomationTargets,
+  assertSafePlaywrightScript,
+  assertSafeTargetUrl,
+  resolveSafeAutomationTarget
+} from "../common/script-safety.util";
+import { startSsrfSafeProxy, type SsrfSafeProxyHandle } from "../common/ssrf-proxy.util";
 import { DatabaseService } from "../database/database.service";
 import { LegacyService, isUuid } from "../legacy/legacy.service";
 import { StorageService } from "../storage/storage.service";
-import { analyzePlaywrightFailure, analyzePlaywrightJsonReport } from "./playwright-failure.analyzer";
+import { analyzePlaywrightJsonReport } from "./playwright-failure.analyzer";
 import {
   MAX_SCRIPT_CONTENT_LENGTH,
   MAX_SCRIPT_OUTPUT_LENGTH,
@@ -39,6 +49,7 @@ import {
 import type {
   RecordHeadedRunInput,
   RecorderSessionResponse,
+  ReviewTestScriptInput,
   ScriptBrowser,
   ScriptFramework,
   ScriptRunnerJobPayload,
@@ -109,6 +120,13 @@ function mapVersionRow(row: Record<string, any>): TestScriptVersionRecord {
     source: row.source,
     notes: row.notes ?? null,
     verifiedLocators: (row.verified_locators && typeof row.verified_locators === "object") ? row.verified_locators : {},
+    assertionAnalysis: (row.assertion_analysis && typeof row.assertion_analysis === "object") ? row.assertion_analysis : null,
+    healingPatch: (row.healing_patch && typeof row.healing_patch === "object") ? row.healing_patch : null,
+    verificationSummary: (row.verification_summary && typeof row.verification_summary === "object") ? row.verification_summary : null,
+    reviewedBy: row.reviewed_by ?? null,
+    reviewedAt: row.reviewed_at instanceof Date ? row.reviewed_at.toISOString() : row.reviewed_at ?? null,
+    reviewDecision: row.review_decision ?? null,
+    reviewNotes: row.review_notes ?? null,
     createdBy: row.created_by ?? null,
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at)
   };
@@ -250,6 +268,19 @@ export class ScriptRunnerService {
       }
     }
 
+    const assertionAnalysis =
+      input.assertionAnalysis && typeof input.assertionAnalysis === "object" && !Array.isArray(input.assertionAnalysis)
+        ? input.assertionAnalysis
+        : null;
+    const healingPatch =
+      input.healingPatch && typeof input.healingPatch === "object" && !Array.isArray(input.healingPatch)
+        ? input.healingPatch
+        : null;
+    const verificationSummary =
+      input.verificationSummary && typeof input.verificationSummary === "object" && !Array.isArray(input.verificationSummary)
+        ? input.verificationSummary
+        : null;
+
     await this.db.transaction(async (client) => {
       await client.query(
         `INSERT INTO test_scripts (project_id, testcase_id, framework, target_url, status, created_by, updated_by)
@@ -258,11 +289,32 @@ export class ScriptRunnerService {
         [projectId, testcaseId, framework, targetUrl, status, uid]
       );
 
-      const existingRes = await client.query<{ id: string }>(
-        `SELECT id FROM test_scripts WHERE testcase_id = $1 AND framework = $2 FOR UPDATE`,
+      const existingRes = await client.query<{
+        id: string;
+        status: string;
+        active_source: string | null;
+        active_review_decision: string | null;
+      }>(
+        `SELECT s.id, s.status, v.source AS active_source, v.review_decision AS active_review_decision
+         FROM test_scripts s
+         LEFT JOIN test_script_versions v ON v.id = s.active_version_id
+         WHERE s.testcase_id = $1 AND s.framework = $2
+         FOR UPDATE OF s`,
         [testcaseId, framework]
       );
-      const scriptId = existingRes.rows[0].id;
+      const existing = existingRes.rows[0];
+      const scriptId = existing.id;
+
+      if (
+        status === "verified" &&
+        (source === "healer" ||
+          existing.status === "requires_review" ||
+          (existing.active_source === "healer" && existing.active_review_decision !== "approved"))
+      ) {
+        throw new BadRequestException({
+          error: "Healed or review-pending scripts must be approved via the explicit review workflow before marking as verified."
+        });
+      }
 
       const maxVerRes = await client.query<{ max_ver: number }>(
         `SELECT COALESCE(MAX(version), 0)::int AS max_ver FROM test_script_versions WHERE script_id = $1`,
@@ -271,12 +323,34 @@ export class ScriptRunnerService {
       const nextVersion = (maxVerRes.rows[0]?.max_ver ?? 0) + 1;
 
       const verRes = await client.query<{ id: string }>(
-        `INSERT INTO test_script_versions (script_id, version, script_content, source, notes, verified_locators, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7)
+        `INSERT INTO test_script_versions (script_id, version, script_content, source, notes, verified_locators, assertion_analysis, healing_patch, verification_summary, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8::jsonb, $9::jsonb, $10)
          RETURNING id`,
-        [scriptId, nextVersion, scriptContent, source, notes, JSON.stringify(verifiedLocators), uid]
+        [
+          scriptId,
+          nextVersion,
+          scriptContent,
+          source,
+          notes,
+          JSON.stringify(verifiedLocators),
+          assertionAnalysis ? JSON.stringify(assertionAnalysis) : null,
+          healingPatch ? JSON.stringify(healingPatch) : null,
+          verificationSummary ? JSON.stringify(verificationSummary) : null,
+          uid
+        ]
       );
       const versionId = verRes.rows[0].id;
+
+      if (verificationSummary && typeof verificationSummary === "object") {
+        const cand = (verificationSummary as Record<string, unknown>).candidate;
+        if (cand && typeof cand === "object") {
+          (cand as Record<string, unknown>).scriptVersionId = versionId;
+          await client.query(
+            `UPDATE test_script_versions SET verification_summary = $2::jsonb WHERE id = $1`,
+            [versionId, JSON.stringify(verificationSummary)]
+          );
+        }
+      }
 
       await client.query(
         `UPDATE test_scripts
@@ -303,6 +377,214 @@ export class ScriptRunnerService {
     return this.readState(projectId, testcaseId);
   }
 
+  async reviewScript(
+    userId: string | null | undefined,
+    projectId: string,
+    testcaseId: string,
+    input: ReviewTestScriptInput
+  ): Promise<TestScriptStateResponse> {
+    const uid = this.legacy.requireSession(userId);
+    const project = await this.legacy.requireProjectAccess(uid, projectId);
+    const role = this.legacy.normalizeRole(String((project as Record<string, unknown>).caller_role || ""));
+    if (role !== "owner" && role !== "manager" && role !== "qa_engineer") {
+      throw new ForbiddenException({ error: "You do not have permission to review automation scripts." });
+    }
+
+    const tc = await this.assertTestCaseInProject(projectId, testcaseId);
+    if (input && typeof input === "object" && "skipVerification" in input) {
+      throw new BadRequestException({ error: "skipVerification is not permitted." });
+    }
+    const decision = input.decision;
+    if (decision !== "approve" && decision !== "reject") {
+      throw new BadRequestException({ error: "decision must be 'approve' or 'reject'." });
+    }
+    const reviewNotes = typeof input.notes === "string" && input.notes.trim() ? input.notes.trim().slice(0, 500) : null;
+
+    const scriptRes = await this.db.query<{
+      id: string;
+      status: string;
+      target_url: string | null;
+      active_version_id: string | null;
+    }>(
+      `SELECT id, status, target_url, active_version_id
+       FROM test_scripts
+       WHERE project_id = $1 AND testcase_id = $2 AND framework = 'playwright-ts'
+       LIMIT 1`,
+      [projectId, testcaseId]
+    );
+    const script = scriptRes.rows[0];
+    if (!script) {
+      throw new NotFoundException({ error: "Automation script not found for this test case." });
+    }
+
+    const targetVersionId = input.versionId || script.active_version_id;
+    if (!targetVersionId || !isUuid(targetVersionId)) {
+      throw new BadRequestException({ error: "No valid script version available to review." });
+    }
+
+    const verRes = await this.db.query<{
+      id: string;
+      version: number;
+      script_content: string;
+      source: string;
+      verification_summary: unknown;
+    }>(
+      `SELECT id, version, script_content, source, verification_summary
+       FROM test_script_versions
+       WHERE id = $1 AND script_id = $2
+       LIMIT 1`,
+      [targetVersionId, script.id]
+    );
+    const version = verRes.rows[0];
+    if (!version) {
+      throw new NotFoundException({ error: "Script version not found." });
+    }
+
+    if (decision === "approve") {
+      if (version.source === "healer" || script.status === "requires_review") {
+        try {
+          assertVerificationEligibleForApproval({
+            verificationSummary: version.verification_summary,
+            expectedVersionId: version.id,
+            expectedScriptHash: sha256Script(version.script_content),
+            expectedTargetUrl: script.target_url ?? null
+          });
+        } catch (err) {
+          throw new BadRequestException({
+            error: err instanceof Error ? err.message : "Healed script version is ineligible for approval."
+          });
+        }
+      }
+      if (script.target_url) {
+        await this.verifyScriptContentBeforeApproval(version.script_content, script.target_url);
+      } else {
+        const passedRunRes = await this.db.query<{ id: string }>(
+          `SELECT id FROM test_script_runs WHERE script_id = $1 AND version_id = $2 AND status = 'passed' LIMIT 1`,
+          [script.id, version.id]
+        );
+        if (!passedRunRes.rows[0]) {
+          throw new BadRequestException({
+            error: "Script version must have a passing verification run or a configured targetUrl to re-verify before approval."
+          });
+        }
+      }
+
+      await this.db.transaction(async (client) => {
+        await client.query(
+          `UPDATE test_script_versions
+           SET reviewed_by = $2, reviewed_at = now(), review_decision = 'approved', review_notes = $3
+           WHERE id = $1`,
+          [version.id, uid, reviewNotes]
+        );
+        await client.query(
+          `UPDATE test_scripts
+           SET status = 'verified', active_version_id = $2, updated_by = $3, updated_at = now()
+           WHERE id = $1`,
+          [script.id, version.id, uid]
+        );
+      });
+
+      await this.legacy.logProjectActivity(
+        projectId,
+        uid,
+        "approved_healed_script",
+        "testcase",
+        testcaseId,
+        tc.title,
+        { versionId: version.id, version: version.version, notes: reviewNotes }
+      );
+    } else {
+      await this.db.transaction(async (client) => {
+        await client.query(
+          `UPDATE test_script_versions
+           SET reviewed_by = $2, reviewed_at = now(), review_decision = 'rejected', review_notes = $3
+           WHERE id = $1`,
+          [version.id, uid, reviewNotes]
+        );
+
+        const fallbackRes = await client.query<{ id: string; review_decision: string | null }>(
+          `SELECT id, review_decision
+           FROM test_script_versions
+           WHERE script_id = $1 AND id <> $2 AND (review_decision IS NULL OR review_decision <> 'rejected')
+           ORDER BY version DESC
+           LIMIT 1`,
+          [script.id, version.id]
+        );
+        const fallback = fallbackRes.rows[0];
+        const nextStatus: ScriptStatus = fallback?.review_decision === "approved" ? "verified" : "draft";
+
+        await client.query(
+          `UPDATE test_scripts
+           SET status = $2,
+               active_version_id = COALESCE($3, active_version_id),
+               updated_by = $4,
+               updated_at = now()
+           WHERE id = $1`,
+          [script.id, nextStatus, fallback?.id ?? null, uid]
+        );
+      });
+
+      await this.legacy.logProjectActivity(
+        projectId,
+        uid,
+        "rejected_healed_script",
+        "testcase",
+        testcaseId,
+        tc.title,
+        { versionId: version.id, version: version.version, notes: reviewNotes }
+      );
+    }
+
+    return this.readState(projectId, testcaseId);
+  }
+
+  private async verifyScriptContentBeforeApproval(scriptContent: string, targetUrl: string): Promise<void> {
+    assertSafePlaywrightScript(scriptContent);
+    const allowPrivate = allowPrivateAutomationTargets();
+    await resolveSafeAutomationTarget(targetUrl, { allowPrivate });
+    const proxy = await startSsrfSafeProxy({ allowPrivate });
+    let tempDir: string | null = null;
+    try {
+      tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "testpilot-approve-"));
+      const specPath = path.join(tempDir, "test.spec.ts");
+      const configPath = path.join(tempDir, "playwright.config.ts");
+      const configContent = [
+        `import { defineConfig } from "@playwright/test";`,
+        `export default defineConfig({`,
+        `  testDir: ".",`,
+        `  timeout: 60000,`,
+        `  reporter: [["list"]],`,
+        `  use: { headless: true, ignoreHTTPSErrors: ${allowInsecureAutomationTls()}, baseURL: ${JSON.stringify(targetUrl)}, proxy: { server: ${JSON.stringify(proxy.serverUrl)} } }`,
+        `});`
+      ].join("\n");
+      await fs.writeFile(configPath, configContent, "utf8");
+      await fs.writeFile(specPath, scriptContent, "utf8");
+      const playwrightBin = path.join(process.cwd(), "node_modules", ".bin", "playwright");
+      const nodeModulesDir = path.join(process.cwd(), "node_modules");
+      await execFileAsync(playwrightBin, ["test", "test.spec.ts", "--config", "playwright.config.ts"], {
+        cwd: tempDir,
+        timeout: 90_000,
+        maxBuffer: 5 * 1024 * 1024,
+        env: buildSafeChildEnv({
+          homeDir: tempDir,
+          extra: {
+            NODE_PATH: process.env.NODE_PATH ? `${nodeModulesDir}${path.delimiter}${process.env.NODE_PATH}` : nodeModulesDir
+          }
+        })
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      throw new BadRequestException({
+        error: `Approval blocked: script failed verification against ${targetUrl}: ${msg.slice(0, 400)}`
+      });
+    } finally {
+      await proxy.close().catch(() => undefined);
+      if (tempDir) {
+        await fs.rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+      }
+    }
+  }
+
   async activateVersion(
     userId: string | null | undefined,
     projectId: string,
@@ -316,23 +598,45 @@ export class ScriptRunnerService {
       throw new BadRequestException({ error: "Invalid versionId." });
     }
 
-    const res = await this.db.query<{ script_id: string }>(
-      `SELECT v.script_id
-       FROM test_script_versions v
-       JOIN test_scripts s ON s.id = v.script_id
-       WHERE v.id = $1 AND s.project_id = $2 AND s.testcase_id = $3
-       LIMIT 1`,
-      [versionId, projectId, testcaseId]
-    );
-    const row = res.rows[0];
-    if (!row) {
-      throw new NotFoundException({ error: "Script version not found." });
-    }
+    await this.db.transaction(async (client) => {
+      const res = await client.query<{
+        script_id: string;
+        source: string;
+        review_decision: string | null;
+        script_status: string;
+      }>(
+        `SELECT v.script_id, v.source, v.review_decision, s.status AS script_status
+         FROM test_script_versions v
+         JOIN test_scripts s ON s.id = v.script_id
+         WHERE v.id = $1 AND s.project_id = $2 AND s.testcase_id = $3
+         FOR UPDATE OF s`,
+        [versionId, projectId, testcaseId]
+      );
+      const row = res.rows[0];
+      if (!row) {
+        throw new NotFoundException({ error: "Script version not found." });
+      }
+      if (row.review_decision === "rejected") {
+        throw new BadRequestException({ error: "Rejected script versions cannot be activated." });
+      }
+      if (row.source === "healer" && row.review_decision !== "approved") {
+        throw new BadRequestException({
+          error: "Unapproved healer script versions cannot be activated. Approve or reject via the review workflow."
+        });
+      }
 
-    await this.db.query(
-      `UPDATE test_scripts SET active_version_id = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
-      [row.script_id, versionId, uid]
-    );
+      const nextStatus =
+        row.script_status === "requires_review"
+          ? row.source === "healer" && row.review_decision === "approved"
+            ? "verified"
+            : "draft"
+          : row.script_status;
+
+      await client.query(
+        `UPDATE test_scripts SET active_version_id = $2, status = $3, updated_by = $4, updated_at = now() WHERE id = $1`,
+        [row.script_id, versionId, nextStatus, uid]
+      );
+    });
 
     return this.readState(projectId, testcaseId);
   }
@@ -351,8 +655,12 @@ export class ScriptRunnerService {
     }
 
     await this.db.transaction(async (client) => {
-      const targetRes = await client.query<{ script_id: string; active_version_id: string | null }>(
-        `SELECT s.id AS script_id, s.active_version_id
+      const targetRes = await client.query<{
+        script_id: string;
+        active_version_id: string | null;
+        script_status: string;
+      }>(
+        `SELECT s.id AS script_id, s.active_version_id, s.status AS script_status
          FROM test_script_versions v
          JOIN test_scripts s ON s.id = v.script_id
          WHERE v.id = $1 AND s.project_id = $2 AND s.testcase_id = $3
@@ -366,19 +674,43 @@ export class ScriptRunnerService {
 
       await client.query(`DELETE FROM test_script_versions WHERE id = $1`, [versionId]);
 
-      const remainingRes = await client.query<{ id: string }>(
-        `SELECT id FROM test_script_versions WHERE script_id = $1 ORDER BY version DESC LIMIT 1`,
+      const remainingRes = await client.query<{
+        id: string;
+        source?: string | null;
+        review_decision?: string | null;
+      }>(
+        `SELECT id, source, review_decision FROM test_script_versions WHERE script_id = $1 ORDER BY version DESC`,
         [target.script_id]
       );
-      const nextActive = remainingRes.rows[0]?.id ?? null;
+      const remainingRows = remainingRes.rows;
 
-      if (!nextActive) {
+      if (remainingRows.length === 0) {
         await client.query(`DELETE FROM test_scripts WHERE id = $1`, [target.script_id]);
       } else if (target.active_version_id === versionId) {
-        await client.query(
-          `UPDATE test_scripts SET active_version_id = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
-          [target.script_id, nextActive, uid]
+        const eligibleFallback = remainingRows.find(
+          (r) => r.review_decision !== "rejected" && (r.source !== "healer" || r.review_decision === "approved")
         );
+        if (eligibleFallback) {
+          const nextStatus =
+            eligibleFallback.source === "healer" && eligibleFallback.review_decision === "approved"
+              ? "verified"
+              : target.script_status === "requires_review"
+                ? "draft"
+                : target.script_status;
+          await client.query(
+            `UPDATE test_scripts SET active_version_id = $2, status = $3, updated_by = $4, updated_at = now() WHERE id = $1`,
+            [target.script_id, eligibleFallback.id, nextStatus, uid]
+          );
+        } else {
+          const hasUnapprovedHealer = remainingRows.some(
+            (r) => r.source === "healer" && r.review_decision !== "rejected"
+          );
+          const safeStatus = hasUnapprovedHealer ? "requires_review" : "draft";
+          await client.query(
+            `UPDATE test_scripts SET active_version_id = NULL, status = $2, updated_by = $3, updated_at = now() WHERE id = $1`,
+            [target.script_id, safeStatus, uid]
+          );
+        }
       }
     });
 
@@ -439,16 +771,31 @@ export class ScriptRunnerService {
     await this.legacy.requireProjectAccess(uid, projectId);
     const tc = await this.assertTestCaseInProject(projectId, testcaseId);
 
-    const scriptRes = await this.db.query<{ id: string; active_version_id: string | null; target_url: string | null }>(
-      `SELECT id, active_version_id, target_url
-       FROM test_scripts
-       WHERE project_id = $1 AND testcase_id = $2 AND framework = 'playwright-ts'
+    const scriptRes = await this.db.query<{
+      id: string;
+      active_version_id: string | null;
+      target_url: string | null;
+      source?: string | null;
+      review_decision?: string | null;
+    }>(
+      `SELECT s.id, s.active_version_id, s.target_url, v.source, v.review_decision
+       FROM test_scripts s
+       LEFT JOIN test_script_versions v ON v.id = s.active_version_id
+       WHERE s.project_id = $1 AND s.testcase_id = $2 AND s.framework = 'playwright-ts'
        LIMIT 1`,
       [projectId, testcaseId]
     );
     const script = scriptRes.rows[0];
     if (!script || !script.active_version_id) {
       throw new BadRequestException({ error: "Save a Playwright script before running it." });
+    }
+    if (script.review_decision === "rejected") {
+      throw new BadRequestException({ error: "Rejected script versions cannot be executed." });
+    }
+    if (script.source === "healer" && script.review_decision !== "approved") {
+      throw new BadRequestException({
+        error: "Unapproved healer script versions cannot enter official execution. Approve via the review workflow first."
+      });
     }
 
     const overrideUrl = validateTargetUrl(input.targetUrl);
@@ -524,7 +871,7 @@ export class ScriptRunnerService {
     const status = input.status === "passed" || input.status === "failed" || input.status === "error"
       ? input.status
       : "failed";
-    const execStatus = status === "passed" ? "Pass" : "Fail";
+    const execStatus = status === "passed" ? "Passed" : "Failed";
     const effectiveTargetUrl = validateTargetUrl(input.targetUrl) ?? null;
     const durationMs =
       typeof input.durationMs === "number" && Number.isFinite(input.durationMs) && input.durationMs >= 0
@@ -533,21 +880,44 @@ export class ScriptRunnerService {
     const stdout = typeof input.stdout === "string" ? input.stdout.slice(0, 16_000) : null;
     const stderr = typeof input.stderr === "string" ? input.stderr.slice(0, 16_000) : null;
     const errorMessage = typeof input.errorMessage === "string" ? input.errorMessage.slice(0, 8_000) : null;
+    const failureAnalysis =
+      status === "passed"
+        ? null
+        : analyzePlaywrightJsonReport(null, stdout, stderr, errorMessage);
 
-    const scriptRes = await this.db.query<{ id: string; active_version_id: string | null }>(
-      `SELECT id, active_version_id
-       FROM test_scripts
-       WHERE project_id = $1 AND testcase_id = $2 AND framework = 'playwright-ts'
+    const scriptRes = await this.db.query<{
+      id: string;
+      active_version_id: string | null;
+      source?: string | null;
+      review_decision?: string | null;
+      script_content?: string | null;
+    }>(
+      `SELECT s.id, s.active_version_id, v.source, v.review_decision, v.script_content
+       FROM test_scripts s
+       LEFT JOIN test_script_versions v ON v.id = s.active_version_id
+       WHERE s.project_id = $1 AND s.testcase_id = $2 AND s.framework = 'playwright-ts'
        LIMIT 1`,
       [projectId, testcaseId]
     );
     const script = scriptRes.rows[0] || null;
+    if (script?.review_decision === "rejected") {
+      throw new BadRequestException({ error: "Rejected script versions cannot be recorded as official runs." });
+    }
+    if (script?.source === "healer" && script.review_decision !== "approved") {
+      throw new BadRequestException({
+        error: "Unapproved healer script versions cannot be recorded as official runs. Approve via the review workflow first."
+      });
+    }
+    const headedScriptHash = script?.script_content ? sha256Script(script.script_content) : null;
 
     const result = await this.db.transaction(async (client) => {
       const cycleName = `Headed Run: ${tc.externalId || tc.title}`.slice(0, 255);
       const cycleRes = await client.query<{ id: string }>(
-        `INSERT INTO cycles (project_id, name, owner_id, status, started_at, completed_at, source, triggered_by)
-         VALUES ($1, $2, $3, 'Completed', now(), now(), 'automation', 'local')
+        `INSERT INTO cycles (
+           project_id, name, owner_id, status, started_at, completed_at,
+           closed_at, close_status, last_result_at, source, triggered_by
+         )
+         VALUES ($1, $2, $3, 'Completed', now(), now(), now(), 'completed', now(), 'automation', 'local')
          RETURNING id`,
         [projectId, cycleName, uid]
       );
@@ -559,14 +929,19 @@ export class ScriptRunnerService {
       );
       const cycleItemId = cycleItemRes.rows[0].id;
 
-      const headedActualResult =
+      const baseActualResult =
         status === "passed"
           ? `Automated headed Playwright run passed${durationMs !== null ? ` in ${(durationMs / 1000).toFixed(2)}s` : ""}.`
-          : (errorMessage ? errorMessage.slice(0, 1000) : "Automated headed Playwright run failed.");
+          : failureAnalysis
+            ? `${failureAnalysis.title}${failureAnalysis.failedLine ? ` (${failureAnalysis.failedLine})` : ""}: ${failureAnalysis.summary}`
+            : (errorMessage ? errorMessage.slice(0, 1000) : "Automated headed Playwright run failed.");
+      const headedActualResult = script?.active_version_id && headedScriptHash
+        ? `${baseActualResult} [version:${script.active_version_id} ${headedScriptHash}]`.slice(0, 1200)
+        : baseActualResult;
 
       const execRes = await client.query<{ id: string }>(
-        `INSERT INTO executions (cycle_item_id, status, reported_by, executed_by, duration_ms, error_message, actual_result)
-         VALUES ($1, $2, 'automation', $3, $4, $5, $6)
+        `INSERT INTO executions (cycle_item_id, status, reported_by, executed_by, duration_ms, error_message, actual_result, executed_at)
+         VALUES ($1, $2, 'automation', $3, $4, $5, $6, now())
          RETURNING id`,
         [cycleItemId, execStatus, uid, durationMs, errorMessage, headedActualResult]
       );
@@ -578,9 +953,9 @@ export class ScriptRunnerService {
           `INSERT INTO test_script_runs (
              project_id, testcase_id, script_id, version_id, cycle_id, execution_id,
              status, target_url, duration_ms, stdout, stderr, error_message,
-             triggered_by, started_at, finished_at
+             failure_analysis, triggered_by, started_at, finished_at
            )
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now(), now())
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14, now(), now())
            RETURNING *`,
           [
             projectId,
@@ -595,6 +970,7 @@ export class ScriptRunnerService {
             stdout,
             stderr,
             errorMessage,
+            failureAnalysis ? JSON.stringify(failureAnalysis) : null,
             uid
           ]
         );
@@ -675,9 +1051,12 @@ export class ScriptRunnerService {
        FROM testcases tc
        JOIN suite_tree st ON tc.suite_id = st.id
        JOIN test_scripts sc ON sc.testcase_id = tc.id AND sc.project_id = tc.project_id AND sc.framework = 'playwright-ts'
+       JOIN test_script_versions v ON v.id = sc.active_version_id
        WHERE tc.project_id = $2
          AND tc.deleted_at IS NULL
          AND sc.active_version_id IS NOT NULL
+         AND v.review_decision IS DISTINCT FROM 'rejected'
+         AND (v.source <> 'healer' OR v.review_decision = 'approved')
          AND ($3::boolean = false OR sc.status = 'verified')
        ORDER BY tc.created_at ASC`,
       [suiteId, projectId, onlyVerified]
@@ -1322,15 +1701,20 @@ export class ScriptRunnerService {
       id: string;
       project_id: string;
       testcase_id: string;
+      version_id: string | null;
+      active_version_id?: string | null;
       cycle_id: string | null;
       execution_id: string | null;
       target_url: string | null;
       triggered_by: string | null;
       script_content: string | null;
+      source?: string | null;
+      review_decision?: string | null;
     }>(
-      `SELECT r.id, r.project_id, r.testcase_id, r.cycle_id, r.execution_id, r.target_url, r.triggered_by, v.script_content
+      `SELECT r.id, r.project_id, r.testcase_id, r.version_id, s.active_version_id, r.cycle_id, r.execution_id, r.target_url, r.triggered_by, v.script_content, v.source, v.review_decision
        FROM test_script_runs r
        LEFT JOIN test_script_versions v ON v.id = r.version_id
+       LEFT JOIN test_scripts s ON s.id = r.script_id
        WHERE r.id = $1
        LIMIT 1`,
       [runId]
@@ -1345,6 +1729,21 @@ export class ScriptRunnerService {
       `UPDATE test_script_runs SET status = 'running', started_at = now() WHERE id = $1`,
       [runId]
     );
+
+    if (
+      jobData.review_decision === "rejected" ||
+      (jobData.source === "healer" && jobData.review_decision !== "approved") ||
+      (jobData.active_version_id && jobData.version_id && jobData.active_version_id !== jobData.version_id)
+    ) {
+      await this.finalizeRun(runId, jobData.cycle_id, jobData.execution_id, {
+        status: "error",
+        durationMs: 0,
+        stdout: null,
+        stderr: null,
+        errorMessage: "Execution blocked: script version is rejected, unapproved healer version, or no longer active."
+      });
+      return;
+    }
 
     if (!jobData.script_content?.trim()) {
       await this.finalizeRun(runId, jobData.cycle_id, jobData.execution_id, {
@@ -1361,7 +1760,15 @@ export class ScriptRunnerService {
     let tempDir: string | null = null;
     let resultsDir: string | null = null;
 
+    let proxy: SsrfSafeProxyHandle | null = null;
     try {
+      assertSafePlaywrightScript(jobData.script_content);
+      const allowPrivate = allowPrivateAutomationTargets();
+      if (jobData.target_url) {
+        await resolveSafeAutomationTarget(jobData.target_url, { allowPrivate });
+      }
+      proxy = await startSsrfSafeProxy({ allowPrivate });
+
       tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "testpilot-pw-"));
       resultsDir = path.join(tempDir, "test-results");
       const snapshotsDir = path.join(tempDir, "test.spec.ts-snapshots");
@@ -1391,15 +1798,11 @@ export class ScriptRunnerService {
         `  timeout: ${SCRIPT_EXECUTION_TIMEOUT_MS},`,
         `  retries: ${retries},`,
         `  reporter: [["list"], ["json", { outputFile: ${JSON.stringify(jsonReportPath)} }]],`,
-        `  use: { headless: true, ignoreHTTPSErrors: true, ${baseUrlLine} screenshot: "on", trace: "on", video: "on" },`,
+        `  use: { headless: true, ignoreHTTPSErrors: ${allowInsecureAutomationTls()}, proxy: { server: ${JSON.stringify(proxy.serverUrl)} }, ${baseUrlLine} screenshot: "on", trace: "on", video: "on" },`,
         `  projects: [${selectedProjects.join(", ")}]`,
         `});`
       ].join("\n");
 
-      assertSafePlaywrightScript(jobData.script_content);
-      if (jobData.target_url) {
-        assertSafeTargetUrl(jobData.target_url);
-      }
       await fs.writeFile(configPath, configContent, "utf8");
       await fs.writeFile(specPath, jobData.script_content, "utf8");
 
@@ -1477,6 +1880,9 @@ export class ScriptRunnerService {
         jsonReport
       });
     } finally {
+      if (proxy) {
+        await proxy.close().catch(() => undefined);
+      }
       if (tempDir) {
         await fs.rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
       }

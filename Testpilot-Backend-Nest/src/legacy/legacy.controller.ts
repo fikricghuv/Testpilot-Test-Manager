@@ -885,6 +885,11 @@ export class LegacyController {
     return this.legacy.bulkUpdateExecutionStatus(cycleId, req.userId, body);
   }
 
+  @Post("/api/cycles/:cycleId/executions/reorder")
+  reorderCycleItems(@Req() req: AuthenticatedRequest, @Param("cycleId") cycleId: string, @Body() body: Record<string, any>) {
+    return this.legacy.reorderCycleItems(cycleId, req.userId, body);
+  }
+
   /** Owner-or-manager: applies a run's and its results' past state from another tool onto this run. See importRunHistory. */
   @Post("/api/cycles/:cycleId/history-import")
   importRunHistory(@Req() req: AuthenticatedRequest, @Param("cycleId") cycleId: string, @Body() body: Record<string, any>) {
@@ -2326,6 +2331,65 @@ export class LegacyController {
   @Get("/api/projects/:projectId/tickets")
   allTickets(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Query() query: Record<string, any>) {
     return this.legacy.allTickets(projectId, req.userId, query);
+  }
+
+  // ── Manual Requirements (standalone, no Jira/Linear/Notion required) ──
+
+  @Get("/api/projects/:projectId/manual-requirements")
+  listManualRequirements(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Query() query: Record<string, any>
+  ) {
+    return this.legacy.listManualRequirements(projectId, req.userId, query);
+  }
+
+  @Post("/api/projects/:projectId/manual-requirements")
+  createManualRequirement(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.legacy.createManualRequirement(projectId, req.userId, body);
+  }
+
+  @Put("/api/projects/:projectId/manual-requirements/:requirementId")
+  updateManualRequirement(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("requirementId") requirementId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.legacy.updateManualRequirement(projectId, requirementId, req.userId, body);
+  }
+
+  @Delete("/api/projects/:projectId/manual-requirements/:requirementId")
+  deleteManualRequirement(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("requirementId") requirementId: string
+  ) {
+    return this.legacy.deleteManualRequirement(projectId, requirementId, req.userId);
+  }
+
+  @Post("/api/projects/:projectId/manual-requirements/:requirementId/testcases")
+  linkManualRequirementTestCases(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("requirementId") requirementId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.legacy.linkManualRequirementTestCases(projectId, requirementId, req.userId, body);
+  }
+
+  @Delete("/api/projects/:projectId/manual-requirements/:requirementId/testcases/:testcaseId")
+  unlinkManualRequirementTestCase(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("requirementId") requirementId: string,
+    @Param("testcaseId") testcaseId: string
+  ) {
+    return this.legacy.unlinkManualRequirementTestCase(projectId, requirementId, testcaseId, req.userId);
   }
 
   @Get("/api/projects/:projectId/activity")

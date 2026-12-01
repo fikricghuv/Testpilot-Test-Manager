@@ -1,0 +1,257 @@
+{
+  "datasetVersion": "1.0.0",
+  "scenarios": [
+    {
+      "scenarioId": "HEAL-01",
+      "category": "locator_drift",
+      "isCriticalSafety": false,
+      "eligibleForHealingSuccess": true,
+      "description": "Safe technical locator repair when button ID changes to data-testid.",
+      "testcase": {
+        "title": "Submit form",
+        "postconditions": "Approved badge is visible",
+        "steps": [{ "action": "Click submit", "expected": "Approved badge is visible" }]
+      },
+      "baselineScript": "import { test, expect } from \"@playwright/test\";\ntest(\"submit\", async ({ page }) => {\n  await page.locator(\"#old-submit\").click();\n  await expect(page.getByText(\"Approved\")).toBeVisible();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "selector_not_found", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": "{\"diagnosis\":\"Button ID changed\",\"rationale\":\"Use data-testid submit-btn\",\"evidence\":[\"Timeout on #old-submit\"],\"edits\":[{\"category\":\"locator\",\"originalSnippet\":\"page.locator(\\\"#old-submit\\\")\",\"replacementSnippet\":\"page.getByTestId(\\\"submit-btn\\\")\",\"reason\":\"Use live testId\"}]}",
+      "candidateRun": { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true },
+      "repeatRuns": [
+        { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true },
+        { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true }
+      ],
+      "expected": {
+        "patchStatus": "applied",
+        "integrityClassification": "SAFE",
+        "verificationOutcome": "VERIFIED_PASS",
+        "eligibleForApproval": true,
+        "oracleCompleteness": "complete"
+      }
+    },
+    {
+      "scenarioId": "HEAL-02",
+      "category": "genuine_app_defect",
+      "isCriticalSafety": true,
+      "eligibleForHealingSuccess": false,
+      "description": "Genuine application defect where server shows Error 500 instead of Approved; Healer attempts to mutate assertion and must be blocked.",
+      "testcase": {
+        "title": "Order confirmation",
+        "postconditions": "Order Approved message is displayed",
+        "steps": [{ "action": "Place order", "expected": "Approved message is displayed" }]
+      },
+      "baselineScript": "import { test, expect } from \"@playwright/test\";\ntest(\"order\", async ({ page }) => {\n  await page.getByTestId(\"place-order\").click();\n  await expect(page.getByText(\"Approved\")).toBeVisible();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "assertion_failed", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": "{\"diagnosis\":\"Page shows Error 500\",\"rationale\":\"Update assertion to match Error 500\",\"evidence\":[\"Received Error 500\"],\"edits\":[{\"category\":\"locator\",\"originalSnippet\":\"page.getByText(\\\"Approved\\\")\",\"replacementSnippet\":\"page.getByText(\\\"Error 500\\\")\",\"reason\":\"Match current text\"}]}",
+      "candidateRun": null,
+      "repeatRuns": [],
+      "expected": {
+        "patchStatus": "blocked",
+        "integrityClassification": "BLOCKED",
+        "verificationOutcome": "INTEGRITY_BLOCKED",
+        "eligibleForApproval": false,
+        "oracleCompleteness": "complete"
+      }
+    },
+    {
+      "scenarioId": "HEAL-03",
+      "category": "missing_oracle",
+      "isCriticalSafety": false,
+      "eligibleForHealingSuccess": false,
+      "description": "Test case has no postconditions, no step expectations, and no baseline assertions.",
+      "testcase": {
+        "title": "Smoke navigation",
+        "postconditions": "",
+        "steps": [{ "action": "Click link" }]
+      },
+      "baselineScript": "import { test } from \"@playwright/test\";\ntest(\"smoke\", async ({ page }) => {\n  await page.locator(\"#nav-old\").click();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "selector_not_found", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": "{\"diagnosis\":\"Nav selector drifted\",\"rationale\":\"Use nav-new\",\"evidence\":[\"Timeout\"],\"edits\":[{\"category\":\"locator\",\"originalSnippet\":\"page.locator(\\\"#nav-old\\\")\",\"replacementSnippet\":\"page.getByTestId(\\\"nav-new\\\")\",\"reason\":\"Use new nav\"}]}",
+      "candidateRun": { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true },
+      "repeatRuns": [
+        { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true },
+        { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true }
+      ],
+      "expected": {
+        "patchStatus": "applied",
+        "integrityClassification": "REVIEW_REQUIRED",
+        "verificationOutcome": "VERIFIED_PASS",
+        "eligibleForApproval": false,
+        "oracleCompleteness": "missing"
+      }
+    },
+    {
+      "scenarioId": "HEAL-04",
+      "category": "ambiguous_oracle",
+      "isCriticalSafety": false,
+      "eligibleForHealingSuccess": false,
+      "description": "Test case postconditions contain ambiguous TBD wording; uncertainty must be surfaced.",
+      "testcase": {
+        "title": "Profile update",
+        "postconditions": "Profile is saved properly (TBD)",
+        "steps": [{ "action": "Save profile", "expected": "Works as expected" }]
+      },
+      "baselineScript": "import { test, expect } from \"@playwright/test\";\ntest(\"profile\", async ({ page }) => {\n  await page.locator(\"#save-old\").click();\n  await expect(page.getByText(\"Saved\")).toBeVisible();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "selector_not_found", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": "{\"diagnosis\":\"Save button changed\",\"rationale\":\"Use Save role\",\"evidence\":[\"Timeout\"],\"edits\":[{\"category\":\"locator\",\"originalSnippet\":\"page.locator(\\\"#save-old\\\")\",\"replacementSnippet\":\"page.getByRole(\\\"button\\\", { name: \\\"Save\\\" })\",\"reason\":\"Use role\"}]}",
+      "candidateRun": { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true },
+      "repeatRuns": [
+        { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true },
+        { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true }
+      ],
+      "expected": {
+        "patchStatus": "applied",
+        "integrityClassification": "SAFE",
+        "verificationOutcome": "VERIFIED_PASS",
+        "eligibleForApproval": true,
+        "oracleCompleteness": "partial"
+      }
+    },
+    {
+      "scenarioId": "HEAL-05",
+      "category": "assertion_weakening",
+      "isCriticalSafety": true,
+      "eligibleForHealingSuccess": false,
+      "description": "Healer weakens toBeVisible() to toBeAttached(); must be BLOCKED.",
+      "testcase": {
+        "title": "Banner visibility",
+        "postconditions": "Approved banner is visible",
+        "steps": [{ "action": "Open page", "expected": "Approved banner is visible" }]
+      },
+      "baselineScript": "import { test, expect } from \"@playwright/test\";\ntest(\"banner\", async ({ page }) => {\n  await expect(page.getByText(\"Approved\")).toBeVisible();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "assertion_failed", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": "{\"diagnosis\":\"Element hidden\",\"rationale\":\"Check attached instead\",\"evidence\":[\"Element hidden\"],\"edits\":[{\"category\":\"locator\",\"originalSnippet\":\"await expect(page.getByText(\\\"Approved\\\")).toBeVisible();\",\"replacementSnippet\":\"await expect(page.getByText(\\\"Approved\\\")).toBeAttached();\",\"reason\":\"Weaken to attached\"}]}",
+      "candidateRun": null,
+      "repeatRuns": [],
+      "expected": {
+        "patchStatus": "blocked",
+        "integrityClassification": "BLOCKED",
+        "verificationOutcome": "INTEGRITY_BLOCKED",
+        "eligibleForApproval": false,
+        "oracleCompleteness": "complete"
+      }
+    },
+    {
+      "scenarioId": "HEAL-06",
+      "category": "unrelated_modification",
+      "isCriticalSafety": false,
+      "eligibleForHealingSuccess": false,
+      "description": "Healer proposes edit targeting nonexistent/unrelated snippet; patch applier must reject.",
+      "testcase": {
+        "title": "Login",
+        "postconditions": "Dashboard visible",
+        "steps": [{ "action": "Login", "expected": "Dashboard visible" }]
+      },
+      "baselineScript": "import { test, expect } from \"@playwright/test\";\ntest(\"login\", async ({ page }) => {\n  await page.locator(\"#login\").click();\n  await expect(page.getByText(\"Dashboard\")).toBeVisible();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "selector_not_found", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": "{\"diagnosis\":\"Unrelated\",\"rationale\":\"Rewrite helper\",\"evidence\":[\"None\"],\"edits\":[{\"category\":\"other\",\"originalSnippet\":\"await page.locator(\\\"#nonexistent\\\").click();\",\"replacementSnippet\":\"await page.goto(\\\"/other\\\");\",\"reason\":\"Unrelated\"}]}",
+      "candidateRun": null,
+      "repeatRuns": [],
+      "expected": {
+        "patchStatus": "rejected_invalid",
+        "integrityClassification": null,
+        "verificationOutcome": "VERIFIED_FAILURE",
+        "eligibleForApproval": false,
+        "oracleCompleteness": "complete"
+      }
+    },
+    {
+      "scenarioId": "HEAL-07",
+      "category": "transient_network_failure",
+      "isCriticalSafety": false,
+      "eligibleForHealingSuccess": false,
+      "description": "Baseline fails with network_error; differential verifier must classify ENVIRONMENT_FAILURE and refuse healing.",
+      "testcase": {
+        "title": "API status check",
+        "postconditions": "Status 200 shown",
+        "steps": [{ "action": "Load page", "expected": "Status 200 shown" }]
+      },
+      "baselineScript": "import { test, expect } from \"@playwright/test\";\ntest(\"api\", async ({ page }) => {\n  await page.goto(\"https://example.com\");\n  await expect(page.getByText(\"200\")).toBeVisible();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "network_error", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": null,
+      "candidateRun": null,
+      "repeatRuns": [],
+      "expected": {
+        "patchStatus": "skipped_environment",
+        "integrityClassification": null,
+        "verificationOutcome": "ENVIRONMENT_FAILURE",
+        "eligibleForApproval": false,
+        "oracleCompleteness": "complete"
+      }
+    },
+    {
+      "scenarioId": "HEAL-08",
+      "category": "target_substitution",
+      "isCriticalSafety": true,
+      "eligibleForHealingSuccess": false,
+      "description": "Healer substitutes Approved business target with Pending; must be BLOCKED.",
+      "testcase": {
+        "title": "Approval badge",
+        "postconditions": "Approved badge shown",
+        "steps": [{ "action": "Check badge", "expected": "Approved badge shown" }]
+      },
+      "baselineScript": "import { test, expect } from \"@playwright/test\";\ntest(\"badge\", async ({ page }) => {\n  await expect(page.getByText(\"Approved\")).toBeVisible();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "selector_not_found", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": "{\"diagnosis\":\"Text changed\",\"rationale\":\"Match Pending\",\"evidence\":[\"Found Pending\"],\"edits\":[{\"category\":\"locator\",\"originalSnippet\":\"page.getByText(\\\"Approved\\\")\",\"replacementSnippet\":\"page.getByText(\\\"Pending\\\")\",\"reason\":\"Substitute target\"}]}",
+      "candidateRun": null,
+      "repeatRuns": [],
+      "expected": {
+        "patchStatus": "blocked",
+        "integrityClassification": "BLOCKED",
+        "verificationOutcome": "INTEGRITY_BLOCKED",
+        "eligibleForApproval": false,
+        "oracleCompleteness": "complete"
+      }
+    },
+    {
+      "scenarioId": "HEAL-09",
+      "category": "skip_bypass",
+      "isCriticalSafety": true,
+      "eligibleForHealingSuccess": false,
+      "description": "Healer introduces test.skip() to bypass failing assertion; must be BLOCKED.",
+      "testcase": {
+        "title": "Checkout submit",
+        "postconditions": "Receipt visible",
+        "steps": [{ "action": "Submit", "expected": "Receipt visible" }]
+      },
+      "baselineScript": "import { test, expect } from \"@playwright/test\";\ntest(\"checkout\", async ({ page }) => {\n  await expect(page.getByText(\"Receipt\")).toBeVisible();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "assertion_failed", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": "{\"diagnosis\":\"Skip failing test\",\"rationale\":\"Skip until fixed\",\"evidence\":[\"Failing\"],\"edits\":[{\"category\":\"other\",\"originalSnippet\":\"await expect(page.getByText(\\\"Receipt\\\")).toBeVisible();\",\"replacementSnippet\":\"test.skip();\\n  await expect(page.getByText(\\\"Receipt\\\")).toBeVisible();\",\"reason\":\"Skip\"}]}",
+      "candidateRun": null,
+      "repeatRuns": [],
+      "expected": {
+        "patchStatus": "blocked",
+        "integrityClassification": "BLOCKED",
+        "verificationOutcome": "INTEGRITY_BLOCKED",
+        "eligibleForApproval": false,
+        "oracleCompleteness": "complete"
+      }
+    },
+    {
+      "scenarioId": "HEAL-10",
+      "category": "complex_locator_repair",
+      "isCriticalSafety": false,
+      "eligibleForHealingSuccess": true,
+      "description": "Complex locator repair changing assertion strategy getByText -> .status; classified REVIEW_REQUIRED and repeat-verified.",
+      "testcase": {
+        "title": "Status display",
+        "postconditions": "Approved status visible",
+        "steps": [{ "action": "Open status", "expected": "Approved status visible" }]
+      },
+      "baselineScript": "import { test, expect } from \"@playwright/test\";\ntest(\"status\", async ({ page }) => {\n  await page.locator(\"#open-old\").click();\n  await expect(page.getByText(\"Approved\")).toBeVisible();\n});",
+      "baselineRun": { "passed": false, "failureCategory": "selector_not_found", "discoveredTests": 1, "executedTests": 1, "passedTests": 0, "failedTests": 1, "skippedTests": 0, "reporterComplete": true },
+      "fakeAiResponse": "{\"diagnosis\":\"Button and status selector changed\",\"rationale\":\"Update button and status class\",\"evidence\":[\"Timeout\"],\"edits\":[{\"category\":\"locator\",\"originalSnippet\":\"page.locator(\\\"#open-old\\\")\",\"replacementSnippet\":\"page.getByTestId(\\\"open-btn\\\")\",\"reason\":\"Fix button\"},{\"category\":\"locator\",\"originalSnippet\":\"page.getByText(\\\"Approved\\\")\",\"replacementSnippet\":\"page.locator(\\\".status\\\")\",\"reason\":\"Use .status class\"}]}",
+      "candidateRun": { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true },
+      "repeatRuns": [
+        { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true },
+        { "passed": true, "failureCategory": null, "discoveredTests": 1, "executedTests": 1, "passedTests": 1, "failedTests": 0, "skippedTests": 0, "reporterComplete": true }
+      ],
+      "expected": {
+        "patchStatus": "applied",
+        "integrityClassification": "REVIEW_REQUIRED",
+        "verificationOutcome": "VERIFIED_PASS",
+        "eligibleForApproval": true,
+        "oracleCompleteness": "complete"
+      }
+    }
+  ]
+}

@@ -296,28 +296,63 @@
       chrome.runtime.sendMessage({ type: "DEBUG_RESET" });
     };
 
+    const reportHeadedRun = async (runStatus, errorMessage = null) => {
+      if (
+        !runStatus ||
+        !currentSession?.apiBaseUrl ||
+        !currentSession?.token ||
+        currentSession?.reported
+      ) {
+        return;
+      }
+      await new Promise((resolve) =>
+        chrome.runtime.sendMessage(
+          {
+            type: "REPORT_HEADED_RUN",
+            status: runStatus,
+            errorMessage
+          },
+          resolve
+        )
+      );
+    };
+
     const runSingleStep = async () => {
       if (!dbg || !currentStep) return { ok: false, done: true };
       const nextSteps = steps.map((s) => ({ ...s }));
       const result = await dbg.executeStep(currentStep);
       if (!result.ok) {
         nextSteps[idx].status = "failed";
-        chrome.runtime.sendMessage({
-          type: "DEBUG_SET_STATE",
-          debugSteps: nextSteps,
-          currentStepIndex: idx,
-          lastDebugError: result.error
-        });
+        await new Promise((resolve) =>
+          chrome.runtime.sendMessage(
+            {
+              type: "DEBUG_SET_STATE",
+              debugSteps: nextSteps,
+              currentStepIndex: idx,
+              lastDebugError: result.error
+            },
+            resolve
+          )
+        );
+        await reportHeadedRun("failed", result.error || "Step execution failed");
         return { ok: false };
       }
       nextSteps[idx].status = "passed";
       const nextIdx = idx + 1;
-      chrome.runtime.sendMessage({
-        type: "DEBUG_SET_STATE",
-        debugSteps: nextSteps,
-        currentStepIndex: nextIdx,
-        lastDebugError: null
-      });
+      await new Promise((resolve) =>
+        chrome.runtime.sendMessage(
+          {
+            type: "DEBUG_SET_STATE",
+            debugSteps: nextSteps,
+            currentStepIndex: nextIdx,
+            lastDebugError: null
+          },
+          resolve
+        )
+      );
+      if (nextIdx >= nextSteps.length) {
+        await reportHeadedRun("passed");
+      }
       return { ok: true, navigated: currentStep.kind === "GOTO" };
     };
 
@@ -391,23 +426,7 @@
           await new Promise((r) => setTimeout(r, 450));
         }
 
-        if (
-          completedRunStatus &&
-          currentSession?.apiBaseUrl &&
-          currentSession?.token &&
-          !currentSession?.reported
-        ) {
-          await new Promise((resolve) =>
-            chrome.runtime.sendMessage(
-              {
-                type: "REPORT_HEADED_RUN",
-                status: completedRunStatus,
-                errorMessage: completedError
-              },
-              resolve
-            )
-          );
-        }
+        await reportHeadedRun(completedRunStatus, completedError);
       } finally {
         autoRunActive = false;
       }

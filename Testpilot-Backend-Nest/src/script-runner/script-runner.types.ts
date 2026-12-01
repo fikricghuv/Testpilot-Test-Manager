@@ -36,6 +36,13 @@ export interface TestScriptVersionRecord {
   source: ScriptSource;
   notes: string | null;
   verifiedLocators: Record<string, string>;
+  assertionAnalysis?: Record<string, unknown> | null;
+  healingPatch?: Record<string, unknown> | null;
+  verificationSummary?: Record<string, unknown> | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  reviewDecision?: "approved" | "rejected" | null;
+  reviewNotes?: string | null;
   createdBy: string | null;
   createdAt: string;
 }
@@ -75,6 +82,15 @@ export interface UpsertTestScriptInput {
   source?: ScriptSource;
   notes?: string | null;
   verifiedLocators?: Record<string, string>;
+  assertionAnalysis?: Record<string, unknown> | null;
+  healingPatch?: Record<string, unknown> | null;
+  verificationSummary?: Record<string, unknown> | null;
+}
+
+export interface ReviewTestScriptInput {
+  decision: "approve" | "reject";
+  versionId?: string;
+  notes?: string;
 }
 
 export interface RecorderSessionResponse {

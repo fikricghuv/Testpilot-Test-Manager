@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { AutomationAgentsService } from "../automation-agents/automation-agents.service";
 import { DatabaseService } from "../database/database.service";
 import { isUuid, LegacyService } from "../legacy/legacy.service";
@@ -31,6 +31,8 @@ function parseJsonObject<T>(rawText: string): T {
 
 @Injectable()
 export class ZyraInsightsService {
+  private readonly logger = new Logger(ZyraInsightsService.name);
+
   constructor(
     private readonly db: DatabaseService,
     private readonly legacy: LegacyService,
@@ -164,13 +166,53 @@ export class ZyraInsightsService {
       "environment_issue",
       "script_bug"
     ];
-    const classification = validClasses.includes(parsed.classification as FailureTriageClassification)
+    const hasValidClassification =
+      typeof parsed.classification === "string" &&
+      validClasses.includes(parsed.classification as FailureTriageClassification);
+
+    if (!hasValidClassification) {
+      this.logger.warn(
+        JSON.stringify({
+          event: "zyra_triage_invalid_classification",
+          projectId,
+          runId: input.runId ?? null,
+          executionId: input.executionId ?? null,
+          rawClassification: parsed.classification ?? null,
+          provider: ai.provider,
+          model: ai.model
+        })
+      );
+    }
+
+    const classification: FailureTriageClassification = hasValidClassification
       ? (parsed.classification as FailureTriageClassification)
-      : "application_bug";
+      : "needs_triage";
+
+    const hasValidConfidence =
+      parsed.confidence === "high" || parsed.confidence === "medium" || parsed.confidence === "low";
+    if (hasValidClassification && !hasValidConfidence) {
+      this.logger.warn(
+        JSON.stringify({
+          event: "zyra_triage_invalid_confidence",
+          projectId,
+          runId: input.runId ?? null,
+          executionId: input.executionId ?? null,
+          rawConfidence: parsed.confidence ?? null,
+          provider: ai.provider,
+          model: ai.model
+        })
+      );
+    }
+
+    const confidence: "high" | "medium" | "low" = !hasValidClassification
+      ? "low"
+      : hasValidConfidence
+        ? parsed.confidence!
+        : "low";
 
     return {
       classification,
-      confidence: parsed.confidence === "high" || parsed.confidence === "low" ? parsed.confidence : "medium",
+      confidence,
       rootCause: String(parsed.rootCause || "Unable to determine root cause."),
       suggestedFix: String(parsed.suggestedFix || "Review failure logs and re-verify the failing step."),
       bugDraft: {

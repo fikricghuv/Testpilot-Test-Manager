@@ -43,6 +43,7 @@ export type RbacTenantKind =
   | "project-settings-ui"
   | "custom-tags"
   | "custom-tags-ui"
+  | "healer-review"
   | "reports"
   | "reports-ui"
   | "import-export"

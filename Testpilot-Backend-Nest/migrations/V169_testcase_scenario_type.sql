@@ -1,0 +1,1 @@
+ALTER TABLE testcases ADD COLUMN IF NOT EXISTS scenario_type VARCHAR(32);

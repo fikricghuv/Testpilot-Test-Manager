@@ -28,6 +28,7 @@ import {
   getAutomationAgentJob,
   getTestCaseScript,
   getTestCaseScriptRun,
+  reviewTestCaseScript,
   runTestCaseScript,
   saveTestCaseScript,
   startTestCaseAiGenerate,
@@ -116,6 +117,9 @@ export function TestCaseScriptTab({
   const [startingAgent, setStartingAgent] = useState(false);
   const [triagingRun, setTriagingRun] = useState(false);
   const [triageResult, setTriageResult] = useState<ZyraFailureTriageResult | null>(null);
+  const [confirmNeedsTriageBug, setConfirmNeedsTriageBug] = useState(false);
+  const [reviewingScript, setReviewingScript] = useState(false);
+  const [showOriginalDiff, setShowOriginalDiff] = useState(false);
   const [creatingBug, setCreatingBug] = useState(false);
   const [createdBugKey, setCreatedBugKey] = useState<string | null>(null);
   const [generatingData, setGeneratingData] = useState(false);
@@ -128,6 +132,7 @@ export function TestCaseScriptTab({
     setTriagingRun(true);
     setError(null);
     setCreatedBugKey(null);
+    setConfirmNeedsTriageBug(false);
     try {
       const res = await zyraTriageFailure(projectId, { runId: activeRun.id, testcaseId });
       setTriageResult(res);
@@ -140,6 +145,10 @@ export function TestCaseScriptTab({
 
   const handleCreateBugFromTriage = async () => {
     if (!triageResult) return;
+    if (triageResult.classification === "needs_triage" && !confirmNeedsTriageBug) {
+      setError("Please confirm that you want to create a bug from an unclassified (needs_triage) failure.");
+      return;
+    }
     setCreatingBug(true);
     setError(null);
     try {
@@ -315,7 +324,12 @@ export function TestCaseScriptTab({
         if (res.job.stage === "completed" || res.job.stage === "failed") {
           await loadScript();
           if (res.job.stage === "completed") {
-            setSuccess("3-Agent pipeline verified and saved the Playwright script.");
+            const wasHealed = res.job.mode === "heal" || res.job.attempt > 1;
+            setSuccess(
+              wasHealed
+                ? "3-Agent healer passed verification and saved the script as 'Requires Review' pending human approval."
+                : "3-Agent pipeline verified and saved the Playwright script."
+            );
           } else if (res.job.errorMessage) {
             setError(res.job.errorMessage);
           }
@@ -329,6 +343,30 @@ export function TestCaseScriptTab({
       clearTimeout(timer);
     };
   }, [agentJob, projectId, loadScript]);
+
+  async function handleReviewScript(decision: "approve" | "reject") {
+    if (!state?.script) return;
+    setReviewingScript(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const updated = await reviewTestCaseScript(projectId, testcaseId, {
+        decision,
+        versionId: state.script.activeVersionId ?? undefined
+      });
+      applyLoadedState(updated);
+      setShowOriginalDiff(false);
+      setSuccess(
+        decision === "approve"
+          ? "Healed script re-verified and approved as Verified."
+          : "Healed script rejected and reverted to previous version."
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to ${decision} healed script.`);
+    } finally {
+      setReviewingScript(false);
+    }
+  }
 
   async function handleSave() {
     if (!scriptContent.trim()) {
@@ -582,25 +620,22 @@ export function TestCaseScriptTab({
     setError(null);
     setSuccess(null);
     try {
-      let session: { apiBaseUrl: string; token: string; projectId: string } | null = null;
-      if (autoRun) {
-        if (dirty) {
-          const updated = await saveTestCaseScript(projectId, testcaseId, {
-            scriptContent,
-            framework: "playwright-ts",
-            targetUrl: targetUrl.trim() || null,
-            status,
-            notes: notes.trim() || "Auto-saved before headed run",
-          });
-          applyLoadedState(updated);
-        }
-        const issued = await createTestCaseRecorderSession(projectId, testcaseId);
-        session = {
-          apiBaseUrl: API_BASE,
-          token: issued.token,
-          projectId: issued.projectId,
-        };
+      if (autoRun && dirty) {
+        const updated = await saveTestCaseScript(projectId, testcaseId, {
+          scriptContent,
+          framework: "playwright-ts",
+          targetUrl: targetUrl.trim() || null,
+          status,
+          notes: notes.trim() || "Auto-saved before headed run",
+        });
+        applyLoadedState(updated);
       }
+      const issued = await createTestCaseRecorderSession(projectId, testcaseId);
+      const session = {
+        apiBaseUrl: API_BASE,
+        token: issued.token,
+        projectId: issued.projectId,
+      };
 
       const ack = await new Promise<{ ok: boolean; error?: string | null }>((resolve) => {
         const timeout = setTimeout(() => {
@@ -1012,11 +1047,205 @@ export function TestCaseScriptTab({
             className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] focus:border-[var(--brand-primary)] focus:outline-none"
           >
             <option value="draft">Draft</option>
-            <option value="verified">Verified</option>
+            <option value="requires_review" disabled={status !== "requires_review"}>
+              Requires Review
+            </option>
+            <option value="verified" disabled={state?.script?.status === "requires_review"}>
+              Verified
+            </option>
             <option value="archived">Archived</option>
           </select>
         </Field>
       </div>
+
+      {state?.script?.status === "requires_review" && (() => {
+        const activeVer = state.versions.find((v) => v.id === state.script?.activeVersionId) ?? state.versions[0];
+        const prevVer = state.versions.find((v) => v.id !== activeVer?.id && v.reviewDecision !== "rejected");
+        const analysis = activeVer?.assertionAnalysis;
+        const patch = activeVer?.healingPatch;
+        const verSummary = activeVer?.verificationSummary;
+        const approvalBlocked = verSummary ? !verSummary.eligibleForApproval : false;
+        return (
+          <div
+            data-testid="healer-review-banner"
+            className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-soft)] p-4 text-xs space-y-3"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <StatusChip tone="warning">Requires Review</StatusChip>
+                  <span className="font-semibold text-[var(--foreground)]">
+                    AI-Healed Script (v{activeVer?.version ?? "?"}) Awaiting Human Approval
+                  </span>
+                </div>
+                <p className="text-[var(--warning-foreground)]">
+                  Healed scripts are never auto-promoted to Verified. Inspect the assertion integrity check and approve to re-verify against the target URL, or reject to revert.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {prevVer && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setShowOriginalDiff((v) => !v)}
+                  >
+                    {showOriginalDiff ? "Hide" : "Compare"} Original (v{prevVer.version})
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={reviewingScript}
+                  onClick={() => void handleReviewScript("reject")}
+                >
+                  <IconX size={13} />
+                  Reject &amp; Revert
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  disabled={reviewingScript || approvalBlocked}
+                  title={approvalBlocked && verSummary?.ineligibleReasons.length ? verSummary.ineligibleReasons.join("; ") : undefined}
+                  onClick={() => void handleReviewScript("approve")}
+                >
+                  {reviewingScript ? <IconLoader2 size={13} className="animate-spin" /> : <IconCheck size={13} />}
+                  Approve &amp; Verify
+                </Button>
+              </div>
+            </div>
+
+            {verSummary && (
+              <div
+                data-testid="differential-verification-summary"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] p-3 space-y-1.5"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-[var(--foreground)]">Differential Verification:</span>
+                  <StatusChip
+                    tone={
+                      verSummary.finalOutcome === "VERIFIED_PASS"
+                        ? "success"
+                        : verSummary.finalOutcome === "FLAKY" || verSummary.finalOutcome === "INCONCLUSIVE"
+                          ? "warning"
+                          : "error"
+                    }
+                  >
+                    {verSummary.outcomeLabel}
+                  </StatusChip>
+                  <span className="text-[var(--muted)]">
+                    Oracle: {verSummary.oracleCompleteness}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-[var(--foreground)] pt-1">
+                  <div>
+                    <span className="font-semibold">Baseline:</span> {verSummary.baselineOutcome} (
+                    {verSummary.baseline.passedTests} passed / {verSummary.baseline.failedTests} failed / {verSummary.baseline.skippedTests} skipped)
+                  </div>
+                  {verSummary.candidate && (
+                    <div>
+                      <span className="font-semibold">Healed Candidate:</span>{" "}
+                      {verSummary.candidate.passedTests} passed / {verSummary.candidate.failedTests} failed / {verSummary.candidate.skippedTests} skipped ({verSummary.candidate.durationMs}ms)
+                    </div>
+                  )}
+                  <div>
+                    <span className="font-semibold">Repeat Verification:</span>{" "}
+                    {verSummary.repeat.required
+                      ? `${verSummary.repeat.passedRuns}/${verSummary.repeat.runsExecuted} passed${verSummary.repeat.flakyDetected ? " (Flaky)" : ""}`
+                      : "Not required"}
+                  </div>
+                </div>
+                {verSummary.ineligibleReasons.length > 0 && (
+                  <p className="text-[11px] text-[var(--error-foreground)]">
+                    Approval blocked: {verSummary.ineligibleReasons.join(" | ")}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {analysis && (
+              <div
+                data-testid="assertion-integrity-summary"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] p-3 space-y-1.5"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-[var(--foreground)]">Assertion Integrity:</span>
+                  <StatusChip
+                    tone={
+                      analysis.classification === "SAFE" || analysis.status === "preserved"
+                        ? "success"
+                        : analysis.classification === "BLOCKED" || analysis.status === "modified"
+                          ? "error"
+                          : "warning"
+                    }
+                  >
+                    {analysis.classification ?? analysis.status}
+                  </StatusChip>
+                  <span className="text-[var(--muted)]">
+                    ({analysis.originalCount} original → {analysis.healedCount} healed)
+                  </span>
+                </div>
+                {patch && (
+                  <div className="space-y-1 text-[11px] text-[var(--foreground)]">
+                    <div><span className="font-semibold">Diagnosis:</span> {patch.diagnosis}</div>
+                    <div><span className="font-semibold">Rationale:</span> {patch.rationale}</div>
+                  </div>
+                )}
+                <p className="text-[var(--foreground)]">{analysis.summary}</p>
+                {analysis.affectedAssertions && analysis.affectedAssertions.length > 0 && (
+                  <p className="font-mono text-[11px] text-[var(--muted)]">
+                    Affected assertions: {analysis.affectedAssertions.join(" | ")}
+                  </p>
+                )}
+                {analysis.removedAssertions.length > 0 && (
+                  <p className="font-mono text-[11px] text-[var(--error-foreground)]">
+                    Removed: {analysis.removedAssertions.join(" | ")}
+                  </p>
+                )}
+                {analysis.modifiedAssertions.length > 0 && (
+                  <p className="font-mono text-[11px] text-[var(--error-foreground)]">
+                    Modified: {analysis.modifiedAssertions.join(" | ")}
+                  </p>
+                )}
+                {analysis.addedConditionalAssertions.length > 0 && (
+                  <p className="font-mono text-[11px] text-[var(--warning-foreground)]">
+                    Conditionalized: {analysis.addedConditionalAssertions.join(" | ")}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {showOriginalDiff && prevVer && (
+              <div className="space-y-3">
+                {patch?.unifiedDiff && (
+                  <div className="space-y-1">
+                    <div className="font-semibold text-[var(--muted)]">Unified Patch Diff</div>
+                    <pre className="max-h-44 overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] p-2.5 font-mono text-[11px] text-[var(--foreground)]">
+                      {patch.unifiedDiff}
+                    </pre>
+                  </div>
+                )}
+                <div className="grid gap-3 md:grid-cols-2">
+                  <div className="space-y-1">
+                    <div className="font-semibold text-[var(--muted)]">Original (v{prevVer.version})</div>
+                    <pre className="max-h-56 overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] p-2.5 font-mono text-[11px] text-[var(--foreground)]">
+                      {prevVer.scriptContent}
+                    </pre>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="font-semibold text-[var(--muted)]">Proposed Healed (v{activeVer?.version})</div>
+                    <pre className="max-h-56 overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] p-2.5 font-mono text-[11px] text-[var(--foreground)]">
+                      {activeVer?.scriptContent}
+                    </pre>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Code editor */}
       <Field>
@@ -1144,12 +1373,33 @@ export function TestCaseScriptTab({
           </div>
 
           {triageResult && (
-            <div className="rounded-lg border border-[var(--brand-primary)]/40 bg-[var(--brand-primary)]/5 p-3 text-xs space-y-2">
+            <div
+              data-testid="zyra-triage-panel"
+              className={`rounded-lg border p-3 text-xs space-y-2 ${
+                triageResult.classification === "needs_triage"
+                  ? "border-[var(--warning-border)] bg-[var(--warning-soft)]"
+                  : "border-[var(--brand-primary)]/40 bg-[var(--brand-primary)]/5"
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <IconSparkles size={14} className="text-[var(--brand-primary)]" />
+                  <IconSparkles
+                    size={14}
+                    className={
+                      triageResult.classification === "needs_triage"
+                        ? "text-[var(--warning-foreground)]"
+                        : "text-[var(--brand-primary)]"
+                    }
+                  />
                   <span className="font-semibold text-[var(--foreground)]">Zyra Failure Triage</span>
-                  <span className="rounded bg-[var(--brand-primary)]/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--brand-primary)]">
+                  <span
+                    data-testid="zyra-triage-classification"
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                      triageResult.classification === "needs_triage"
+                        ? "border border-[var(--warning-border)] bg-[var(--surface)] text-[var(--warning-foreground)]"
+                        : "bg-[var(--brand-primary)]/15 text-[var(--brand-primary)]"
+                    }`}
+                  >
                     {triageResult.classification.replace(/_/g, " ")}
                   </span>
                   <span className="text-[11px] text-[var(--muted)]">
@@ -1166,7 +1416,7 @@ export function TestCaseScriptTab({
                       type="button"
                       size="sm"
                       variant="primary"
-                      disabled={creatingBug}
+                      disabled={creatingBug || (triageResult.classification === "needs_triage" && !confirmNeedsTriageBug)}
                       onClick={() => void handleCreateBugFromTriage()}
                     >
                       {creatingBug ? <IconLoader2 size={12} className="animate-spin" /> : <IconBug size={12} />}
@@ -1183,6 +1433,22 @@ export function TestCaseScriptTab({
                   </button>
                 </div>
               </div>
+              {triageResult.classification === "needs_triage" && (
+                <div className="rounded border border-[var(--warning-border)] bg-[var(--surface)] px-2.5 py-2 text-[11px] text-[var(--warning-foreground)] space-y-1.5">
+                  <p className="font-medium">
+                    Manual triage required: AI could not reliably classify this failure as an application bug or test issue.
+                  </p>
+                  <label className="flex items-center gap-2 cursor-pointer text-[var(--foreground)]">
+                    <input
+                      type="checkbox"
+                      checked={confirmNeedsTriageBug}
+                      onChange={(e) => setConfirmNeedsTriageBug(e.target.checked)}
+                      className="rounded border-[var(--border)]"
+                    />
+                    <span>I have reviewed the failure logs and confirm creating a bug draft anyway.</span>
+                  </label>
+                </div>
+              )}
               <p className="text-[var(--foreground)]">
                 <span className="font-semibold">Root Cause: </span>
                 {triageResult.rootCause}

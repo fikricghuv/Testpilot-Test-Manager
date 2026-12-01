@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   IconApi,
   IconCamera,
+  IconClipboard,
   IconDownload,
   IconFileText,
   IconPaperclip,
@@ -72,6 +73,48 @@ function inferKind(file: ExecutionEvidence): EvidenceKind {
   if (type.startsWith("video/")) return "video";
   if (type === "application/zip" || file.fileName.toLowerCase().endsWith(".zip")) return "trace";
   return "log";
+}
+
+const IMAGE_MIME_EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/webp": "webp",
+  "image/svg+xml": "svg",
+};
+
+function buildScreenshotFileName(mimeType: string, index: number): string {
+  const ext = IMAGE_MIME_EXT[mimeType.toLowerCase()] ?? (mimeType.split("/")[1]?.split(";")[0] || "png");
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const suffix = index > 0 ? `-${index + 1}` : "";
+  return `screenshot-${stamp}${suffix}.${ext}`;
+}
+
+function normalizeClipboardImageFile(file: File, index: number): File {
+  const genericNames = new Set(["", "image.png", "image.jpg", "image.jpeg", "image.webp", "blob"]);
+  const lower = file.name.trim().toLowerCase();
+  const hasExtension = lower.includes(".");
+  if (!genericNames.has(lower) && hasExtension) {
+    return file;
+  }
+  const type = file.type || "image/png";
+  return new File([file], buildScreenshotFileName(type, index), { type });
+}
+
+function extractClipboardImages(data: DataTransfer | null): File[] {
+  if (!data) return [];
+  const itemFiles = Array.from(data.items ?? [])
+    .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null);
+
+  const rawFiles = itemFiles.length > 0
+    ? itemFiles
+    : Array.from(data.files ?? []).filter((file) => file.type.startsWith("image/"));
+
+  return rawFiles.map((file, idx) => normalizeClipboardImageFile(file, idx));
 }
 
 export function evidenceDownloadUrl(
@@ -187,10 +230,19 @@ export default function ExecutionEvidencePanel({ cycleId, executionId, readOnly,
   const [hasLoaded, setHasLoaded] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pasteHint, setPasteHint] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const pasteZoneRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadingRef = useRef(false);
   const [pendingDelete, setPendingDelete] = useState<ExecutionEvidence | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  useEffect(() => {
+    uploadingRef.current = uploading;
+  }, [uploading]);
 
   /*
    * The count callback is held in a ref, and deliberately kept out of `load`'s dependencies.
@@ -242,32 +294,120 @@ export default function ExecutionEvidencePanel({ cycleId, executionId, readOnly,
     return KIND_ORDER.filter((kind) => map.has(kind)).map((kind) => ({ kind, items: map.get(kind)! }));
   }, [files]);
 
+  const uploadFiles = useCallback(
+    async (incoming: File[]) => {
+      if (!incoming.length || uploadingRef.current) return;
+      // Checked as they're picked, like BugEvidenceField: naming the offending file here means the
+      // person never waits through a full upload to be told. Valid files in the same selection are
+      // still sent, so one wrong file doesn't discard the other four.
+      const accepted: File[] = [];
+      const rejected: string[] = [];
+      for (const file of incoming) {
+        const problem = validateEvidenceFile(file);
+        if (problem) rejected.push(problem);
+        else accepted.push(file);
+      }
+      setError(rejected.length ? rejected.join(" ") : null);
+      setPasteHint(null);
+      if (!accepted.length) return;
+
+      uploadingRef.current = true;
+      setUploading(true);
+      try {
+        await uploadExecutionEvidence(cycleId, executionId, accepted);
+        await load();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Upload failed");
+      } finally {
+        uploadingRef.current = false;
+        setUploading(false);
+      }
+    },
+    [cycleId, executionId, load]
+  );
+
   async function handlePick(picked: FileList | null) {
     if (!picked || !picked.length) return;
-    // Checked as they're picked, like BugEvidenceField: naming the offending file here means the
-    // person never waits through a full upload to be told. Valid files in the same selection are
-    // still sent, so one wrong file doesn't discard the other four.
-    const accepted: File[] = [];
-    const rejected: string[] = [];
-    for (const file of Array.from(picked)) {
-      const problem = validateEvidenceFile(file);
-      if (problem) rejected.push(problem);
-      else accepted.push(file);
-    }
+    const filesToUpload = Array.from(picked);
     if (fileInputRef.current) fileInputRef.current.value = "";
-    setError(rejected.length ? rejected.join(" ") : null);
-    if (!accepted.length) return;
+    await uploadFiles(filesToUpload);
+  }
 
-    setUploading(true);
+  function handleZonePaste(e: React.ClipboardEvent<HTMLDivElement>) {
+    if (readOnly || uploadingRef.current) return;
+    const images = extractClipboardImages(e.clipboardData);
+    if (!images.length) {
+      setPasteHint("No image found in clipboard. Copy a screenshot first, then press Ctrl+V / Cmd+V.");
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    void uploadFiles(images);
+  }
+
+  function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragActive(false);
+    if (readOnly || uploadingRef.current) return;
+    const dropped = Array.from(e.dataTransfer?.files ?? []);
+    if (dropped.length) void uploadFiles(dropped);
+  }
+
+  async function handlePasteButtonClick() {
+    if (readOnly || uploadingRef.current) return;
+    setError(null);
+    setPasteHint(null);
+    if (typeof navigator === "undefined" || !navigator.clipboard?.read) {
+      pasteZoneRef.current?.focus();
+      setPasteHint("Press Ctrl+V (or Cmd+V) to paste a screenshot from your clipboard.");
+      return;
+    }
     try {
-      await uploadExecutionEvidence(cycleId, executionId, accepted);
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
+      const items = await navigator.clipboard.read();
+      const images: File[] = [];
+      for (const item of items) {
+        const imageType = item.types.find((t) => t.startsWith("image/"));
+        if (!imageType) continue;
+        const blob = await item.getType(imageType);
+        images.push(new File([blob], buildScreenshotFileName(imageType, images.length), { type: imageType }));
+      }
+      if (!images.length) {
+        setPasteHint("No image found in clipboard. Copy a screenshot first, then click Paste.");
+        return;
+      }
+      await uploadFiles(images);
+    } catch {
+      // Clipboard read permission denied or unsupported in this context — fall back to Ctrl+V / Cmd+V.
+      pasteZoneRef.current?.focus();
+      setPasteHint("Press Ctrl+V (or Cmd+V) to paste a screenshot from your clipboard.");
     }
   }
+
+  useEffect(() => {
+    if (readOnly || pendingDelete !== null) return;
+    function onWindowPaste(e: ClipboardEvent) {
+      if (e.defaultPrevented || uploadingRef.current) return;
+      // Don't steal paste events if a separate modal (e.g. LogBugDialog) is open on top of the drawer.
+      const activeEl = document.activeElement;
+      const activeDialog = activeEl?.closest?.('[role="dialog"]');
+      if (activeDialog && panelRef.current && !activeDialog.contains(panelRef.current)) {
+        return;
+      }
+      const images = extractClipboardImages(e.clipboardData);
+      if (!images.length) return;
+      const isTextTarget =
+        activeEl instanceof HTMLInputElement ||
+        activeEl instanceof HTMLTextAreaElement ||
+        (activeEl instanceof HTMLElement && activeEl.isContentEditable);
+      const plainText = e.clipboardData?.getData("text/plain") ?? "";
+      if (isTextTarget && plainText.trim()) return;
+
+      e.preventDefault();
+      void uploadFiles(images);
+    }
+    window.addEventListener("paste", onWindowPaste);
+    return () => window.removeEventListener("paste", onWindowPaste);
+  }, [pendingDelete, readOnly, uploadFiles]);
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -294,7 +434,7 @@ export default function ExecutionEvidencePanel({ cycleId, executionId, readOnly,
       };
 
   return (
-    <div>
+    <div ref={panelRef}>
       <ConfirmModal
         open={pendingDelete !== null}
         title="Delete evidence?"
@@ -313,7 +453,7 @@ export default function ExecutionEvidencePanel({ cycleId, executionId, readOnly,
           {files.length > 0 && <span className="text-[var(--muted-soft)]">({files.length})</span>}
         </p>
         {!readOnly && (
-          <>
+          <div className="flex items-center gap-1.5">
             <input
               ref={fileInputRef}
               type="file"
@@ -324,16 +464,65 @@ export default function ExecutionEvidencePanel({ cycleId, executionId, readOnly,
             />
             <Button
               variant="secondary"
+              onClick={() => void handlePasteButtonClick()}
+              disabled={uploading}
+              data-testid="evidence-paste-button"
+              title="Paste screenshot from clipboard (Ctrl+V / Cmd+V)"
+              className="!px-2 !py-1 !text-[11.5px]"
+            >
+              <IconClipboard size={13} />
+              Paste
+            </Button>
+            <Button
+              variant="secondary"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
+              data-testid="evidence-upload-button"
               className="!px-2 !py-1 !text-[11.5px]"
             >
               <IconUpload size={13} />
-              {uploading ? "Uploading…" : "Add"}
+              {uploading ? "Uploading…" : "Upload"}
             </Button>
-          </>
+          </div>
         )}
       </div>
+
+      {!readOnly && (
+        <div
+          ref={pasteZoneRef}
+          tabIndex={0}
+          role="region"
+          aria-label="Paste or drop evidence"
+          data-testid="evidence-paste-zone"
+          onPaste={handleZonePaste}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!uploading) setDragActive(true);
+          }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={handleDrop}
+          className={`mb-2.5 rounded-lg border border-dashed px-3 py-2 text-[11.5px] text-[var(--muted)] outline-none transition-colors focus:border-[var(--accent-light)] ${
+            dragActive
+              ? "border-[var(--accent-light)] bg-[var(--surface-secondary)] text-[var(--foreground)]"
+              : "border-[var(--border)] bg-[var(--surface-secondary)]/50 hover:border-[var(--border-hover,var(--accent-light))]"
+          }`}
+        >
+          {uploading ? (
+            <span>Uploading evidence…</span>
+          ) : (
+            <span>
+              Paste screenshot (<kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">Ctrl+V</kbd> /{" "}
+              <kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">Cmd+V</kbd>) or drag &amp; drop files here
+            </span>
+          )}
+        </div>
+      )}
+
+      {pasteHint && (
+        <p className="mb-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-2.5 py-1.5 text-[12px] text-[var(--muted)]">
+          {pasteHint}
+        </p>
+      )}
 
       {error && (
         <p className="mb-2 rounded-lg border border-[var(--error)] bg-[var(--error-soft,transparent)] px-2.5 py-1.5 text-[12px] text-[var(--error-foreground,var(--error))]">

@@ -69,7 +69,7 @@ export function validateEmailValue(value: string): string | null {
 // PROJECT_NAME_MAX_LENGTH is a product-chosen cap, well under the projects.name VARCHAR(255)
 // column — keep in sync with the backend constant, not the column limit.
 export const PROJECT_NAME_MIN_LENGTH = 3;
-export const PROJECT_NAME_MAX_LENGTH = 30;
+export const PROJECT_NAME_MAX_LENGTH = 100;
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 500;
 
 export function validateProjectName(value: string): string {
