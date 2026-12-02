@@ -24,7 +24,7 @@ import {
   type RequirementsSummary,
   type TicketSourceStats,
 } from "@/lib/api";
-import { Button, Input, PageLoader, StatusChip } from "@/components/ui";
+import { Button, Input, PageLoader, Select, StatusChip } from "@/components/ui";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { SyncStatusPanel, useSyncRun } from "@/components/integrations/SyncStatusPanel";
 import { normalizeTaskStatus, taskStatusLabel, taskStatusTone } from "@/components/agents/TaskQuickViewPanel";
@@ -33,7 +33,9 @@ import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { getPageCache, setPageCache } from "@/lib/pageDataCache";
 import { renderMarkdown } from "@/lib/markdown";
-import ManualRequirementsPanel from "@/components/requirements/ManualRequirementsPanel";
+import ManualRequirementsPanel, {
+  type ManualRequirementsPanelHandle,
+} from "@/components/requirements/ManualRequirementsPanel";
 
 const PAGE_SIZE = 25;
 
@@ -261,6 +263,7 @@ export default function RequirementsPage() {
   // revalidates it in the background, instead of blocking behind the spinner on every click.
   const [loading, setLoading] = useState(!cached);
   const [source, setSource] = useState<Source>(cached?.source ?? "all");
+  const manualPanelRef = useRef<ManualRequirementsPanelHandle | null>(null);
   const [connectedSources, setConnectedSources] = useState<TicketSource[]>(cached?.connectedSources ?? []);
   const [summary, setSummary] = useState<RequirementsSummary | null>(cached?.summary ?? null);
   const [tickets, setTickets] = useState<Requirement[]>(cached?.tickets ?? []);
@@ -693,76 +696,77 @@ export default function RequirementsPage() {
             />
           }
           actions={
-            <Link
-              href={`/projects/${projectId}/settings?tab=integrations`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm font-semibold text-[var(--foreground)] shadow-sm transition-colors hover:bg-[var(--surface-secondary)]"
-            >
-              <IconSettings size={15} stroke={1.75} />
-              Manage integrations
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/projects/${projectId}/settings?tab=integrations`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--foreground)] shadow-sm transition-colors hover:bg-[var(--surface-secondary)]"
+              >
+                <IconSettings size={15} stroke={1.75} />
+                Manage integrations
+              </Link>
+              <button
+                type="button"
+                data-testid="add-manual-requirement-btn"
+                onClick={() => {
+                  if (source !== "manual") {
+                    handleSourceChange("manual");
+                    setTimeout(() => manualPanelRef.current?.openCreate(), 0);
+                  } else {
+                    manualPanelRef.current?.openCreate();
+                  }
+                }}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--cta-primary)] px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--cta-hover)]"
+              >
+                + Add Requirement
+              </button>
+            </div>
           }
         />
       }
     >
-      {/* Source tabs + coverage stat strip */}
+      {/* Source filter dropdown + coverage stat strip */}
       {(anyConnected || tickets.length > 0 || source === "manual") && (
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           {sourceTabs.length > 0 && (
-            <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1">
-              {sourceTabs.map((tab) => {
-                const count = summary?.[tab.id]?.total ?? 0;
-                const active = source === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    data-testid={`requirements-source-tab-${tab.id}`}
-                    onClick={() => handleSourceChange(tab.id)}
-                    className={`inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                      active
-                        ? "bg-[var(--brand-primary)] text-white"
-                        : "text-[var(--muted)] hover:bg-[var(--surface-secondary)]"
-                    }`}
-                  >
-                    <span
-                      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[9px] font-bold text-white"
-                      style={{ background: tab.logoBg }}
-                    >
-                      {tab.logoLetter}
-                    </span>
-                    {tab.label}
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[11px] font-mono ${
-                        active ? "bg-white/20" : "bg-[var(--surface-tertiary)] text-[var(--muted)]"
-                      }`}
-                    >
-                      {count}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="w-56 shrink-0">
+              <Select
+                data-testid="requirements-source-select"
+                aria-label="Filter requirement source"
+                value={source}
+                onChange={(e) => handleSourceChange(e.target.value as Source)}
+                className="text-[13px] font-medium"
+              >
+                {sourceTabs.map((tab) => {
+                  const count = summary?.[tab.id]?.total ?? 0;
+                  return (
+                    <option key={tab.id} value={tab.id}>
+                      Source: {tab.label} ({count})
+                    </option>
+                  );
+                })}
+              </Select>
             </div>
           )}
 
-          <div className="flex items-center gap-2">
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-center min-w-[64px]">
-              <div className="text-base font-semibold text-[var(--foreground)]">{stats.total}</div>
-              <div className="text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Total</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex h-[54px] min-w-[72px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-center">
+              <div className="text-base font-semibold leading-tight tabular-nums text-[var(--foreground)]">{stats.total}</div>
+              <div className="mt-0.5 text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Total</div>
             </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-center min-w-[64px]">
-              <div className="text-base font-semibold text-[var(--success-foreground)]">{stats.covered}</div>
-              <div className="text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Covered</div>
+            <div className="flex h-[54px] min-w-[72px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-center">
+              <div className="text-base font-semibold leading-tight tabular-nums text-[var(--success-foreground)]">{stats.covered}</div>
+              <div className="mt-0.5 text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Covered</div>
             </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-center min-w-[64px]">
-              <div className="text-base font-semibold text-[var(--warning-foreground)]">{stats.uncovered}</div>
-              <div className="text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Uncovered</div>
+            <div className="flex h-[54px] min-w-[72px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-center">
+              <div className="text-base font-semibold leading-tight tabular-nums text-[var(--warning-foreground)]">{stats.uncovered}</div>
+              <div className="mt-0.5 text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Uncovered</div>
             </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 min-w-[120px]">
+            <div className="flex h-[54px] min-w-[128px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3">
               <div className="mb-1.5 flex items-baseline justify-between gap-2">
                 <span className="text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Coverage</span>
-                <span className="text-sm font-semibold text-[var(--foreground)]">{coveragePct}%</span>
+                <span className="text-sm font-semibold leading-none tabular-nums text-[var(--foreground)]">{coveragePct}%</span>
               </div>
-              <div className="h-1 rounded-full bg-[var(--surface-tertiary)] overflow-hidden">
+              <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-tertiary)]">
                 <div className="h-full rounded-full bg-[var(--success)] transition-[width]" style={{ width: `${coveragePct}%` }} />
               </div>
             </div>
@@ -771,7 +775,11 @@ export default function RequirementsPage() {
       )}
 
       {source === "manual" && (
-        <ManualRequirementsPanel projectId={projectId} onChanged={() => void refreshSummary()} />
+        <ManualRequirementsPanel
+          ref={manualPanelRef}
+          projectId={projectId}
+          onChanged={() => void refreshSummary()}
+        />
       )}
 
       {source !== "manual" && sourceConnected && (

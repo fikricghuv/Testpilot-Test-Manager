@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  IconArrowsMaximize,
+  IconArrowsMinimize,
   IconBug,
   IconCheck,
   IconExternalLink,
@@ -10,7 +12,9 @@ import {
   IconLoader2,
   IconPaperclip,
   IconPhoto,
+  IconTextWrap,
 } from "@tabler/icons-react";
+import { formatStepsOnly } from "@/components/testcases/RepositoryTestCaseGrid";
 import {
   updateExecution,
   uploadExecutionEvidence,
@@ -57,6 +61,8 @@ export type CycleExecutionGridProps = {
   onEvidenceUploaded: (executionId: string, newTotal: number) => void;
   canReorder?: boolean;
   onReorder?: (draggedCycleItemId: string, targetCycleItemId: string) => Promise<void> | void;
+  isFullscreen?: boolean;
+  onFullscreenChange?: (next: boolean) => void;
 };
 
 type EditableExecField = "actualResult";
@@ -75,6 +81,8 @@ export function CycleExecutionGrid({
   onEvidenceUploaded,
   canReorder = false,
   onReorder,
+  isFullscreen: controlledFullscreen,
+  onFullscreenChange,
 }: CycleExecutionGridProps) {
   const [editingCell, setEditingCell] = useState<{
     execId: string;
@@ -87,6 +95,17 @@ export function CycleExecutionGrid({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [draggedCycleItemId, setDraggedCycleItemId] = useState<string | null>(null);
   const [dragOverCycleItemId, setDragOverCycleItemId] = useState<string | null>(null);
+  const [internalFullscreen, setInternalFullscreen] = useState(false);
+  const isFullscreen = controlledFullscreen ?? internalFullscreen;
+  const setIsFullscreen = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      const resolved = typeof next === "function" ? next(isFullscreen) : next;
+      if (onFullscreenChange) onFullscreenChange(resolved);
+      else setInternalFullscreen(resolved);
+    },
+    [isFullscreen, onFullscreenChange]
+  );
+  const [wrapText, setWrapText] = useState(true);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadTargetExecIdRef = useRef<string | null>(null);
@@ -97,6 +116,18 @@ export function CycleExecutionGrid({
       if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !editingCell) {
+        e.preventDefault();
+        setIsFullscreen(false);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isFullscreen, editingCell, setIsFullscreen]);
 
   const markSaved = useCallback(() => {
     setSaveState("saved");
@@ -186,9 +217,17 @@ export function CycleExecutionGrid({
   );
 
   return (
-    <div className="flex flex-col outline-none" tabIndex={0} onPaste={handleRowPaste}>
+    <div
+      className={
+        isFullscreen
+          ? "fixed inset-0 z-40 flex flex-col bg-[var(--background)] outline-none"
+          : "flex flex-col outline-none"
+      }
+      tabIndex={0}
+      onPaste={handleRowPaste}
+    >
       {/* Helper bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-1.5 text-[11.5px] text-[var(--muted)]">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-1.5 text-[11.5px] text-[var(--muted)]">
         <div className="flex flex-wrap items-center gap-3">
           <span>
             Execution Grid &middot; Click row + <kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">Ctrl+V</kbd> to paste screenshot evidence &middot;{" "}
@@ -209,6 +248,34 @@ export function CycleExecutionGrid({
           )}
           {saveError && <span className="text-[var(--error-foreground)]">{saveError}</span>}
         </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setWrapText((v) => !v)}
+            title="Toggle text wrapping inside cells"
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-[5px] border px-2 py-1 text-[11.5px] font-medium transition-colors ${
+              wrapText
+                ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] text-[var(--accent-light)]"
+                : "border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--brand-primary)]"
+            }`}
+          >
+            <IconTextWrap size={13} stroke={1.8} />
+            Wrap
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((v) => !v)}
+            title={isFullscreen ? "Exit fullscreen sheet (Esc)" : "Expand sheet to fullscreen"}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-[5px] border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+              isFullscreen
+                ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] text-[var(--accent-light)]"
+                : "border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:border-[var(--brand-primary)] hover:text-[var(--accent-light)]"
+            }`}
+          >
+            {isFullscreen ? <IconArrowsMinimize size={13} stroke={1.8} /> : <IconArrowsMaximize size={13} stroke={1.8} />}
+            {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+          </button>
+        </div>
       </div>
 
       <input
@@ -227,13 +294,16 @@ export function CycleExecutionGrid({
         }}
       />
 
-      <div className="overflow-x-auto">
+      <div className={isFullscreen ? "min-h-0 flex-1 overflow-auto" : "overflow-x-auto"}>
         <table className="w-full min-w-[1040px] border-collapse text-left text-[12.5px]">
-          <thead className="border-b border-[var(--border)] bg-[var(--surface-secondary)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
+          <thead className="sticky top-0 z-20 border-b border-[var(--border)] bg-[var(--surface-secondary)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
             <tr>
               <th className="w-10 border-r border-[var(--border)] px-2 py-2 text-center">#</th>
               <th className="w-[165px] border-r border-[var(--border)] px-2.5 py-2">Test Case ID</th>
               <th className="min-w-[240px] border-r border-[var(--border)] px-2.5 py-2">Scenario / Test Case</th>
+              {isFullscreen && (
+                <th className="min-w-[280px] border-r border-[var(--border)] px-2.5 py-2">Test Steps</th>
+              )}
               <th className="w-[125px] border-r border-[var(--border)] px-2.5 py-2">Result</th>
               <th className="min-w-[230px] border-r border-[var(--border)] px-2.5 py-2">Actual Result</th>
               <th className="w-[160px] border-r border-[var(--border)] px-2.5 py-2">Defect ID / Link</th>
@@ -251,6 +321,12 @@ export function CycleExecutionGrid({
               const isDragging = Boolean(draggedCycleItemId && draggedCycleItemId === exec.cycleItemId);
               const isDragOver = Boolean(dragOverCycleItemId && dragOverCycleItemId === exec.cycleItemId);
               const rowDraggable = Boolean(canReorder && !editingCell && exec.cycleItemId);
+              const textDisplayClass = wrapText
+                ? "block whitespace-pre-wrap break-words"
+                : "block truncate";
+              const rawSteps = isFullscreen ? formatStepsOnly(exec.steps) : "";
+              const isLongSteps = rawSteps.length > 260;
+              const stepsPreview = isLongSteps ? `${rawSteps.slice(0, 260)}…` : rawSteps;
 
               return (
                 <tr
@@ -321,16 +397,31 @@ export function CycleExecutionGrid({
                   <td className="border-r border-[var(--border)] px-2.5 py-1.5 font-mono text-[11.5px] text-[var(--foreground)]">
                     <span className="block truncate">{exec.externalId}</span>
                   </td>
-                  <td className="border-r border-[var(--border)] px-2.5 py-1.5 font-medium text-[var(--foreground)]">
+                  <td className="border-r border-[var(--border)] px-2.5 py-1.5 align-top font-medium text-[var(--foreground)]">
                     <button
                       type="button"
                       onClick={() => onOpenDetail(exec)}
-                      className="block w-full truncate text-left hover:text-[var(--accent-light)] hover:underline"
+                      className={`w-full text-left hover:text-[var(--accent-light)] hover:underline ${textDisplayClass}`}
                       title={exec.snapshotTitle || exec.title}
                     >
                       {exec.snapshotTitle || exec.title}
                     </button>
                   </td>
+
+                  {isFullscreen && (
+                    <td className="max-w-[360px] border-r border-[var(--border)] px-2.5 py-1.5 align-top text-[12px] text-[var(--foreground)]">
+                      <span
+                        title={
+                          isLongSteps
+                            ? `${rawSteps.length} chars — click Scenario or Detail to view full steps`
+                            : undefined
+                        }
+                        className={`${textDisplayClass} ${wrapText ? "max-h-[140px] overflow-y-auto" : ""}`}
+                      >
+                        {stepsPreview || <span className="text-[var(--muted)] opacity-40">—</span>}
+                      </span>
+                    </td>
+                  )}
 
                   {/* Result */}
                   <td className="border-r border-[var(--border)] px-1.5 py-1">
@@ -376,9 +467,9 @@ export function CycleExecutionGrid({
                         className="w-full rounded border border-[var(--brand-primary)] bg-[var(--background)] px-1.5 py-0.5 text-[12px] outline-none"
                       />
                     ) : (
-                      <span className="block truncate text-[12px] text-[var(--muted)]">
+                      <span className={`${textDisplayClass} text-[12px] text-[var(--foreground)] ${wrapText ? "max-h-[140px] overflow-y-auto" : ""}`}>
                         {exec.actualResult || (
-                          <span className="opacity-35">Click to add actual result…</span>
+                          <span className="text-[var(--muted)] opacity-45">Click to add actual result…</span>
                         )}
                       </span>
                     )}

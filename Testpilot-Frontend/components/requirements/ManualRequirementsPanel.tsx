@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   IconCheck,
@@ -54,13 +54,17 @@ function priorityColor(priority: string): string {
   }
 }
 
-export default function ManualRequirementsPanel({
-  projectId,
-  onChanged,
-}: {
-  projectId: string;
-  onChanged?: () => void;
-}) {
+export interface ManualRequirementsPanelHandle {
+  openCreate: () => void;
+}
+
+const ManualRequirementsPanel = forwardRef<
+  ManualRequirementsPanelHandle,
+  {
+    projectId: string;
+    onChanged?: () => void;
+  }
+>(function ManualRequirementsPanel({ projectId, onChanged }, ref) {
   const [items, setItems] = useState<ManualRequirementItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -157,6 +161,10 @@ export default function ManualRequirementsPanel({
     setFormError(null);
     setFormOpen(true);
   }
+
+  useImperativeHandle(ref, () => ({
+    openCreate: openCreateModal,
+  }));
 
   function openEditModal(item: ManualRequirementItem) {
     setEditingItem(item);
@@ -300,24 +308,24 @@ export default function ManualRequirementsPanel({
       />
 
       {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-64">
-            <IconSearch
-              size={15}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-soft)]"
-            />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search Req ID, title, module, BRD…"
-              className="pl-9"
-            />
-          </div>
+      <div className="flex flex-wrap items-center gap-2.5 sm:flex-nowrap">
+        <div className="relative min-w-[220px] flex-1 sm:max-w-sm">
+          <IconSearch
+            size={15}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-soft)]"
+          />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search Req ID, title, module, BRD…"
+            className="pl-9 text-[13px]"
+          />
+        </div>
+        <div className="w-40 shrink-0">
           <Select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-36"
+            className="text-[13px]"
           >
             <option value="">All Statuses</option>
             {REQ_STATUSES.map((s) => (
@@ -326,20 +334,18 @@ export default function ManualRequirementsPanel({
               </option>
             ))}
           </Select>
+        </div>
+        <div className="w-40 shrink-0">
           <Select
             value={coverageFilter}
             onChange={(e) => setCoverageFilter(e.target.value as "" | "covered" | "uncovered")}
-            className="w-36"
+            className="text-[13px]"
           >
             <option value="">All Coverage</option>
             <option value="covered">Covered</option>
             <option value="uncovered">Uncovered</option>
           </Select>
         </div>
-        <Button onClick={openCreateModal} data-testid="add-manual-requirement-btn">
-          <IconPlus size={16} />
-          Add Requirement
-        </Button>
       </div>
 
       {error && (
@@ -374,29 +380,29 @@ export default function ManualRequirementsPanel({
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-          <table className="w-full text-left text-sm" style={{ minWidth: 960 }}>
+          <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b border-[var(--border)] bg-[var(--surface-secondary)] text-xs uppercase tracking-wide text-[var(--muted-soft)]">
-                <th className="w-28 px-4 py-2.5 font-medium">Req ID</th>
-                <th className="w-44 px-4 py-2.5 font-medium">Module / Endpoint</th>
-                <th className="px-4 py-2.5 font-medium">Requirement</th>
-                <th className="w-44 px-4 py-2.5 font-medium">Source Reference</th>
-                <th className="w-24 px-4 py-2.5 font-medium">Priority</th>
-                <th className="w-28 px-4 py-2.5 font-medium">Status</th>
-                <th className="w-64 px-4 py-2.5 font-medium">Linked Test Cases</th>
-                <th className="w-24 px-4 py-2.5 text-right font-medium">Actions</th>
+              <tr className="border-b border-[var(--border)] bg-[var(--surface-secondary)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
+                <th className="w-[105px] whitespace-nowrap px-3.5 py-2.5">Req ID</th>
+                <th className="w-[140px] px-3.5 py-2.5">Module / Endpoint</th>
+                <th className="min-w-[220px] px-3.5 py-2.5">Requirement</th>
+                <th className="w-[140px] px-3.5 py-2.5">Source Reference</th>
+                <th className="w-[84px] whitespace-nowrap px-3.5 py-2.5">Priority</th>
+                <th className="w-[100px] whitespace-nowrap px-3.5 py-2.5">Status</th>
+                <th className="w-[190px] px-3.5 py-2.5">Linked Test Cases</th>
+                <th className="w-[84px] whitespace-nowrap px-3.5 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
               {filteredItems.map((item) => (
                 <tr key={item.id} className="hover:bg-[var(--surface-secondary)]/30">
-                  <td className="px-4 py-3 align-top font-mono text-xs font-semibold text-[var(--accent-light)]">
+                  <td className="whitespace-nowrap px-3.5 py-2.5 align-top font-mono text-xs font-semibold text-[var(--accent-light)]">
                     {item.reqKey}
                   </td>
-                  <td className="px-4 py-3 align-top text-xs text-[var(--muted)]">
-                    {item.module || <span className="opacity-40">—</span>}
+                  <td className="px-3.5 py-2.5 align-top text-xs text-[var(--foreground)]">
+                    {item.module || <span className="text-[var(--muted)] opacity-40">—</span>}
                   </td>
-                  <td className="px-4 py-3 align-top">
+                  <td className="px-3.5 py-2.5 align-top">
                     <div className="font-medium text-[var(--foreground)]">{item.title}</div>
                     {item.description && (
                       <p className="mt-0.5 line-clamp-2 text-xs text-[var(--muted)]">
@@ -404,22 +410,22 @@ export default function ManualRequirementsPanel({
                       </p>
                     )}
                   </td>
-                  <td className="px-4 py-3 align-top text-xs text-[var(--muted)]">
+                  <td className="px-3.5 py-2.5 align-top text-xs text-[var(--muted)]">
                     {item.sourceDoc || <span className="opacity-40">—</span>}
                   </td>
-                  <td className="px-4 py-3 align-top">
+                  <td className="whitespace-nowrap px-3.5 py-2.5 align-top">
                     <span className={`text-xs font-medium ${priorityColor(item.priority)}`}>
                       {item.priority}
                     </span>
                   </td>
-                  <td className="px-4 py-3 align-top">
+                  <td className="whitespace-nowrap px-3.5 py-2.5 align-top">
                     <span
                       className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${statusBadgeTone(item.status)}`}
                     >
                       {item.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3 align-top">
+                  <td className="px-3.5 py-2.5 align-top">
                     <div className="flex flex-wrap items-center gap-1.5">
                       {item.linkedTestCases.map((tc) => (
                         <span
@@ -453,7 +459,7 @@ export default function ManualRequirementsPanel({
                       </button>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-right align-top">
+                  <td className="whitespace-nowrap px-3.5 py-2.5 text-right align-top">
                     <div className="inline-flex items-center gap-1">
                       <button
                         type="button"
@@ -689,4 +695,6 @@ export default function ManualRequirementsPanel({
       )}
     </div>
   );
-}
+});
+
+export default ManualRequirementsPanel;

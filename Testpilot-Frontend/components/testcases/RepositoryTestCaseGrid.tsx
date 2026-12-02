@@ -1333,6 +1333,9 @@ export function RepositoryTestCaseGrid({
                     const displayVal = getFieldTextValue(tc, field);
                     const isMono = field === "externalId";
                     const isTitle = field === "title";
+                    const isLongStepOrExpected =
+                      (field === "steps" || field === "expectedResult") && displayVal.length > 260;
+                    const previewVal = isLongStepOrExpected ? `${displayVal.slice(0, 260)}…` : displayVal;
 
                     return (
                       <td
@@ -1349,7 +1352,7 @@ export function RepositoryTestCaseGrid({
                             ? "font-mono text-[11.5px] text-[var(--foreground)]"
                             : isTitle
                               ? "font-medium text-[var(--foreground)]"
-                              : "text-[12px] text-[var(--muted)]"
+                              : "text-[12px] text-[var(--foreground)]"
                         } ${cellRingClass(colIdx)}`}
                       >
                         {isEditingThis ? (
@@ -1403,6 +1406,11 @@ export function RepositoryTestCaseGrid({
                           )
                         ) : (
                           <span
+                            title={
+                              isLongStepOrExpected
+                                ? `${displayVal.length} chars — double-click to view/edit full text`
+                                : undefined
+                            }
                             className={`${textDisplayClass} ${
                               looksLikeJson(displayVal)
                                 ? "max-h-[140px] overflow-y-auto font-mono text-[11px] leading-relaxed"
@@ -1411,7 +1419,7 @@ export function RepositoryTestCaseGrid({
                                   : ""
                             }`}
                           >
-                            {displayVal || <span className="opacity-30">—</span>}
+                            {previewVal || <span className="opacity-30">—</span>}
                           </span>
                         )}
                       </td>

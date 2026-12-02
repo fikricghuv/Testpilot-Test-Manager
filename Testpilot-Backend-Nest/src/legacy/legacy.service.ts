@@ -14411,6 +14411,316 @@ export class LegacyService implements OnModuleInit {
     return `REQ-${String(maxNum + 1).padStart(3, "0")}`;
   }
 
+  private static readonly DOCUMENT_CHECKLIST_TEMPLATES: Record<
+    string,
+    Array<{
+      docName: string;
+      category: string;
+      picName: string;
+      isMandatory: boolean;
+      notes: string;
+    }>
+  > = {
+    new_project: [
+      // A. Perencanaan
+      { docName: "Izin Prinsip", category: "A. Perencanaan", picName: "Product Owner", isMandatory: true, notes: "" },
+      { docName: "Perjanjian Kerja Sama External", category: "A. Perencanaan", picName: "Product", isMandatory: false, notes: "" },
+      { docName: "Project Charter", category: "A. Perencanaan", picName: "Product Owner", isMandatory: true, notes: "" },
+      { docName: "Business Requirement System", category: "A. Perencanaan", picName: "Product Owner", isMandatory: true, notes: "" },
+      { docName: "Feasibility Study", category: "A. Perencanaan", picName: "Product Owner", isMandatory: true, notes: "" },
+      { docName: "Form Request", category: "A. Perencanaan", picName: "Product Owner / Business Analyst", isMandatory: true, notes: "" },
+      // B. Requirement
+      { docName: "Timeline Jira", category: "B. Requirement", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Business Requirement Document", category: "B. Requirement", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Non Functional Requirement", category: "B. Requirement", picName: "Development Team", isMandatory: true, notes: "" },
+      { docName: "Risk Register", category: "B. Requirement", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Use Case Diagram", category: "B. Requirement", picName: "Developer", isMandatory: true, notes: "" },
+      { docName: "Data Pembanding (Department Data)", category: "B. Requirement", picName: "Product Owner", isMandatory: true, notes: "" },
+      // C. Desain Teknis
+      { docName: "Entity Flow Diagram", category: "C. Desain Teknis", picName: "Developer", isMandatory: true, notes: "" },
+      { docName: "Data Flow Diagram", category: "C. Desain Teknis", picName: "Developer", isMandatory: true, notes: "" },
+      { docName: "Data Arsitektur (Department Data)", category: "C. Desain Teknis", picName: "Developer", isMandatory: true, notes: "" },
+      { docName: "Data Dictionary", category: "C. Desain Teknis", picName: "Developer", isMandatory: true, notes: "" },
+      { docName: "Specification API", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      // D. Development Internal
+      { docName: "Hasil Unit Test", category: "D. Development Internal", picName: "Developer", isMandatory: true, notes: "" },
+      { docName: "Hasil Code Review", category: "D. Development Internal", picName: "Developer", isMandatory: true, notes: "" },
+      { docName: "Change Log Document", category: "D. Development Internal", picName: "Developer", isMandatory: true, notes: "" },
+      // E. Perencanaan Test (QA)
+      { docName: "Plan Test", category: "E. Perencanaan Test (QA)", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Scenario Test", category: "E. Perencanaan Test (QA)", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      // F. Eksekusi Test
+      { docName: "Hasil Smoke Testing", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil SIT (Third Party Integration)", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: false, notes: "" },
+      { docName: "Hasil Internal Testing", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil Performance Test", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: false, notes: "" },
+      { docName: "Hasil Security Test", category: "F. Eksekusi Test", picName: "Security", isMandatory: true, notes: "" },
+      { docName: "Hasil Regression Test", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Show Progress", category: "F. Eksekusi Test", picName: "Business Analyst", isMandatory: false, notes: "" },
+      // G. UAT & Sign-off
+      { docName: "Hasil User Acceptance Test", category: "G. UAT & Sign-off", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil Summary Report Testing", category: "G. UAT & Sign-off", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara User Acceptance Test", category: "G. UAT & Sign-off", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Risk Review", category: "G. UAT & Sign-off", picName: "CRM", isMandatory: true, notes: "" },
+      { docName: "User Manual", category: "G. UAT & Sign-off", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "RoPA", category: "G. UAT & Sign-off", picName: "Product Owner", isMandatory: false, notes: "" },
+      { docName: "Juklak & Juknis", category: "G. UAT & Sign-off", picName: "Product Owner", isMandatory: false, notes: "" },
+      // H. Deployment & Governance
+      { docName: "Release Readiness (Internal)", category: "H. Deployment & Governance", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Tabletop", category: "H. Deployment & Governance", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Komite Deploy", category: "H. Deployment & Governance", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Deployment Dan Hasil Deployment Testing", category: "H. Deployment & Governance", picName: "CRM", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Serah Terima Aplikasi", category: "H. Deployment & Governance", picName: "Business Analyst", isMandatory: true, notes: "" }
+    ],
+    cr_trd: [
+      // A. Perencanaan
+      { docName: "Izin Prinsip", category: "A. Perencanaan", picName: "Product Owner", isMandatory: false, notes: "" },
+      { docName: "Perjanjian Kerja Sama External", category: "A. Perencanaan", picName: "Product", isMandatory: false, notes: "" },
+      { docName: "Form Technical Requirement Document", category: "A. Perencanaan", picName: "Product Owner", isMandatory: true, notes: "" },
+      { docName: "Form Change Request", category: "A. Perencanaan", picName: "Product Owner", isMandatory: true, notes: "" },
+      { docName: "Form Request", category: "A. Perencanaan", picName: "Product Owner / Business Analyst", isMandatory: true, notes: "" },
+      // B. Requirement
+      { docName: "Timeline Jira", category: "B. Requirement", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Business Requirement Document", category: "B. Requirement", picName: "Business Analyst", isMandatory: false, notes: "" },
+      { docName: "Non Functional Requirement", category: "B. Requirement", picName: "Development Team", isMandatory: false, notes: "" },
+      { docName: "Risk Register", category: "B. Requirement", picName: "Business Analyst", isMandatory: false, notes: "" },
+      { docName: "Use Case Diagram", category: "B. Requirement", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Data Pembanding (Department Data)", category: "B. Requirement", picName: "Product Owner", isMandatory: false, notes: "" },
+      // C. Desain Teknis
+      { docName: "Entity Flow Diagram", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Data Flow Diagram", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Data Arsitektur (Department Data)", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Data Dictionary", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Specification API", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      // D. Development Internal
+      { docName: "Hasil Unit Test", category: "D. Development Internal", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Hasil Code Review", category: "D. Development Internal", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Change Log Document", category: "D. Development Internal", picName: "Developer", isMandatory: true, notes: "" },
+      // E. Perencanaan Test (QA)
+      { docName: "Plan Test", category: "E. Perencanaan Test (QA)", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Scenario Test", category: "E. Perencanaan Test (QA)", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      // F. Eksekusi Test
+      { docName: "Hasil Smoke Testing", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil SIT (Third Party Integration)", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: false, notes: "" },
+      { docName: "Hasil Internal Testing", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil Performance Test", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: false, notes: "" },
+      { docName: "Hasil Security Test", category: "F. Eksekusi Test", picName: "Security", isMandatory: false, notes: "" },
+      { docName: "Hasil Regression Test", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: false, notes: "" },
+      { docName: "Berita Acara Show Progress", category: "F. Eksekusi Test", picName: "Business Analyst", isMandatory: false, notes: "" },
+      // G. UAT & Sign-off
+      { docName: "Hasil User Acceptance Test", category: "G. UAT & Sign-off", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil Summary Report Testing", category: "G. UAT & Sign-off", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara User Acceptance Test", category: "G. UAT & Sign-off", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Risk Review", category: "G. UAT & Sign-off", picName: "CRM", isMandatory: false, notes: "" },
+      { docName: "User Manual", category: "G. UAT & Sign-off", picName: "Business Analyst", isMandatory: false, notes: "" },
+      { docName: "RoPA", category: "G. UAT & Sign-off", picName: "Product Owner", isMandatory: false, notes: "" },
+      { docName: "Juklak & Juknis", category: "G. UAT & Sign-off", picName: "Product Owner", isMandatory: false, notes: "" },
+      // H. Deployment & Governance
+      { docName: "Release Readiness (Internal)", category: "H. Deployment & Governance", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Tabletop", category: "H. Deployment & Governance", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Komite Deploy", category: "H. Deployment & Governance", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Deployment Dan Hasil Deployment Testing", category: "H. Deployment & Governance", picName: "CRM", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Serah Terima Aplikasi", category: "H. Deployment & Governance", picName: "Business Analyst", isMandatory: false, notes: "" }
+    ],
+    adhoc_hotfix: [
+      // A. Perencanaan
+      { docName: "Form Request", category: "A. Perencanaan", picName: "Product Owner / Business Analyst", isMandatory: true, notes: "" },
+      // B. Requirement
+      { docName: "Timeline Jira", category: "B. Requirement", picName: "Business Analyst", isMandatory: false, notes: "" },
+      { docName: "Data Pembanding (Department Data)", category: "B. Requirement", picName: "Product Owner", isMandatory: false, notes: "" },
+      // G. UAT & Sign-off
+      { docName: "Hasil Summary Report Testing", category: "G. UAT & Sign-off", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "RoPA", category: "G. UAT & Sign-off", picName: "Product Owner", isMandatory: false, notes: "" }
+    ],
+    external_app: [
+      // A. Perencanaan
+      { docName: "Izin Prinsip", category: "A. Perencanaan", picName: "Product Owner", isMandatory: true, notes: "" },
+      { docName: "Perjanjian Kerja Sama External", category: "A. Perencanaan", picName: "Product", isMandatory: true, notes: "" },
+      { docName: "Project Charter", category: "A. Perencanaan", picName: "Product Owner", isMandatory: true, notes: "" },
+      { docName: "Business Requirement System", category: "A. Perencanaan", picName: "Product Owner", isMandatory: false, notes: "" },
+      { docName: "Feasibility Study", category: "A. Perencanaan", picName: "Product Owner", isMandatory: false, notes: "" },
+      { docName: "Form Request", category: "A. Perencanaan", picName: "Product Owner / Business Analyst", isMandatory: true, notes: "" },
+      // B. Requirement
+      { docName: "Timeline Jira", category: "B. Requirement", picName: "Business Analyst", isMandatory: false, notes: "" },
+      { docName: "Business Requirement Document", category: "B. Requirement", picName: "Business Analyst", isMandatory: false, notes: "" },
+      { docName: "Non Functional Requirement", category: "B. Requirement", picName: "Development Team", isMandatory: true, notes: "" },
+      { docName: "Risk Register", category: "B. Requirement", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Use Case Diagram", category: "B. Requirement", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Data Pembanding (Department Data)", category: "B. Requirement", picName: "Product Owner", isMandatory: false, notes: "" },
+      // C. Desain Teknis
+      { docName: "Entity Flow Diagram", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Data Flow Diagram", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Data Arsitektur (Department Data)", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Data Dictionary", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Specification API", category: "C. Desain Teknis", picName: "Developer", isMandatory: false, notes: "" },
+      // D. Development Internal
+      { docName: "Hasil Unit Test", category: "D. Development Internal", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Hasil Code Review", category: "D. Development Internal", picName: "Developer", isMandatory: false, notes: "" },
+      { docName: "Change Log Document", category: "D. Development Internal", picName: "Developer", isMandatory: false, notes: "" },
+      // E. Perencanaan Test (QA)
+      { docName: "Plan Test", category: "E. Perencanaan Test (QA)", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Scenario Test", category: "E. Perencanaan Test (QA)", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      // F. Eksekusi Test
+      { docName: "Hasil Smoke Testing", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil SIT (Third Party Integration)", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil Internal Testing", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil Performance Test", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil Security Test", category: "F. Eksekusi Test", picName: "Security", isMandatory: true, notes: "" },
+      { docName: "Hasil Regression Test", category: "F. Eksekusi Test", picName: "Quality Assurance", isMandatory: false, notes: "" },
+      { docName: "Berita Acara Show Progress", category: "F. Eksekusi Test", picName: "Business Analyst", isMandatory: false, notes: "" },
+      // G. UAT & Sign-off
+      { docName: "Hasil User Acceptance Test", category: "G. UAT & Sign-off", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Hasil Summary Report Testing", category: "G. UAT & Sign-off", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara User Acceptance Test", category: "G. UAT & Sign-off", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Risk Review", category: "G. UAT & Sign-off", picName: "CRM", isMandatory: true, notes: "" },
+      { docName: "User Manual", category: "G. UAT & Sign-off", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "RoPA", category: "G. UAT & Sign-off", picName: "Product Owner", isMandatory: false, notes: "" },
+      { docName: "Juklak & Juknis", category: "G. UAT & Sign-off", picName: "Product Owner", isMandatory: true, notes: "" },
+      // H. Deployment & Governance
+      { docName: "Release Readiness (Internal)", category: "H. Deployment & Governance", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Tabletop", category: "H. Deployment & Governance", picName: "Quality Assurance", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Komite Deploy", category: "H. Deployment & Governance", picName: "Business Analyst", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Deployment Dan Hasil Deployment Testing", category: "H. Deployment & Governance", picName: "CRM", isMandatory: true, notes: "" },
+      { docName: "Berita Acara Serah Terima Aplikasi", category: "H. Deployment & Governance", picName: "Business Analyst", isMandatory: true, notes: "" }
+    ]
+  };
+
+  async listDocumentChecklist(projectId: string, userId: string | null | undefined) {
+    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    const res = await this.db.query(
+      `SELECT dc.*, u.name AS checked_by_name
+       FROM project_document_checklists dc
+       LEFT JOIN users u ON u.id = dc.checked_by
+       WHERE dc.project_id = $1 AND dc.deleted_at IS NULL
+       ORDER BY dc.position ASC, dc.created_at ASC`,
+      [projectId]
+    );
+    return { list: res.rows.map(toCamel) };
+  }
+
+  async createDocumentChecklistItem(projectId: string, userId: string | null | undefined, body: Body) {
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
+    const docName = String(body.docName ?? "").trim();
+    if (!docName) throw new BadRequestException("Document name is required.");
+    const category = String(body.category || "QA").trim() || "QA";
+    const isMandatory = body.isMandatory !== false;
+    const status = String(body.status || "Pending").trim() || "Pending";
+    const picName = String(body.picName || "").trim();
+    const docUrl = String(body.docUrl || "").trim();
+    const notes = String(body.notes || "").trim();
+    const isReady = status === "Ready";
+
+    const posRes = await this.db.query<{ next_pos: number }>(
+      `SELECT COALESCE(MAX(position), 0)::int + 1 AS next_pos FROM project_document_checklists WHERE project_id = $1 AND deleted_at IS NULL`,
+      [projectId]
+    );
+    const position = posRes.rows[0]?.next_pos ?? 1;
+
+    const res = await this.db.query(
+      `INSERT INTO project_document_checklists
+       (project_id, doc_name, category, is_mandatory, status, pic_name, doc_url, notes, checked_by, checked_at, position, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       RETURNING *`,
+      [
+        projectId,
+        docName,
+        category,
+        isMandatory,
+        status,
+        picName,
+        docUrl,
+        notes,
+        isReady ? uid : null,
+        isReady ? new Date() : null,
+        position,
+        uid
+      ]
+    );
+    return toCamel(res.rows[0]);
+  }
+
+  async seedDefaultDocumentChecklist(projectId: string, userId: string | null | undefined, scope?: string) {
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
+    const scopeKey = scope && LegacyService.DOCUMENT_CHECKLIST_TEMPLATES[scope] ? scope : "new_project";
+    const templateItems = LegacyService.DOCUMENT_CHECKLIST_TEMPLATES[scopeKey];
+
+    const existingRes = await this.db.query<{ doc_name: string; position: number }>(
+      `SELECT doc_name, position FROM project_document_checklists WHERE project_id = $1 AND deleted_at IS NULL`,
+      [projectId]
+    );
+    const existingNames = new Set(existingRes.rows.map((r) => r.doc_name.trim().toLowerCase()));
+    let nextPos = existingRes.rows.reduce((max, r) => Math.max(max, r.position || 0), 0) + 1;
+
+    let added = 0;
+    for (const item of templateItems) {
+      if (existingNames.has(item.docName.toLowerCase())) continue;
+      await this.db.query(
+        `INSERT INTO project_document_checklists
+         (project_id, doc_name, category, is_mandatory, status, pic_name, notes, position, created_by)
+         VALUES ($1, $2, $3, $4, 'Pending', $5, $6, $7, $8)`,
+        [projectId, item.docName, item.category, item.isMandatory, item.picName, item.notes, nextPos++, uid]
+      );
+      added += 1;
+    }
+    return { added };
+  }
+
+  async updateDocumentChecklistItem(projectId: string, itemId: string, userId: string | null | undefined, body: Body) {
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
+    if (!isUuid(itemId)) throw new BadRequestException("Invalid checklist item id.");
+
+    const existing = await this.db.query(
+      `SELECT * FROM project_document_checklists WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+      [itemId, projectId]
+    );
+    if (!existing.rows.length) throw new NotFoundException("Checklist item not found.");
+    const cur = existing.rows[0];
+
+    const docName = body.docName !== undefined ? String(body.docName).trim() : cur.doc_name;
+    if (!docName) throw new BadRequestException("Document name is required.");
+    const category = body.category !== undefined ? String(body.category).trim() || "QA" : cur.category;
+    const isMandatory = body.isMandatory !== undefined ? Boolean(body.isMandatory) : cur.is_mandatory;
+    const status = body.status !== undefined ? String(body.status).trim() || "Pending" : cur.status;
+    const picName = body.picName !== undefined ? String(body.picName).trim() : cur.pic_name;
+    const docUrl = body.docUrl !== undefined ? String(body.docUrl).trim() : cur.doc_url;
+    const notes = body.notes !== undefined ? String(body.notes).trim() : cur.notes;
+
+    let checkedBy = cur.checked_by;
+    let checkedAt = cur.checked_at;
+    if (body.status !== undefined) {
+      if (status === "Ready") {
+        checkedBy = uid;
+        checkedAt = new Date();
+      } else {
+        checkedBy = null;
+        checkedAt = null;
+      }
+    }
+
+    const res = await this.db.query(
+      `UPDATE project_document_checklists
+       SET doc_name = $3, category = $4, is_mandatory = $5, status = $6,
+           pic_name = $7, doc_url = $8, notes = $9, checked_by = $10, checked_at = $11, updated_at = now()
+       WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL
+       RETURNING *`,
+      [itemId, projectId, docName, category, isMandatory, status, picName, docUrl, notes, checkedBy, checkedAt]
+    );
+    return toCamel(res.rows[0]);
+  }
+
+  async deleteDocumentChecklistItem(projectId: string, itemId: string, userId: string | null | undefined) {
+    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    if (!isUuid(itemId)) throw new BadRequestException("Invalid checklist item id.");
+    await this.db.query(
+      `UPDATE project_document_checklists SET deleted_at = now(), updated_at = now() WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+      [itemId, projectId]
+    );
+    return { ok: true };
+  }
+
   async listManualRequirements(projectId: string, userId: string | null | undefined, query: Body = {}) {
     await this.requireProjectAccess(this.requireUser(userId), projectId);
     const filters = ["mr.project_id = $1", "mr.deleted_at IS NULL"];

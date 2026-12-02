@@ -47,6 +47,12 @@ import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { DonutChart, TrendLineChart } from "@/components/reports/charts";
 import { HttpTimingsBreakdown, K6TimeSeriesChart } from "@/components/performance/K6Charts";
 import { LoadProfileEditor, type LoadProfileValue } from "@/components/performance/LoadProfileEditor";
+import {
+  PerformanceHeadersEditor,
+  headersRecordToRows,
+  headerRowsToRecord,
+  type HeaderRow,
+} from "@/components/performance/PerformanceHeadersEditor";
 
 function statusTone(status: PerformanceRunStatus): "neutral" | "info" | "success" | "error" | "warning" {
   switch (status) {
@@ -144,6 +150,7 @@ export default function PerformanceTestDetailPage() {
   });
   const [p95ThresholdMs, setP95ThresholdMs] = useState("500");
   const [errorRateThresholdPct, setErrorRateThresholdPct] = useState("1");
+  const [headerRows, setHeaderRows] = useState<HeaderRow[]>([]);
   const [requestBody, setRequestBody] = useState("");
   const [flowSteps, setFlowSteps] = useState<PerformanceFlowStep[]>([]);
   const [deleteStepIdx, setDeleteStepIdx] = useState<number | null>(null);
@@ -177,6 +184,7 @@ export default function PerformanceTestDetailPage() {
           ? String(record.builderConfig.errorRateThresholdPct)
           : ""
       );
+      setHeaderRows(headersRecordToRows(record.builderConfig.headers));
       setRequestBody(record.builderConfig.body ?? "");
     }
     if (record.flowConfig) {
@@ -308,6 +316,7 @@ export default function PerformanceTestDetailPage() {
             ? {
                 targetUrl: targetUrl.trim(),
                 method,
+                headers: headerRowsToRecord(headerRows),
                 loadProfile: loadConfig.loadProfile,
                 vus: loadConfig.vus,
                 durationSec: loadConfig.durationSec,
@@ -1258,6 +1267,8 @@ export default function PerformanceTestDetailPage() {
                       />
                     </Field>
                   </div>
+
+                  <PerformanceHeadersEditor rows={headerRows} onChange={setHeaderRows} />
 
                   {method !== "GET" && method !== "DELETE" ? (
                     <Field>

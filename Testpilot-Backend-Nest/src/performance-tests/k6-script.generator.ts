@@ -1,6 +1,12 @@
 import { BadRequestException } from "@nestjs/common";
 import * as net from "node:net";
-import { MAX_DURATION_SEC, MAX_TARGET_RPS, MAX_VUS, PERFORMANCE_HTTP_METHODS } from "./performance-tests.constants";
+import {
+  K6_HTTP_REQUEST_TIMEOUT,
+  MAX_DURATION_SEC,
+  MAX_TARGET_RPS,
+  MAX_VUS,
+  PERFORMANCE_HTTP_METHODS
+} from "./performance-tests.constants";
 import type {
   K6CustomMetricSummary,
   K6SummaryData,
@@ -303,15 +309,21 @@ export function normalizeBuilderConfig(raw: PerformanceBuilderConfig): Performan
 /**
  * Generates an executable Grafana k6 JavaScript test script from a validated builder config.
  */
+function buildK6RequestParams(headers?: Record<string, string>): { timeout: string; headers?: Record<string, string> } {
+  const hasHeaders = headers && Object.keys(headers).length > 0;
+  return hasHeaders
+    ? { headers, timeout: K6_HTTP_REQUEST_TIMEOUT }
+    : { timeout: K6_HTTP_REQUEST_TIMEOUT };
+}
+
 export function generateK6Script(config: PerformanceBuilderConfig): string {
   const optionsObj = buildK6Options(config);
 
-  const headersEntries = Object.entries(config.headers ?? {});
-  const hasHeaders = headersEntries.length > 0;
   const hasBody = config.body !== null && config.body !== undefined && config.body !== "";
   const methodFn = config.method.toLowerCase();
   const expectedStatus = config.expectedStatus ?? 200;
   const sleepSec = config.sleepSec ?? 1;
+  const paramsObj = buildK6RequestParams(config.headers);
 
   const lines: string[] = [
     `import http from "k6/http";`,
@@ -331,23 +343,13 @@ export function generateK6Script(config: PerformanceBuilderConfig): string {
     `  const url = ${JSON.stringify(config.targetUrl)};`
   ];
 
-  if (hasHeaders) {
-    lines.push(`  const params = { headers: ${JSON.stringify(config.headers)} };`);
-  }
+  lines.push(`  const params = ${JSON.stringify(paramsObj)};`);
 
   if (config.method === "GET" || config.method === "DELETE") {
-    lines.push(
-      hasHeaders
-        ? `  const res = http.${methodFn}(url, params);`
-        : `  const res = http.${methodFn}(url);`
-    );
+    lines.push(`  const res = http.${methodFn}(url, params);`);
   } else {
     const bodyArg = hasBody ? JSON.stringify(config.body) : "null";
-    lines.push(
-      hasHeaders
-        ? `  const res = http.${methodFn}(url, ${bodyArg}, params);`
-        : `  const res = http.${methodFn}(url, ${bodyArg});`
-    );
+    lines.push(`  const res = http.${methodFn}(url, ${bodyArg}, params);`);
   }
 
   lines.push(
@@ -635,28 +637,18 @@ export function generateK6FlowScript(config: PerformanceFlowConfig): string {
   enabledSteps.forEach((step, idx) => {
     const stepLabel = step.name || `Step ${idx + 1}`;
     const methodFn = step.method.toLowerCase();
-    const hasHeaders = step.headers && Object.keys(step.headers).length > 0;
     const expectedStatus = step.expectedStatus ?? 200;
+    const paramsObj = buildK6RequestParams(step.headers);
 
     lines.push(`  group(${JSON.stringify(stepLabel)}, function () {`);
     lines.push(`    const url = ${JSON.stringify(step.url)};`);
-    if (hasHeaders) {
-      lines.push(`    const params = { headers: ${JSON.stringify(step.headers)} };`);
-    }
+    lines.push(`    const params = ${JSON.stringify(paramsObj)};`);
 
     if (step.method === "GET" || step.method === "DELETE") {
-      lines.push(
-        hasHeaders
-          ? `    const res = http.${methodFn}(url, params);`
-          : `    const res = http.${methodFn}(url);`
-      );
+      lines.push(`    const res = http.${methodFn}(url, params);`);
     } else {
       const bodyArg = step.body ? JSON.stringify(step.body) : "null";
-      lines.push(
-        hasHeaders
-          ? `    const res = http.${methodFn}(url, ${bodyArg}, params);`
-          : `    const res = http.${methodFn}(url, ${bodyArg});`
-      );
+      lines.push(`    const res = http.${methodFn}(url, ${bodyArg}, params);`);
     }
 
     lines.push(

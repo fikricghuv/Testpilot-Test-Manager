@@ -48,6 +48,11 @@ import {
   Textarea,
 } from "@/components/ui";
 import { Breadcrumbs, ListWorkspaceLayout, PageHeader } from "@/components/workflows";
+import {
+  PerformanceHeadersEditor,
+  headerRowsToRecord,
+  type HeaderRow,
+} from "@/components/performance/PerformanceHeadersEditor";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 
 const DEFAULT_K6_SCRIPT = `import http from "k6/http";
@@ -137,6 +142,8 @@ export default function PerformanceTestsPage() {
   const [durationSec, setDurationSec] = useState("15");
   const [p95ThresholdMs, setP95ThresholdMs] = useState("500");
   const [errorRateThresholdPct, setErrorRateThresholdPct] = useState("1");
+  const [headerRows, setHeaderRows] = useState<HeaderRow[]>([]);
+  const [requestBody, setRequestBody] = useState("");
   const [scriptContent, setScriptContent] = useState(DEFAULT_K6_SCRIPT);
 
   // Web Flow Recorder modal
@@ -220,6 +227,8 @@ export default function PerformanceTestsPage() {
             ? {
                 targetUrl: targetUrl.trim(),
                 method,
+                headers: headerRowsToRecord(headerRows),
+                body: method !== "GET" && method !== "DELETE" ? requestBody.trim() || null : null,
                 vus: Number(vus) || 10,
                 durationSec: Number(durationSec) || 15,
                 p95ThresholdMs: p95ThresholdMs ? Number(p95ThresholdMs) : null,
@@ -233,6 +242,8 @@ export default function PerformanceTestsPage() {
       setCreateOpen(false);
       setName("");
       setDescription("");
+      setHeaderRows([]);
+      setRequestBody("");
       router.push(`/projects/${projectId}/performance/${res.test.id}`);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to create performance test.");
@@ -848,9 +859,9 @@ export default function PerformanceTestsPage() {
                 </Field>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <Field>
-                  <FieldLabel>Virtual Users (1-100)</FieldLabel>
+              <div className="grid grid-cols-2 items-stretch gap-4 sm:grid-cols-4">
+                <Field className="flex flex-col justify-between">
+                  <FieldLabel className="text-[13px] leading-snug">Virtual Users (1-100)</FieldLabel>
                   <Input
                     type="number"
                     min={1}
@@ -859,8 +870,8 @@ export default function PerformanceTestsPage() {
                     onChange={(e) => setVus(e.target.value)}
                   />
                 </Field>
-                <Field>
-                  <FieldLabel>Duration (sec, 1-300)</FieldLabel>
+                <Field className="flex flex-col justify-between">
+                  <FieldLabel className="text-[13px] leading-snug">Duration (sec, 1-300)</FieldLabel>
                   <Input
                     type="number"
                     min={1}
@@ -869,8 +880,8 @@ export default function PerformanceTestsPage() {
                     onChange={(e) => setDurationSec(e.target.value)}
                   />
                 </Field>
-                <Field>
-                  <FieldLabel>p95 Threshold (ms)</FieldLabel>
+                <Field className="flex flex-col justify-between">
+                  <FieldLabel className="text-[13px] leading-snug">p95 Threshold (ms)</FieldLabel>
                   <Input
                     type="number"
                     min={1}
@@ -878,8 +889,8 @@ export default function PerformanceTestsPage() {
                     onChange={(e) => setP95ThresholdMs(e.target.value)}
                   />
                 </Field>
-                <Field>
-                  <FieldLabel>Max Error Rate (%)</FieldLabel>
+                <Field className="flex flex-col justify-between">
+                  <FieldLabel className="text-[13px] leading-snug">Max Error Rate (%)</FieldLabel>
                   <Input
                     type="number"
                     min={0}
@@ -890,6 +901,21 @@ export default function PerformanceTestsPage() {
                   />
                 </Field>
               </div>
+
+              <PerformanceHeadersEditor rows={headerRows} onChange={setHeaderRows} />
+
+              {method !== "GET" && method !== "DELETE" ? (
+                <Field>
+                  <FieldLabel>Request Body (JSON/text, optional)</FieldLabel>
+                  <Textarea
+                    rows={3}
+                    placeholder='{"key": "value"}'
+                    className="font-mono text-xs"
+                    value={requestBody}
+                    onChange={(e) => setRequestBody(e.target.value)}
+                  />
+                </Field>
+              ) : null}
             </div>
           ) : (
             <Field>

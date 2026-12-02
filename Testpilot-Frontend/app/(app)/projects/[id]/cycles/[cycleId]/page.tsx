@@ -411,6 +411,7 @@ export default function TestRunDetailPage() {
   const [runViewMode, setRunViewMode] = useState<"table" | "grid">(() =>
     readStoredValue("testpilot_run_view_mode") === "grid" ? "grid" : "table"
   );
+  const [isGridFullscreen, setIsGridFullscreen] = useState(false);
   const handleRunViewModeChange = useCallback((mode: "table" | "grid") => {
     setRunViewMode(mode);
     writeStoredValue("testpilot_run_view_mode", mode);
@@ -437,7 +438,7 @@ export default function TestRunDetailPage() {
   }, [cycleBugs]);
   const [executions, setExecutions] = useState<ExecutionItem[]>([]);
   const [scriptRuns, setScriptRuns] = useState<TestScriptRunRecord[]>([]);
-  const [reportFormat, setReportFormat] = useState<CycleReportFormat>("pdf");
+  const [reportFormat, setReportFormat] = useState<CycleReportFormat | "csv">("pdf");
   const [downloadingReport, setDownloadingReport] = useState(false);
   // Keyed by testcaseId because that is what the remove endpoints take.
   const [selectedRunCaseIds, setSelectedRunCaseIds] = useState<Set<string>>(new Set());
@@ -1235,52 +1236,10 @@ export default function TestRunDetailPage() {
         {topBarEndEl &&
           createPortal(
             <div className="flex flex-wrap items-center gap-2">
-              {isPlanning && (
-                <Button
-                  onClick={() => handleRunStatusChange("In Progress")}
-                  disabled={executions.length === 0}
-                  title={executions.length === 0 ? "Add test cases to start the run" : undefined}
-                >
-                  <IconPlayerPlay size={14} />
-                  Start Execution
-                </Button>
-              )}
-              {isInProgress && (
-                <Button
-                  onClick={() => handleRunStatusChange("Completed")}
-                  disabled={executions.length === 0}
-                  title={executions.length === 0 ? "Add test cases to complete the run" : undefined}
-                >
-                  <IconCircleCheck size={14} />
-                  Mark Completed
-                </Button>
-              )}
-              {isCompleted && (
-                <Button variant="secondary" onClick={() => handleRunStatusChange("In Progress")}>
-                  <IconRefresh size={14} />
-                  Reopen
-                </Button>
-              )}
-              {!isCompleted && (
-                <Button variant="secondary" onClick={openPicker}>
-                  <IconPlus size={14} />
-                  Add Test Cases
-                </Button>
-              )}
               <Button variant="secondary" onClick={() => setShowShare(true)}>
                 <IconShare size={14} />
                 Share
               </Button>
-              <a
-                href={`${API_BASE}/api/cycles/${cycleId}/export/csv`}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: "var(--ink-600)" }}
-                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium transition-colors hover:bg-[var(--ink-100)]"
-              >
-                <IconDownload size={13} stroke={1.75} />
-                Export CSV
-              </a>
             </div>,
             topBarEndEl,
           )}
@@ -1292,37 +1251,72 @@ export default function TestRunDetailPage() {
             <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[var(--foreground)]">{run.name}</h1>
             <StatusChip tone={runStatusToTone(run.status)}>{run.status}</StatusChip>
             {ownerName && <MemberAvatar name={ownerName} seed={run.ownerId} size={24} />}
-            {executions.length > 0 && (
-              <div className="ml-auto inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
-                <select
-                  value={reportFormat}
-                  onChange={(e) => setReportFormat(e.target.value as CycleReportFormat)}
-                  aria-label="Report format"
-                  className="h-8 bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              {executions.length > 0 && (
+                <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+                  <select
+                    value={reportFormat}
+                    onChange={(e) => setReportFormat(e.target.value as CycleReportFormat | "csv")}
+                    aria-label="Report format"
+                    className="h-8 bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
+                  >
+                    <option value="pdf">PDF Report (.pdf)</option>
+                    <option value="html">HTML Report (.html)</option>
+                    <option value="csv">CSV Export (.csv)</option>
+                    <option value="json">Playwright JSON (.json)</option>
+                    <option value="junit">JUnit XML (.xml)</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={downloadingReport}
+                    onClick={async () => {
+                      if (reportFormat === "csv") {
+                        window.open(`${API_BASE}/api/cycles/${cycleId}/export/csv`, "_blank", "noopener");
+                        return;
+                      }
+                      setDownloadingReport(true);
+                      try {
+                        await downloadCycleReport(projectId, cycleId, reportFormat);
+                      } finally {
+                        setDownloadingReport(false);
+                      }
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 border-l border-[var(--border)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-secondary)] disabled:opacity-50"
+                  >
+                    {downloadingReport ? <IconLoader2 size={13} className="animate-spin" /> : <IconDownload size={13} />}
+                    Download Report
+                  </button>
+                </div>
+              )}
+              {isPlanning && (
+                <Button
+                  size="sm"
+                  onClick={() => handleRunStatusChange("In Progress")}
+                  disabled={executions.length === 0}
+                  title={executions.length === 0 ? "Add test cases to start the run" : undefined}
                 >
-                  <option value="pdf">PDF Report (.pdf)</option>
-                  <option value="html">HTML Report (.html)</option>
-                  <option value="json">Playwright JSON (.json)</option>
-                  <option value="junit">JUnit XML (.xml)</option>
-                </select>
-                <button
-                  type="button"
-                  disabled={downloadingReport}
-                  onClick={async () => {
-                    setDownloadingReport(true);
-                    try {
-                      await downloadCycleReport(projectId, cycleId, reportFormat);
-                    } finally {
-                      setDownloadingReport(false);
-                    }
-                  }}
-                  className="inline-flex h-8 items-center gap-1.5 border-l border-[var(--border)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-secondary)] disabled:opacity-50"
+                  <IconPlayerPlay size={14} />
+                  Start Execution
+                </Button>
+              )}
+              {isInProgress && (
+                <Button
+                  size="sm"
+                  onClick={() => handleRunStatusChange("Completed")}
+                  disabled={executions.length === 0}
+                  title={executions.length === 0 ? "Add test cases to complete the run" : undefined}
                 >
-                  {downloadingReport ? <IconLoader2 size={13} className="animate-spin" /> : <IconDownload size={13} />}
-                  Download Report
-                </button>
-              </div>
-            )}
+                  <IconCircleCheck size={14} />
+                  Mark Completed
+                </Button>
+              )}
+              {isCompleted && (
+                <Button size="sm" variant="secondary" onClick={() => handleRunStatusChange("In Progress")}>
+                  <IconRefresh size={14} />
+                  Reopen
+                </Button>
+              )}
+            </div>
           </div>
           {run.description && <p className="mt-1 text-[13px] text-[var(--muted-soft)]">{run.description}</p>}
           {/*
@@ -1437,127 +1431,143 @@ export default function TestRunDetailPage() {
 
             {/* ───── Test Cases section ───── */}
             <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-          <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-5 py-3">
-            <h2 className="text-[15px] font-semibold text-[var(--foreground)]">Test Cases</h2>
-            <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] font-semibold text-[var(--muted)]">{executions.length}</span>
-
-            <div className="flex flex-wrap items-center gap-1">
-              {RUN_TABS.map((tab) => {
-                const active = activeTab === tab;
-                const count = tab === "All" ? 0 : tabCounts[tab] || 0;
-                const badge = tabBadgeStyle(tab);
-                return (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setActiveTab(tab)}
-                    className={`flex h-[30px] items-center gap-1.5 rounded-[6px] px-3 text-[12.5px] font-medium transition-colors ${
-                      active ? "bg-[var(--brand-soft)]" : "text-[var(--muted)] hover:bg-[var(--surface-secondary)]"
-                    }`}
-                    style={active ? { color: "var(--accent-light)" } : undefined}
-                  >
-                    {tab}
-                    {tab !== "All" && count > 0 && (
-                      <span className="rounded-full px-1.5 text-[10px]" style={{ background: badge.bg, color: badge.color }}>
-                        {count}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Select
-                aria-label="Filter by priority"
-                data-testid="run-filter-priority"
-                value={runFilterPriority}
-                onChange={(e) => setRunFilterPriority(e.target.value)}
-                className="!h-[30px] !w-auto rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-2 text-[12.5px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
-              >
-                <option value="">All priorities</option>
-                {runPriorityOptions.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </Select>
-              <Select
-                aria-label="Filter by type"
-                data-testid="run-filter-type"
-                value={runFilterType}
-                onChange={(e) => setRunFilterType(e.target.value)}
-                className="!h-[30px] !w-auto rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-2 text-[12.5px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
-              >
-                <option value="">All types</option>
-                {runTypeOptions.map((t) => (
-                  <option key={t} value={t}>{t}</option>
-                ))}
-              </Select>
-              <Select
-                aria-label="Filter by assignee"
-                data-testid="run-filter-assignee"
-                value={runFilterAssignee}
-                onChange={(e) => setRunFilterAssignee(e.target.value)}
-                className="!h-[30px] !w-auto rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-2 text-[12.5px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
-              >
-                <option value="">All assignees</option>
-                <option value="__unassigned__">Unassigned</option>
-                {members.map((m) => (
-                  <option key={m.userId} value={m.userId}>{m.name || m.email}</option>
-                ))}
-              </Select>
-              {activeRunFilterCount > 0 && (
-                <button
-                  type="button"
-                  data-testid="run-filter-clear"
-                  onClick={clearRunFilters}
-                  className="flex h-[30px] items-center gap-1 rounded-[6px] px-2 text-[12px] text-[var(--muted)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
-                >
-                  <IconX size={12} stroke={2} />
-                  Clear filters ({activeRunFilterCount})
-                </button>
-              )}
-            </div>
-
-            <div className="ml-auto flex items-center gap-2">
-              <div
-                className="inline-flex h-[30px] items-center rounded-[6px] border border-[var(--border)] bg-[var(--background)] p-0.5"
-                role="group"
-                aria-label="Run view mode"
-              >
-                <button
-                  type="button"
-                  onClick={() => handleRunViewModeChange("table")}
-                  className={`inline-flex h-[24px] items-center gap-1 rounded-[4px] px-2 text-[11.5px] font-medium transition-colors ${
-                    runViewMode === "table"
-                      ? "bg-[var(--brand-soft)] text-[var(--accent-light)]"
-                      : "text-[var(--muted)] hover:text-[var(--foreground)]"
-                  }`}
-                >
-                  <IconTable size={13} stroke={1.8} />
-                  Table
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRunViewModeChange("grid")}
-                  title="Spreadsheet Execution Grid (inline Actual Result & Ctrl+V screenshot)"
-                  className={`inline-flex h-[24px] items-center gap-1 rounded-[4px] px-2 text-[11.5px] font-medium transition-colors ${
-                    runViewMode === "grid"
-                      ? "bg-[var(--brand-soft)] text-[var(--accent-light)]"
-                      : "text-[var(--muted)] hover:text-[var(--foreground)]"
-                  }`}
-                >
-                  <IconLayoutGrid size={13} stroke={1.8} />
-                  Grid
-                </button>
+          <div className="border-b border-[var(--border)]">
+            {/* Row 1: Title + Search + View Switcher */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[15px] font-semibold text-[var(--foreground)]">Test Cases</h2>
+                <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--muted)]">
+                  {executions.length}
+                </span>
               </div>
-              <div className="relative">
-                <IconSearch size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted-soft)]" />
-                <input
-                  value={tableSearch}
-                  onChange={(e) => setTableSearch(e.target.value)}
-                  placeholder="Search test cases…"
-                  className="h-[30px] w-[220px] rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] pl-8 pr-3 text-[13px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
-                />
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <IconSearch size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted-soft)]" />
+                  <input
+                    value={tableSearch}
+                    onChange={(e) => setTableSearch(e.target.value)}
+                    placeholder="Search test cases…"
+                    className="h-8 w-[220px] rounded-[6px] border border-[var(--border)] bg-[var(--background)] pl-8 pr-3 text-[12.5px] text-[var(--foreground)] outline-none placeholder:text-[var(--muted-soft)] focus:border-[var(--brand-primary)] sm:w-[240px]"
+                  />
+                </div>
+                <div
+                  className="inline-flex h-8 items-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] p-0.5"
+                  role="group"
+                  aria-label="Run view mode"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleRunViewModeChange("table")}
+                    className={`inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-[4px] px-2.5 text-[11.5px] font-medium transition-colors ${
+                      runViewMode === "table"
+                        ? "bg-[var(--surface)] text-[var(--foreground)] shadow-sm"
+                        : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                    }`}
+                  >
+                    <IconTable size={13} stroke={1.8} />
+                    Table
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRunViewModeChange("grid")}
+                    title="Spreadsheet Execution Grid (inline Actual Result & Ctrl+V screenshot)"
+                    className={`inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-[4px] px-2.5 text-[11.5px] font-medium transition-colors ${
+                      runViewMode === "grid"
+                        ? "bg-[var(--surface)] text-[var(--foreground)] shadow-sm"
+                        : "text-[var(--muted)] hover:text-[var(--foreground)]"
+                    }`}
+                  >
+                    <IconLayoutGrid size={13} stroke={1.8} />
+                    Grid
+                  </button>
+                </div>
+                {!isCompleted && (
+                  <Button size="sm" variant="secondary" onClick={openPicker} className="!h-8">
+                    <IconPlus size={13} />
+                    Add Test Cases
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Row 2: Status Tabs + Attribute Filters */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--surface-secondary)]/40 px-5 py-2">
+              <div className="flex flex-wrap items-center gap-1">
+                {RUN_TABS.map((tab) => {
+                  const active = activeTab === tab;
+                  const count = tab === "All" ? 0 : tabCounts[tab] || 0;
+                  const badge = tabBadgeStyle(tab);
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setActiveTab(tab)}
+                      className={`flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-[12px] font-medium transition-colors ${
+                        active ? "bg-[var(--brand-soft)]" : "text-[var(--muted)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                      }`}
+                      style={active ? { color: "var(--accent-light)" } : undefined}
+                    >
+                      {tab}
+                      {tab !== "All" && count > 0 && (
+                        <span className="rounded-full px-1.5 text-[10px] tabular-nums" style={{ background: badge.bg, color: badge.color }}>
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  aria-label="Filter by priority"
+                  data-testid="run-filter-priority"
+                  value={runFilterPriority}
+                  onChange={(e) => setRunFilterPriority(e.target.value)}
+                  className="!h-7 !w-auto rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 text-[12px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
+                >
+                  <option value="">All priorities</option>
+                  {runPriorityOptions.map((p) => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Filter by type"
+                  data-testid="run-filter-type"
+                  value={runFilterType}
+                  onChange={(e) => setRunFilterType(e.target.value)}
+                  className="!h-7 !w-auto rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 text-[12px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
+                >
+                  <option value="">All types</option>
+                  {runTypeOptions.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Filter by assignee"
+                  data-testid="run-filter-assignee"
+                  value={runFilterAssignee}
+                  onChange={(e) => setRunFilterAssignee(e.target.value)}
+                  className="!h-7 !w-auto rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 text-[12px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
+                >
+                  <option value="">All assignees</option>
+                  <option value="__unassigned__">Unassigned</option>
+                  {members.map((m) => (
+                    <option key={m.userId} value={m.userId}>{m.name || m.email}</option>
+                  ))}
+                </Select>
+                {activeRunFilterCount > 0 && (
+                  <button
+                    type="button"
+                    data-testid="run-filter-clear"
+                    onClick={clearRunFilters}
+                    className="flex h-7 cursor-pointer items-center gap-1 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[11.5px] font-medium text-[var(--muted)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                  >
+                    <IconX size={12} stroke={2} />
+                    Clear ({activeRunFilterCount})
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -1616,7 +1626,7 @@ export default function TestRunDetailPage() {
             <CycleExecutionGrid
               projectId={projectId}
               cycleId={cycleId}
-              executions={pagedExecutions}
+              executions={isGridFullscreen ? filteredExecutions : pagedExecutions}
               isCompleted={isCompleted}
               statusSaving={statusSaving}
               linkedBugsByExecId={linkedBugsByExecId}
@@ -1635,6 +1645,8 @@ export default function TestRunDetailPage() {
               }}
               canReorder={!isCompleted && !runSort}
               onReorder={handleReorderExecutions}
+              isFullscreen={isGridFullscreen}
+              onFullscreenChange={setIsGridFullscreen}
             />
           ) : (
             <div className="overflow-x-auto">

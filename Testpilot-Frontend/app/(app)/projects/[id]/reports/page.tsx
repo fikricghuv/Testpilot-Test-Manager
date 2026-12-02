@@ -31,6 +31,12 @@ import {
   type SuiteNode,
   type CustomTag,
 } from "@/lib/api";
+import {
+  listProjectEvalRuns,
+  listProjectEvalDatasets,
+  type ProjectEvalRun,
+  type ProjectEvalDatasetItem,
+} from "@/lib/projectAiEvalApi";
 import { computePassRate } from "@/lib/executionMetrics";
 import { useTopBarSlots } from "@/components/TopBarSlots";
 import { PageLoader } from "@/components/ui";
@@ -42,6 +48,7 @@ import { OverviewTab } from "@/components/reports/OverviewTab";
 import { ExecutionReportTab } from "@/components/reports/ExecutionReportTab";
 import { TraceabilityTab } from "@/components/reports/TraceabilityTab";
 import { RepositoryTab } from "@/components/reports/RepositoryTab";
+import { AiEvalReportTab } from "@/components/reports/AiEvalReportTab";
 import { AIInsightsTab } from "@/components/reports/AIInsightsTab";
 import { TrendsTab } from "@/components/reports/TrendsTab";
 import { PerformanceReportTab } from "@/components/reports/PerformanceReportTab";
@@ -84,6 +91,7 @@ const REPORT_VIEW_LABELS: Record<ReportView, string> = {
   matrix: "Traceability Matrix",
   repository: "Repository",
   performance: "Performance",
+  ai_eval: "AI Eval",
   insights: "AI Insights",
   trends: "Trends",
 };
@@ -158,6 +166,11 @@ export default function ReportsPage() {
 
   // Performance report state
   const [perfRange, setPerfRange] = useState<PerformanceReportRange>("30d");
+
+  // AI Eval report state
+  const [aiEvalRuns, setAiEvalRuns] = useState<ProjectEvalRun[]>([]);
+  const [aiEvalDatasets, setAiEvalDatasets] = useState<ProjectEvalDatasetItem[]>([]);
+  const [aiEvalLoading, setAiEvalLoading] = useState(false);
   const [perfReport, setPerfReport] = useState<PerformanceProjectReport | null>(null);
   const [perfLoading, setPerfLoading] = useState(false);
 
@@ -251,6 +264,21 @@ export default function ReportsPage() {
       .catch(() => setPerfReport(null))
       .finally(() => setPerfLoading(false));
   }, [auth, projectId, activeView, perfRange]);
+
+  useEffect(() => {
+    if (!auth || activeView !== "ai_eval") return;
+    setAiEvalLoading(true);
+    Promise.all([listProjectEvalRuns(projectId), listProjectEvalDatasets(projectId)])
+      .then(([runsRes, datasetsRes]) => {
+        setAiEvalRuns(runsRes);
+        setAiEvalDatasets(datasetsRes);
+      })
+      .catch(() => {
+        setAiEvalRuns([]);
+        setAiEvalDatasets([]);
+      })
+      .finally(() => setAiEvalLoading(false));
+  }, [auth, projectId, activeView]);
 
   const loadExecReport = useCallback(() => {
     setExecLoading(true);
@@ -361,15 +389,17 @@ export default function ReportsPage() {
       ? { filterBy: execFilterBy, filterValue: execFilterValue }
       : undefined;
 
+  const exportView = activeView === "ai_eval" ? "overview" : activeView;
+
   const csvExportHref =
     activeView === "performance"
       ? getPerformanceProjectReportExportUrl(projectId, perfRange, "csv")
-      : getReportsExportUrl(projectId, activeView, "csv", exportParams);
+      : getReportsExportUrl(projectId, exportView === "performance" ? "overview" : exportView, "csv", exportParams);
 
   const xlsxExportHref =
     activeView === "performance"
       ? getPerformanceProjectReportExportUrl(projectId, perfRange, "xlsx")
-      : getReportsExportUrl(projectId, activeView, "xlsx", exportParams);
+      : getReportsExportUrl(projectId, exportView === "performance" ? "overview" : exportView, "xlsx", exportParams);
 
   if (!auth) {
     return <PageLoader variant="content" />;
@@ -535,6 +565,14 @@ export default function ReportsPage() {
                 loading={perfLoading}
                 range={perfRange}
                 onRangeChange={setPerfRange}
+              />
+            )}
+            {activeView === "ai_eval" && (
+              <AiEvalReportTab
+                projectId={projectId}
+                runs={aiEvalRuns}
+                datasets={aiEvalDatasets}
+                loading={aiEvalLoading}
               />
             )}
             {activeView === "insights" && <AIInsightsTab insights={insights} loading={insightsLoading} />}

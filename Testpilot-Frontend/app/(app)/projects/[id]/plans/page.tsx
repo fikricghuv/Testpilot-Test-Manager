@@ -24,6 +24,7 @@ import {
   EmptyStateBlock,
   PageLoader,
   ListPagination,
+  Select,
   useListPagination,
 } from "@/components/ui";
 import { PageHeader, ListWorkspaceLayout, Breadcrumbs } from "@/components/workflows";
@@ -34,7 +35,6 @@ import {
   IconArrowsSort,
   IconChevronDown,
   IconClipboardList,
-  IconFilter,
   IconLayoutGrid,
   IconList,
   IconSearch,
@@ -79,7 +79,7 @@ function PlanSortMenu({ sortBy, onSortChange }: { sortBy: SortBy; onSortChange: 
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
-        className="flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] text-[var(--muted)] transition-colors hover:border-[var(--brand-primary)]"
+        className="flex h-9 cursor-pointer items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] text-[var(--foreground)] transition-colors hover:border-[var(--brand-primary)]"
       >
         <IconArrowsSort size={14} stroke={1.75} className="text-[var(--muted-soft)]" />
         Sort: {currentLabel}
@@ -151,7 +151,6 @@ export default function PlansPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [statusFilterOpen, setStatusFilterOpen] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>("updated");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
@@ -398,33 +397,35 @@ export default function PlansPage() {
       ) : (
         <>
           {/* Stats row */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-center">
-              <div className="text-[16px] font-semibold leading-tight tracking-tight text-[var(--foreground)]">{plans.length}</div>
-              <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Total</div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex h-[54px] min-w-[76px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-center">
+              <div className="text-base font-semibold leading-tight tabular-nums text-[var(--foreground)]">{plans.length}</div>
+              <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Total</div>
             </div>
-            <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-center">
-              <div className="text-[16px] font-semibold leading-tight tracking-tight text-[var(--status-pass-text)]">{activeCount}</div>
-              <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Active</div>
+            <div className="flex h-[54px] min-w-[76px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-center">
+              <div className="text-base font-semibold leading-tight tabular-nums text-[var(--status-pass-text)]">{activeCount}</div>
+              <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Active</div>
             </div>
-            <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-center">
-              <div className="text-[16px] font-semibold leading-tight tracking-tight text-[var(--muted)]">{draftCount}</div>
-              <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Draft</div>
+            <div className="flex h-[54px] min-w-[76px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-center">
+              <div className="text-base font-semibold leading-tight tabular-nums text-[var(--muted)]">{draftCount}</div>
+              <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Draft</div>
             </div>
             <div className="flex-1" />
-            <div className="flex items-center gap-2 rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: "var(--status-pass-dot)" }} />
+            <div className="flex h-[54px] min-w-[148px] items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: "var(--status-pass-dot)" }} />
               <div>
-                <div className="text-[13px] font-semibold leading-tight text-[var(--foreground)]">{passRate !== null ? `${passRate}%` : "—"}</div>
-                <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Overall pass rate</div>
+                <div className="text-base font-semibold leading-tight tabular-nums text-[var(--foreground)]">
+                  {passRate !== null ? `${passRate}%` : "—"}
+                </div>
+                <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Overall pass rate</div>
               </div>
             </div>
           </div>
 
           {/* Toolbar */}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <label className="flex h-[30px] min-w-[200px] max-w-[280px] flex-1 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--muted-soft)] transition-colors focus-within:border-[var(--brand-primary)]">
-              <IconSearch size={13} stroke={1.75} className="shrink-0" />
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            <label className="flex h-9 min-w-[220px] max-w-[300px] flex-1 items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] text-[var(--muted-soft)] transition-colors focus-within:border-[var(--brand-primary)]">
+              <IconSearch size={14} stroke={1.75} className="shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
@@ -439,44 +440,40 @@ export default function PlansPage() {
                   aria-label="Clear search"
                   className="shrink-0 cursor-pointer rounded-full p-0.5 text-[var(--muted-soft)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
                 >
-                  <IconX size={12} stroke={2} />
+                  <IconX size={13} stroke={2} />
                 </button>
               )}
             </label>
-            <button
-              type="button"
-              onClick={() => setStatusFilterOpen((v) => !v)}
-              className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border px-3 text-[12px] font-medium transition-colors"
-              style={
-                statusFilter !== "all"
-                  ? { borderColor: "var(--brand-primary)", color: "var(--accent-light)", background: "var(--brand-soft)" }
-                  : { borderColor: "var(--border)", color: "var(--muted)", background: "var(--surface)" }
-              }
-            >
-              <IconFilter size={13} stroke={1.75} />
-              Status
-              {statusFilter !== "all" && (
-                <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[9px] font-semibold text-white">1</span>
-              )}
-            </button>
+            <div className="w-36 shrink-0">
+              <Select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                className="text-[13px]"
+              >
+                <option value="all">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="draft">Draft</option>
+              </Select>
+            </div>
             <PlanSortMenu sortBy={sortBy} onSortChange={setSortBy} />
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="flex h-[30px] shrink-0 items-center rounded-[6px] border border-[var(--border)] px-3 text-[12px] font-medium text-[var(--muted)] hover:bg-[var(--surface-secondary)]"
+                className="flex h-9 shrink-0 cursor-pointer items-center rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 text-[12.5px] font-medium text-[var(--muted)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
               >
                 Clear all
               </button>
             )}
             <div className="flex-1" />
-            <div className="flex items-center gap-0.5 rounded-[6px] bg-[var(--surface-secondary)] p-[3px]">
+            <div className="flex h-9 items-center gap-0.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface-secondary)] p-[3px]">
               <button
                 type="button"
                 onClick={() => handleViewModeChange("grid")}
                 aria-label="Grid view"
                 aria-pressed={viewMode === "grid"}
-                className="flex h-[26px] w-7 cursor-pointer items-center justify-center rounded-[4px] transition-colors"
+                className="flex h-[28px] w-7 cursor-pointer items-center justify-center rounded-[4px] transition-colors"
                 style={{ background: viewMode === "grid" ? "var(--surface)" : "transparent", color: viewMode === "grid" ? "var(--brand-primary)" : "var(--muted-soft)" }}
               >
                 <IconLayoutGrid size={15} stroke={1.75} />
@@ -486,34 +483,13 @@ export default function PlansPage() {
                 onClick={() => handleViewModeChange("list")}
                 aria-label="List view"
                 aria-pressed={viewMode === "list"}
-                className="flex h-[26px] w-7 cursor-pointer items-center justify-center rounded-[4px] transition-colors"
+                className="flex h-[28px] w-7 cursor-pointer items-center justify-center rounded-[4px] transition-colors"
                 style={{ background: viewMode === "list" ? "var(--surface)" : "transparent", color: viewMode === "list" ? "var(--brand-primary)" : "var(--muted-soft)" }}
               >
                 <IconList size={15} stroke={1.75} />
               </button>
             </div>
           </div>
-
-          {/* Status filter chips */}
-          {statusFilterOpen && (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {(["all", "active", "draft"] as StatusFilter[]).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setStatusFilter(option)}
-                  className="cursor-pointer rounded-full border px-3 py-[3px] text-[11.5px] font-medium capitalize transition-colors"
-                  style={
-                    statusFilter === option
-                      ? { borderColor: "var(--brand-primary)", color: "var(--accent-light)", background: "var(--brand-soft)" }
-                      : { borderColor: "var(--border)", color: "var(--muted)" }
-                  }
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          )}
 
           {/* Plan cards */}
           {filteredPlans.length === 0 ? (
@@ -545,6 +521,7 @@ export default function PlansPage() {
                   ownerName={plan.ownerId ? ownerNames[plan.ownerId] ?? null : null}
                   canManage={canManagePlans}
                   onDelete={handleDelete}
+                  variant={viewMode}
                 />
               ))}
             </div>

@@ -2392,6 +2392,48 @@ export class LegacyController {
     return this.legacy.unlinkManualRequirementTestCase(projectId, requirementId, testcaseId, req.userId);
   }
 
+  @Get("/api/projects/:projectId/document-checklist")
+  listDocumentChecklist(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
+    return this.legacy.listDocumentChecklist(projectId, req.userId);
+  }
+
+  @Post("/api/projects/:projectId/document-checklist")
+  createDocumentChecklistItem(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.legacy.createDocumentChecklistItem(projectId, req.userId, body);
+  }
+
+  @Post("/api/projects/:projectId/document-checklist/seed-defaults")
+  seedDefaultDocumentChecklist(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Body() body: Record<string, any> = {}
+  ) {
+    return this.legacy.seedDefaultDocumentChecklist(projectId, req.userId, body?.scope);
+  }
+
+  @Patch("/api/projects/:projectId/document-checklist/:itemId")
+  updateDocumentChecklistItem(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("itemId") itemId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.legacy.updateDocumentChecklistItem(projectId, itemId, req.userId, body);
+  }
+
+  @Delete("/api/projects/:projectId/document-checklist/:itemId")
+  deleteDocumentChecklistItem(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("itemId") itemId: string
+  ) {
+    return this.legacy.deleteDocumentChecklistItem(projectId, itemId, req.userId);
+  }
+
   @Get("/api/projects/:projectId/activity")
   activity(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Query() query: Record<string, any>) {
     return this.legacy.listActivityForUser(req.userId, projectId, query);

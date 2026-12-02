@@ -121,11 +121,94 @@ type PlanCardProps = {
   ownerName: string | null;
   canManage: boolean;
   onDelete: (plan: PlanListItem) => void;
+  variant?: "grid" | "list";
 };
 
-export function PlanCard({ plan, projectId, ownerName, canManage, onDelete }: PlanCardProps) {
+export function PlanCard({ plan, projectId, ownerName, canManage, onDelete, variant = "grid" }: PlanCardProps) {
   const status = planStatus(plan);
   const detailHref = `/projects/${projectId}/plans/${plan.id}`;
+
+  if (variant === "list") {
+    const pct = computePassRate({ passed: plan.passed, failed: plan.failed, blocked: plan.blocked });
+    const total = plan.passed + plan.failed + plan.blocked;
+    const width = (n: number) => `${total ? (n / total) * 100 : 0}%`;
+
+    return (
+      <Card className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3 transition-colors hover:border-[var(--border-strong)]">
+        <div className="min-w-[220px] flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={detailHref} className="truncate text-[14px] font-semibold text-[var(--foreground)] hover:text-[var(--accent-light)]">
+              {plan.name}
+            </Link>
+            <PlanStatusBadge status={status} />
+            {plan.targetRelease && (
+              <span className="inline-flex shrink-0 items-center rounded-full bg-[var(--ai-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--ai-primary)]">
+                {plan.targetRelease}
+              </span>
+            )}
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[var(--muted-soft)]">
+            <DateRangeSummary startDate={plan.startDate} dueDate={plan.dueDate} dueState={plan.dueState} />
+            <span className="flex items-center gap-1 text-[var(--muted)]">
+              <IconPlayerPlay size={12} stroke={1.75} className="text-[var(--muted-soft)]" />
+              <span className="font-mono text-[var(--foreground)]">{plan.runCount}</span> runs
+            </span>
+            <span className="flex items-center gap-1">
+              <IconClock size={12} stroke={1.75} />
+              {formatLastRun(plan.lastRunAt)}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <div className="w-40 shrink-0">
+            <div className="mb-1 flex items-center justify-between text-[11px]">
+              <span className="text-[var(--muted-soft)]">
+                {plan.passed}P · {plan.failed}F{plan.blocked > 0 ? ` · ${plan.blocked}B` : ""}
+              </span>
+              <span className="font-mono font-semibold" style={{ color: pct !== null ? passRateColor(pct) : "var(--muted-soft)" }}>
+                {pct !== null ? `${pct}%` : "No runs"}
+              </span>
+            </div>
+            <div className="flex h-[5px] gap-0.5 overflow-hidden rounded-full bg-[var(--surface-secondary)]">
+              {plan.passed > 0 && <div className="h-full" style={{ width: width(plan.passed), background: "var(--status-pass-dot)" }} />}
+              {plan.failed > 0 && <div className="h-full" style={{ width: width(plan.failed), background: "var(--status-fail-dot)" }} />}
+              {plan.blocked > 0 && <div className="h-full" style={{ width: width(plan.blocked), background: "var(--status-blocked-dot)" }} />}
+            </div>
+          </div>
+
+          {ownerName && <OwnerAvatar name={ownerName} seed={plan.ownerId} />}
+
+          <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+            <Link
+              href={detailHref}
+              title="Open plan"
+              className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--accent-light)]"
+            >
+              <IconPlayerPlay size={13} stroke={1.75} />
+            </Link>
+            <Link
+              href={detailHref}
+              title="Edit plan"
+              className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--accent-light)]"
+            >
+              <IconPencil size={13} stroke={1.75} />
+            </Link>
+            {canManage && (
+              <button
+                type="button"
+                title="Delete plan"
+                onClick={() => onDelete(plan)}
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] transition-colors hover:border-[var(--error)] hover:text-[var(--error-foreground)]"
+              >
+                <IconTrash size={13} stroke={1.75} />
+              </button>
+            )}
+          </div>
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <Card className="group relative flex h-full flex-col p-5 transition-colors hover:border-[var(--border-strong)]">

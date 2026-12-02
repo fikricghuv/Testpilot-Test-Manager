@@ -7,12 +7,13 @@ import {
   IconDatabase,
   IconActivity,
   IconBolt,
+  IconSparkles,
   IconTrendingUp,
   IconFileExport,
   IconTableExport,
 } from "@tabler/icons-react";
 
-export type ReportView = "overview" | "execution" | "matrix" | "repository" | "performance" | "insights" | "trends";
+export type ReportView = "overview" | "execution" | "matrix" | "repository" | "performance" | "ai_eval" | "insights" | "trends";
 
 type NavItem = {
   id: ReportView;
@@ -26,6 +27,7 @@ const REPORT_ITEMS: NavItem[] = [
   { id: "matrix", label: "Traceability", icon: IconTable },
   { id: "repository", label: "Repository", icon: IconDatabase },
   { id: "performance", label: "Performance", icon: IconBolt },
+  { id: "ai_eval", label: "AI Eval", icon: IconSparkles },
 ];
 
 function NavRow({

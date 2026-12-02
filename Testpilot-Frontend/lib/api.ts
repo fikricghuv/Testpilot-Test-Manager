@@ -5870,3 +5870,90 @@ export function getPerformanceProjectReportExportUrl(
 ): string {
   return `${API_BASE}/api/projects/${projectId}/performance-tests/report/export/${format}?range=${encodeURIComponent(range)}`;
 }
+
+
+// ── Document Checklist (Pre-Deploy Committee Readiness) ──
+export type DocumentChecklistStatus = "Pending" | "In Progress" | "Ready" | "Not Applicable";
+
+export interface DocumentChecklistItem {
+  id: string;
+  projectId: string;
+  docName: string;
+  category: string;
+  isMandatory: boolean;
+  status: DocumentChecklistStatus;
+  picName: string;
+  docUrl: string;
+  notes: string;
+  checkedBy: string | null;
+  checkedByName?: string | null;
+  checkedAt: string | null;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function listDocumentChecklist(
+  projectId: string
+): Promise<{ list: DocumentChecklistItem[] }> {
+  return api(`/api/projects/${encodeURIComponent(projectId)}/document-checklist`);
+}
+
+export async function createDocumentChecklistItem(
+  projectId: string,
+  data: {
+    docName: string;
+    category?: string;
+    isMandatory?: boolean;
+    status?: DocumentChecklistStatus;
+    picName?: string;
+    docUrl?: string;
+    notes?: string;
+  }
+): Promise<DocumentChecklistItem> {
+  return api(`/api/projects/${encodeURIComponent(projectId)}/document-checklist`, {
+    method: "POST",
+    body: data,
+  });
+}
+
+export type DocumentChecklistScope = "new_project" | "cr_trd" | "adhoc_hotfix" | "external_app";
+
+export async function seedDefaultDocumentChecklist(
+  projectId: string,
+  scope: DocumentChecklistScope = "new_project"
+): Promise<{ added: number }> {
+  return api(`/api/projects/${encodeURIComponent(projectId)}/document-checklist/seed-defaults`, {
+    method: "POST",
+    body: { scope },
+  });
+}
+
+export async function updateDocumentChecklistItem(
+  projectId: string,
+  itemId: string,
+  data: {
+    docName?: string;
+    category?: string;
+    isMandatory?: boolean;
+    status?: DocumentChecklistStatus;
+    picName?: string;
+    docUrl?: string;
+    notes?: string;
+  }
+): Promise<DocumentChecklistItem> {
+  return api(
+    `/api/projects/${encodeURIComponent(projectId)}/document-checklist/${encodeURIComponent(itemId)}`,
+    { method: "PATCH", body: data }
+  );
+}
+
+export async function deleteDocumentChecklistItem(
+  projectId: string,
+  itemId: string
+): Promise<{ ok: boolean }> {
+  return api(
+    `/api/projects/${encodeURIComponent(projectId)}/document-checklist/${encodeURIComponent(itemId)}`,
+    { method: "DELETE" }
+  );
+}

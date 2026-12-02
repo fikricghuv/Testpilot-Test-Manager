@@ -64,6 +64,7 @@ const projectNavSections: Array<{ section: string; items: NavItemConfig[] }> = [
       { href: "performance", label: "Performance", icon: "activity" },
       { href: "ai-eval", label: "AI Eval", icon: "sparkles" },
       { href: "bugs", label: "Bugs", icon: "bug" },
+      { href: "document-checklist", label: "Doc Checklist", icon: "clipboard" },
       { href: "reports", label: "Insights", icon: "chart" },
     ],
   },
