@@ -55,6 +55,7 @@ import {
   listBugs,
   removeBugLink,
   getCycleScriptRuns,
+  runCycleScripts,
   downloadCycleReport,
   type CycleReportFormat,
   type TestRunDetail,
@@ -62,6 +63,7 @@ import {
   type TestCaseListItem,
   type SuiteNode,
   type BugItem,
+  type TestScriptBrowser,
   type TestScriptRunRecord,
 } from "@/lib/api";
 import { computePassRate, computeExecutionProgress } from "@/lib/executionMetrics";
@@ -438,6 +440,11 @@ export default function TestRunDetailPage() {
   }, [cycleBugs]);
   const [executions, setExecutions] = useState<ExecutionItem[]>([]);
   const [scriptRuns, setScriptRuns] = useState<TestScriptRunRecord[]>([]);
+  const [runnableTestcaseIds, setRunnableTestcaseIds] = useState<string[]>([]);
+  const [automationBrowser, setAutomationBrowser] = useState<TestScriptBrowser>("chromium");
+  const [runningAutomation, setRunningAutomation] = useState(false);
+  const [automationError, setAutomationError] = useState<string | null>(null);
+  const runnableTestcaseSet = useMemo(() => new Set(runnableTestcaseIds), [runnableTestcaseIds]);
   const [reportFormat, setReportFormat] = useState<CycleReportFormat | "csv">("pdf");
   const [downloadingReport, setDownloadingReport] = useState(false);
   // Keyed by testcaseId because that is what the remove endpoints take.
@@ -531,13 +538,14 @@ export default function TestRunDetailPage() {
     Promise.all([
       getTestRun(cycleId),
       listCycleExecutions(cycleId),
-      getCycleScriptRuns(projectId, cycleId).catch(() => ({ runs: [] })),
+      getCycleScriptRuns(projectId, cycleId).catch(() => ({ runs: [], runnableTestcaseIds: [] })),
       listBugs(projectId, { cycleId }).catch(() => [] as BugItem[]),
     ])
       .then(([r, e, sr, bugs]) => {
         setRun(r);
         setExecutions(e);
         setScriptRuns(sr.runs ?? []);
+        setRunnableTestcaseIds(sr.runnableTestcaseIds ?? []);
         setCycleBugs(bugs);
         setShareEnabled(r.shareEnabled ?? false);
         setShareToken(r.shareToken ?? null);
@@ -560,13 +568,14 @@ export default function TestRunDetailPage() {
       Promise.all([
         getTestRun(cycleId),
         listCycleExecutions(cycleId),
-        getCycleScriptRuns(projectId, cycleId).catch(() => ({ runs: [] })),
+        getCycleScriptRuns(projectId, cycleId).catch(() => ({ runs: [], runnableTestcaseIds: [] })),
       ])
         .then(([r, e, sr]) => {
           if (cancelled) return;
           setRun(r);
           setExecutions(e);
           setScriptRuns(sr.runs ?? []);
+          if (sr.runnableTestcaseIds) setRunnableTestcaseIds(sr.runnableTestcaseIds);
         })
         .catch(() => undefined);
     }, 2000);
@@ -583,6 +592,22 @@ export default function TestRunDetailPage() {
     }
     return map;
   }, [scriptRuns]);
+
+  async function handleRunAutomation(testcaseId?: string) {
+    setRunningAutomation(true);
+    setAutomationError(null);
+    try {
+      await runCycleScripts(projectId, cycleId, {
+        browser: automationBrowser,
+        ...(testcaseId ? { testcaseId } : {}),
+      });
+      load();
+    } catch (err) {
+      setAutomationError(err instanceof Error ? err.message : "Failed to start automation run.");
+    } finally {
+      setRunningAutomation(false);
+    }
+  }
 
   const { dialog: bugDialog, openBugDialogFor } = useLogBugDialog({
     projectId,
@@ -1288,6 +1313,38 @@ export default function TestRunDetailPage() {
                   </button>
                 </div>
               )}
+              {runnableTestcaseIds.length > 0 && (
+                <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+                  <select
+                    value={automationBrowser}
+                    onChange={(e) => setAutomationBrowser(e.target.value as TestScriptBrowser)}
+                    aria-label="Automation browser"
+                    className="h-8 bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
+                  >
+                    <option value="chromium">Chromium</option>
+                    <option value="firefox">Firefox</option>
+                    <option value="webkit">WebKit</option>
+                    <option value="all">All Browsers</option>
+                  </select>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleRunAutomation()}
+                    disabled={runningAutomation || hasActiveScriptRuns}
+                    className="rounded-none border-l border-[var(--border)]"
+                    title="Jalankan semua test case yang memiliki Playwright script"
+                  >
+                    {runningAutomation || hasActiveScriptRuns ? (
+                      <IconLoader2 size={14} className="animate-spin" />
+                    ) : (
+                      <IconPlayerPlay size={14} />
+                    )}
+                    {hasActiveScriptRuns
+                      ? "Running Automation..."
+                      : `Run Automation (${runnableTestcaseIds.length})`}
+                  </Button>
+                </div>
+              )}
               {isPlanning && (
                 <Button
                   size="sm"
@@ -1318,6 +1375,11 @@ export default function TestRunDetailPage() {
               )}
             </div>
           </div>
+          {automationError && (
+            <div className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+              {automationError}
+            </div>
+          )}
           {run.description && <p className="mt-1 text-[13px] text-[var(--muted-soft)]">{run.description}</p>}
           {/*
             * "Automated · github-actions · main · a1b2c3d · Build ↗" — renders nothing on a manual
@@ -1780,8 +1842,7 @@ export default function TestRunDetailPage() {
                             )}
                             {(() => {
                               const sr = scriptRunByExecutionId.get(e.id);
-                              if (!sr) return null;
-                              if (sr.status === "running") {
+                              if (sr?.status === "running") {
                                 return (
                                   <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--brand-primary)]/15 px-2 py-0.5 text-[10.5px] font-medium text-[var(--brand-primary)]">
                                     <IconLoader2 size={11} className="animate-spin" />
@@ -1789,11 +1850,28 @@ export default function TestRunDetailPage() {
                                   </span>
                                 );
                               }
-                              if (sr.status === "queued") {
+                              if (sr?.status === "queued") {
                                 return (
                                   <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[10.5px] text-[var(--muted)]">
                                     Queued
                                   </span>
+                                );
+                              }
+                              if (runnableTestcaseSet.has(e.testcaseId)) {
+                                return (
+                                  <button
+                                    type="button"
+                                    disabled={runningAutomation}
+                                    onClick={(ev) => {
+                                      ev.stopPropagation();
+                                      void handleRunAutomation(e.testcaseId);
+                                    }}
+                                    className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--foreground)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] disabled:opacity-50"
+                                    title="Jalankan script automation untuk test case ini"
+                                  >
+                                    <IconPlayerPlay size={10} />
+                                    Run Script
+                                  </button>
                                 );
                               }
                               return null;

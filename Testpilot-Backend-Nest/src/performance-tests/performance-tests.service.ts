@@ -373,7 +373,17 @@ export class PerformanceTestsService {
       ]
     );
 
-    return { test: mapTestRow(rows[0]) };
+    const created = mapTestRow(rows[0]);
+    void this.legacy.logProjectActivity(
+      projectId,
+      uid ?? null,
+      "created",
+      "performance_test",
+      created.id,
+      created.name,
+      { mode: created.mode }
+    );
+    return { test: created };
   }
 
   async getTest(
@@ -474,7 +484,17 @@ export class PerformanceTestsService {
       ]
     );
 
-    return { test: mapTestRow(rows[0]) };
+    const updated = mapTestRow(rows[0]);
+    void this.legacy.logProjectActivity(
+      projectId,
+      uid ?? null,
+      "updated",
+      "performance_test",
+      updated.id,
+      updated.name,
+      { mode: updated.mode }
+    );
+    return { test: updated };
   }
 
   async deleteTest(
@@ -486,19 +506,29 @@ export class PerformanceTestsService {
     this.assertUuid(testId, "performance test");
     const { uid } = await this.legacy.requireProjectAccess(userId, projectId);
 
-    const { rowCount } = await this.db.query(
+    const { rows: deletedRows } = await this.db.query<{ name: string }>(
       `
       UPDATE performance_tests
       SET deleted_at = now(), updated_by = $3, updated_at = now()
       WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL
+      RETURNING name
       `,
       [testId, projectId, uid ?? null]
     );
 
-    if (!rowCount) {
+    if (!deletedRows.length) {
       throw new NotFoundException("Performance test not found.");
     }
 
+    void this.legacy.logProjectActivity(
+      projectId,
+      uid ?? null,
+      "deleted",
+      "performance_test",
+      testId,
+      deletedRows[0].name,
+      {}
+    );
     return { deleted: true };
   }
 
@@ -554,6 +584,15 @@ export class PerformanceTestsService {
       });
     }
 
+    void this.legacy.logProjectActivity(
+      projectId,
+      uid ?? null,
+      "triggered_run",
+      "performance_test",
+      testId,
+      testRows[0].name,
+      { reason: `Started k6 run (${vus} VUs · ${durationSec}s)` }
+    );
     return { run };
   }
 

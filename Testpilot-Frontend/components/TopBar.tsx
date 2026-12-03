@@ -74,6 +74,8 @@ function resolveNotificationHref(n: AppNotification): string | null {
       return projectId && entityId ? `/projects/${projectId}/knowledge-base/documents/${entityId}` : null;
     case "bug":
       return projectId && entityId ? `/projects/${projectId}/bugs/${entityId}` : null;
+    case "release_readiness":
+      return `/projects/${id}/release-readiness`;
     default:
       return null;
   }
@@ -85,7 +87,7 @@ function resolveNotificationHref(n: AppNotification): string | null {
  * alone. Workspace-level types (members, integrations, projects list, invitations) belong to no
  * project and yield null.
  */
-const PROJECT_ID_ONLY_TYPES = new Set(["project", "project_members", "knowledge_base", "requirements", "zyra_chat", "zyra_task_board"]);
+const PROJECT_ID_ONLY_TYPES = new Set(["project", "project_members", "knowledge_base", "requirements", "zyra_chat", "zyra_task_board", "release_readiness"]);
 const PROJECT_PREFIXED_TYPES = new Set(["test_run", "test_plan", "project_integration", "testcase", "zyra_task", "knowledge_document", "bug"]);
 function notificationProjectId(n: AppNotification): string | null {
   const id = n.link_entity_id;

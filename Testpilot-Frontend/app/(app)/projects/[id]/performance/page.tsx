@@ -361,6 +361,49 @@ export default function PerformanceTestsPage() {
     }
   };
 
+  const projectSettings =
+    project?.settings && typeof project.settings === "object" && !Array.isArray(project.settings)
+      ? (project.settings as Record<string, unknown>)
+      : {};
+  const isPerformanceEnabled =
+    typeof projectSettings.enablePerformance === "boolean" ? projectSettings.enablePerformance : true;
+
+  if (!isPerformanceEnabled) {
+    return (
+      <ListWorkspaceLayout
+        header={
+          <PageHeader
+            breadcrumb={
+              <Breadcrumbs
+                items={[
+                  { label: typeof project?.name === "string" ? project.name : "Project", href: `/projects/${projectId}` },
+                  { label: "Performance" },
+                ]}
+              />
+            }
+            title="Performance"
+          />
+        }
+      >
+        <Card className="p-8 text-center space-y-3">
+          <h2 className="text-base font-semibold text-[var(--foreground)]">
+            Menu Performance tidak aktif di project ini
+          </h2>
+          <p className="text-sm text-[var(--muted)]">
+            Aktifkan modul <strong>Performance</strong> di Project Settings jika Anda ingin menggunakan fitur ini.
+          </p>
+          <div className="pt-1">
+            <Link href={`/projects/${projectId}/settings`}>
+              <Button variant="primary" size="sm">
+                Buka Project Settings
+              </Button>
+            </Link>
+          </div>
+        </Card>
+      </ListWorkspaceLayout>
+    );
+  }
+
   if (loading) {
     return <PageLoader label="Loading performance tests..." />;
   }
@@ -449,7 +492,11 @@ export default function PerformanceTestsPage() {
                   const run = test.latestRun;
                   const isActive = run?.status === "queued" || run?.status === "running" || runningIds[test.id];
                   return (
-                    <tr key={test.id} className="hover:bg-[var(--surface-secondary)]/50">
+                    <tr
+                      key={test.id}
+                      onClick={() => router.push(`/projects/${projectId}/performance/${test.id}`)}
+                      className="cursor-pointer transition-colors hover:bg-[var(--surface-secondary)]/50"
+                    >
                       <td className="px-4 py-3">
                         <Link
                           href={`/projects/${projectId}/performance/${test.id}`}
@@ -461,15 +508,22 @@ export default function PerformanceTestsPage() {
                           <p className="mt-0.5 line-clamp-1 text-xs text-[var(--muted)]">{test.description}</p>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3 text-xs text-[var(--muted)]">
-                        <span className="inline-block rounded bg-[var(--surface-secondary)] px-1.5 py-0.5 font-mono uppercase">
-                          {test.mode}
-                        </span>
-                        {test.builderConfig?.targetUrl ? (
-                          <span className="ml-2 font-mono">{test.builderConfig.targetUrl}</span>
-                        ) : test.flowConfig ? (
-                          <span className="ml-2">{test.flowConfig.steps.length} API steps</span>
-                        ) : null}
+                      <td className="max-w-[280px] px-4 py-3 text-xs text-[var(--muted)]">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-block shrink-0 rounded bg-[var(--surface-secondary)] px-1.5 py-0.5 font-mono uppercase">
+                            {test.mode}
+                          </span>
+                          {test.builderConfig?.targetUrl ? (
+                            <span
+                              className="min-w-0 flex-1 truncate font-mono"
+                              title={test.builderConfig.targetUrl}
+                            >
+                              {test.builderConfig.targetUrl}
+                            </span>
+                          ) : test.flowConfig ? (
+                            <span className="truncate">{test.flowConfig.steps.length} API steps</span>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-xs text-[var(--foreground)]">
                         {test.builderConfig
@@ -498,7 +552,7 @@ export default function PerformanceTestsPage() {
                           ? `${(run.errorRate * 100).toFixed(2)}%`
                           : "—"}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center gap-2">
                           <Button
                             size="sm"

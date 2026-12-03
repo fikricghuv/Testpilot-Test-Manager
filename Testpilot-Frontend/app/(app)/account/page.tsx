@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconPencil } from "@tabler/icons-react";
+import { IconPencil, IconTrash, IconUpload } from "@tabler/icons-react";
 import { changePassword, updateProfile } from "@/lib/api";
 import { Button, Card, Field, FieldError, FieldHint, FieldLabel, Input, Modal, PageLoader, PasswordInput, PhoneInput } from "@/components/ui";
 import {
@@ -26,6 +26,15 @@ export default function AccountPage() {
   const [lastName, setLastName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [hasPassword, setHasPassword] = useState(false);
+  const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
+  const [signatureDraft, setSignatureDraft] = useState<string | null>(null);
+  const [signatureSaving, setSignatureSaving] = useState(false);
+  const [signatureError, setSignatureError] = useState("");
+  const [signatureSuccess, setSignatureSuccess] = useState("");
+  const [sigTab, setSigTab] = useState<"upload" | "draw">("upload");
+  const sigCanvasRef = useRef<HTMLCanvasElement>(null);
+  const sigDrawingRef = useRef(false);
+  const sigHasStrokesRef = useRef(false);
 
   const [firstNameDraft, setFirstNameDraft] = useState("");
   const [lastNameDraft, setLastNameDraft] = useState("");
@@ -69,6 +78,9 @@ export default function AccountPage() {
     setMobileNumber((currentUser.mobileNumber ?? "").trim());
     setMobileNumberDraft((currentUser.mobileNumber ?? "").trim());
     setHasPassword(Boolean(currentUser.hasPassword));
+    const currentSig = currentUser.signatureDataUrl ?? null;
+    setSignatureDataUrl(currentSig);
+    setSignatureDraft(currentSig);
     setLoading(false);
   }, [router, currentUser]);
 
@@ -143,6 +155,119 @@ export default function AccountPage() {
       setProfileError(err instanceof Error ? err.message : "Failed to save profile");
     } finally {
       setProfileSaving(false);
+    }
+  }
+
+  function handleSignatureFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSignatureError("");
+    setSignatureSuccess("");
+    if (!["image/png", "image/jpeg", "image/jpg"].includes(file.type)) {
+      setSignatureError("Format file harus PNG atau JPG.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setSignatureError("Ukuran file maksimal 2 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setSignatureDraft(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function clearSigCanvas() {
+    const canvas = sigCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    sigHasStrokesRef.current = false;
+  }
+
+  function getCanvasCoords(e: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = sigCanvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  }
+
+  function handleSigPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = sigCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    canvas.setPointerCapture(e.pointerId);
+    const { x, y } = getCanvasCoords(e);
+    ctx.strokeStyle = "#111827";
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    sigDrawingRef.current = true;
+    sigHasStrokesRef.current = true;
+  }
+
+  function handleSigPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!sigDrawingRef.current) return;
+    const canvas = sigCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const { x, y } = getCanvasCoords(e);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  }
+
+  function handleSigPointerUp() {
+    if (!sigDrawingRef.current) return;
+    sigDrawingRef.current = false;
+    const canvas = sigCanvasRef.current;
+    if (canvas && sigHasStrokesRef.current) {
+      setSignatureDraft(canvas.toDataURL("image/png"));
+    }
+  }
+
+  async function handleSaveSignature() {
+    setSignatureError("");
+    setSignatureSuccess("");
+    setSignatureSaving(true);
+    try {
+      const updated = await updateProfile({ signatureDataUrl: signatureDraft });
+      const nextSig = updated.signatureDataUrl ?? null;
+      setSignatureDataUrl(nextSig);
+      setSignatureDraft(nextSig);
+      setSignatureSuccess(nextSig ? "Tanda tangan berhasil disimpan." : "Tanda tangan dihapus.");
+      refetchCurrentUser();
+    } catch (err) {
+      setSignatureError(err instanceof Error ? err.message : "Gagal menyimpan tanda tangan.");
+    } finally {
+      setSignatureSaving(false);
+    }
+  }
+
+  async function handleClearSavedSignature() {
+    setSignatureError("");
+    setSignatureSuccess("");
+    setSignatureSaving(true);
+    try {
+      await updateProfile({ signatureDataUrl: null });
+      setSignatureDataUrl(null);
+      setSignatureDraft(null);
+      clearSigCanvas();
+      setSignatureSuccess("Tanda tangan berhasil dihapus.");
+      refetchCurrentUser();
+    } catch (err) {
+      setSignatureError(err instanceof Error ? err.message : "Gagal menghapus tanda tangan.");
+    } finally {
+      setSignatureSaving(false);
     }
   }
 
@@ -413,6 +538,119 @@ export default function AccountPage() {
             </Button>
           </div>
         </form>
+      </Card>
+
+      <Card className="p-5 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--foreground)]">Tanda Tangan Digital (TTD)</h2>
+            <p className="mt-0.5 text-[12.5px] text-[var(--muted-soft)]">
+              Digunakan untuk auto-sign pada dokumen (Release Readiness, QA Test Plan, dll.) bersama Nama Lengkap Anda:{" "}
+              <strong className="text-[var(--foreground)]">
+                {[firstName, lastName].filter(Boolean).join(" ") || email || "—"}
+              </strong>
+            </p>
+          </div>
+          {signatureDataUrl && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleClearSavedSignature()}
+              disabled={signatureSaving}
+            >
+              <IconTrash size={14} />
+              Hapus TTD
+            </Button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 border-b border-[var(--border)] pb-2">
+          <button
+            type="button"
+            onClick={() => setSigTab("upload")}
+            className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+              sigTab === "upload"
+                ? "bg-[var(--brand-soft)] text-[var(--accent-light)]"
+                : "text-[var(--muted)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            Upload Gambar (PNG/JPG)
+          </button>
+          <button
+            type="button"
+            onClick={() => setSigTab("draw")}
+            className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${
+              sigTab === "draw"
+                ? "bg-[var(--brand-soft)] text-[var(--accent-light)]"
+                : "text-[var(--muted)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            Gambar di Canvas
+          </button>
+        </div>
+
+        {sigTab === "upload" ? (
+          <div className="space-y-3">
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface-secondary)]/40 px-4 py-5 text-center hover:border-[var(--brand-primary)]">
+              <IconUpload size={20} className="text-[var(--muted)]" />
+              <span className="text-[13px] font-medium text-[var(--foreground)]">
+                Pilih file PNG atau JPG (maks 2 MB, mendukung background transparan)
+              </span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg"
+                onChange={handleSignatureFileChange}
+                className="hidden"
+              />
+            </label>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-white">
+              <canvas
+                ref={sigCanvasRef}
+                width={520}
+                height={160}
+                onPointerDown={handleSigPointerDown}
+                onPointerMove={handleSigPointerMove}
+                onPointerUp={handleSigPointerUp}
+                onPointerLeave={handleSigPointerUp}
+                className="h-40 w-full touch-none cursor-crosshair"
+              />
+            </div>
+            <div className="flex justify-end">
+              <Button type="button" variant="secondary" size="sm" onClick={clearSigCanvas}>
+                Bersihkan Canvas
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {signatureDraft && (
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-[var(--muted)]">Preview TTD:</div>
+            <div className="flex h-24 items-center justify-center rounded-lg border border-[var(--border)] bg-white p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={signatureDraft} alt="Preview tanda tangan" className="max-h-20 max-w-full object-contain" />
+            </div>
+          </div>
+        )}
+
+        {signatureError && <FieldError>{signatureError}</FieldError>}
+        {signatureSuccess && !signatureError && (
+          <p className="text-[13px] text-[var(--success-foreground)]">{signatureSuccess}</p>
+        )}
+
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            onClick={() => void handleSaveSignature()}
+            disabled={signatureSaving || !signatureDraft || signatureDraft === signatureDataUrl}
+          >
+            {signatureSaving ? "Menyimpan…" : "Simpan TTD"}
+          </Button>
+        </div>
       </Card>
 
       <Modal

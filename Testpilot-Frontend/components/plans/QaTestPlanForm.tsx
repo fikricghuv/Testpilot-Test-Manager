@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { IconCheck, IconPlus, IconPrinter, IconTrash } from "@tabler/icons-react";
 import { Button, Input, Select, Textarea } from "@/components/ui";
+import type { DocumentSignatureWorkflow } from "@/lib/api";
+import DocumentSignaturePanel, { type SignatureSlotConfig } from "@/components/signatures/DocumentSignaturePanel";
 
 export type QaPlanKind = "Project Baru" | "Adhoc/CR" | "Hotfix";
 
@@ -188,9 +190,22 @@ function chk(checked: boolean, label: string): string {
   return `<span class="chk">${checked ? "&#9745;" : "&#9744;"} ${esc(label)}</span>`;
 }
 
-export function exportQaTestPlanPdf(data: QaTestPlanData) {
+export function exportQaTestPlanPdf(
+  data: QaTestPlanData,
+  workflow?: DocumentSignatureWorkflow | null
+) {
   const win = window.open("", "_blank", "width=980,height=900");
   if (!win) return;
+
+  const findSigned = (slotKey: string) =>
+    workflow?.steps.find((s) => s.slotKey === slotKey && s.status === "signed");
+  const sigMaker = findSigned("maker");
+  const sigRev1 = findSigned("reviewer1");
+  const sigRev2 = findSigned("reviewer2");
+  const renderSigImg = (sig?: { signatureDataUrl: string | null }) =>
+    sig?.signatureDataUrl
+      ? `<div class="sign-img-wrap"><img src="${sig.signatureDataUrl}" alt="TTD" /></div>`
+      : `<div class="sign-img-wrap"></div>`;
 
   const testingTypeOptions = [
     "Smoke",
@@ -245,8 +260,10 @@ export function exportQaTestPlanPdf(data: QaTestPlanData) {
     .sub-block { margin: 4px 0 2px 14px; }
     .sub-indent { margin: 2px 0 2px 24px; }
     .page-break { page-break-before: always; }
-    .sign-table td { text-align: center; padding: 8px 10px; height: 96px; vertical-align: top; }
-    .sign-role { font-weight: 700; margin-bottom: 44px; }
+    .sign-table td { text-align: center; padding: 8px 10px; height: 108px; vertical-align: middle; }
+    .sign-role { font-weight: 700; margin-bottom: 4px; }
+    .sign-img-wrap { width: 100%; height: 54px; display: flex; align-items: center; justify-content: center; margin: 4px 0; }
+    .sign-img-wrap img { max-height: 48px; max-width: 170px; object-fit: contain; display: block; margin: 0 auto; }
     .sign-name { font-weight: 700; }
     .sign-title { font-size: 9.5px; color: #374151; }
     .sev-crit { background: #dbeafe; font-weight: 700; color: #1e3a8a; text-align: center; }
@@ -465,17 +482,20 @@ export function exportQaTestPlanPdf(data: QaTestPlanData) {
     <tr>
       <td style="width:33.33%">
         <div class="sign-role">Pembuat,</div>
-        <div class="sign-name">${esc(data.signOff.makerName)}</div>
+        ${renderSigImg(sigMaker)}
+        <div class="sign-name">${esc(sigMaker?.signedName || data.signOff.makerName)}</div>
         <div class="sign-title">${esc(data.signOff.makerRole)}</div>
       </td>
       <td style="width:33.33%">
         <div class="sign-role">Mengetahui,</div>
-        <div class="sign-name">${esc(data.signOff.reviewer1Name)}</div>
+        ${renderSigImg(sigRev1)}
+        <div class="sign-name">${esc(sigRev1?.signedName || data.signOff.reviewer1Name)}</div>
         <div class="sign-title">${esc(data.signOff.reviewer1Role)}</div>
       </td>
       <td style="width:33.33%">
         <div class="sign-role">Mengetahui,</div>
-        <div class="sign-name">${esc(data.signOff.reviewer2Name)}</div>
+        ${renderSigImg(sigRev2)}
+        <div class="sign-name">${esc(sigRev2?.signedName || data.signOff.reviewer2Name)}</div>
         <div class="sign-title">${esc(data.signOff.reviewer2Role)}</div>
       </td>
     </tr>
@@ -484,11 +504,13 @@ export function exportQaTestPlanPdf(data: QaTestPlanData) {
     <tr>
       <td style="width:50%">
         <div class="sign-role">Disetujui,</div>
+        <div class="sign-img-wrap"></div>
         <div class="sign-name">${esc(data.signOff.approver1Name)}</div>
         <div class="sign-title">${esc(data.signOff.approver1Role)}</div>
       </td>
       <td style="width:50%">
         <div class="sign-role">Disetujui,</div>
+        <div class="sign-img-wrap"></div>
         <div class="sign-name">${esc(data.signOff.approver2Name)}</div>
         <div class="sign-title">${esc(data.signOff.approver2Role)}</div>
       </td>
@@ -500,8 +522,20 @@ export function exportQaTestPlanPdf(data: QaTestPlanData) {
   win.document.open();
   win.document.write(html);
   win.document.close();
-  win.focus();
-  setTimeout(() => win.print(), 250);
+  const imgs = Array.from(win.document.images);
+  Promise.all(
+    imgs.map((img) =>
+      img.complete
+        ? Promise.resolve()
+        : new Promise<void>((res) => {
+            img.onload = () => res();
+            img.onerror = () => res();
+          })
+    )
+  ).then(() => {
+    win.focus();
+    setTimeout(() => win.print(), 150);
+  });
 }
 
 const TESTING_TYPE_OPTIONS = [
@@ -546,14 +580,27 @@ export default function QaTestPlanForm({
   onSave,
   saving,
   saved,
+  projectId,
+  planId,
+  signatureWorkflow,
+  onSignatureWorkflowChange,
 }: {
   value: QaTestPlanData;
   onChange: (next: QaTestPlanData) => void;
   onSave: () => void;
   saving?: boolean;
   saved?: boolean;
+  projectId?: string;
+  planId?: string;
+  signatureWorkflow?: DocumentSignatureWorkflow | null;
+  onSignatureWorkflowChange?: (wf: DocumentSignatureWorkflow) => void;
 }) {
   const [activeSection, setActiveSection] = useState<"all" | "scope" | "schedule" | "signoff">("all");
+  const signatureSlots: SignatureSlotConfig[] = [
+    { slotKey: "maker", slotLabel: "Pembuat (Tester)", roleLabel: value.signOff.makerRole },
+    { slotKey: "reviewer1", slotLabel: "Mengetahui 1 (QA Lead)", roleLabel: value.signOff.reviewer1Role },
+    { slotKey: "reviewer2", slotLabel: "Mengetahui 2 (Dept Head)", roleLabel: value.signOff.reviewer2Role },
+  ];
 
   const updateScope = (patch: Partial<QaTestPlanData["scope"]>) =>
     onChange({ ...value, scope: { ...value.scope, ...patch } });
@@ -607,7 +654,7 @@ export default function QaTestPlanForm({
               <IconCheck size={13} /> Saved
             </span>
           )}
-          <Button type="button" variant="secondary" size="sm" onClick={() => exportQaTestPlanPdf(value)}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => exportQaTestPlanPdf(value, signatureWorkflow)}>
             <IconPrinter size={14} />
             Export PDF
           </Button>
@@ -1155,7 +1202,19 @@ export default function QaTestPlanForm({
 
       {/* SIGN-OFF */}
       {(activeSection === "all" || activeSection === "signoff") && (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+        <div className="space-y-4">
+          {projectId && planId && onSignatureWorkflowChange && (
+            <DocumentSignaturePanel
+              projectId={projectId}
+              docType="qa_test_plan"
+              docId={planId}
+              docTitle={`QA Test Plan - ${value.projectModuleName || "Test Plan"}`}
+              slots={signatureSlots}
+              workflow={signatureWorkflow ?? null}
+              onWorkflowChange={onSignatureWorkflowChange}
+            />
+          )}
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
             Sign-off &amp; Approval
           </h3>
@@ -1257,6 +1316,7 @@ export default function QaTestPlanForm({
               />
             </div>
           </div>
+        </div>
         </div>
       )}
     </div>

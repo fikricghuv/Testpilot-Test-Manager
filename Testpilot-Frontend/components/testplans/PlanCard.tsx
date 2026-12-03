@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   IconPencil,
   IconPlayerPlay,
@@ -125,6 +128,7 @@ type PlanCardProps = {
 };
 
 export function PlanCard({ plan, projectId, ownerName, canManage, onDelete, variant = "grid" }: PlanCardProps) {
+  const router = useRouter();
   const status = planStatus(plan);
   const detailHref = `/projects/${projectId}/plans/${plan.id}`;
 
@@ -134,7 +138,10 @@ export function PlanCard({ plan, projectId, ownerName, canManage, onDelete, vari
     const width = (n: number) => `${total ? (n / total) * 100 : 0}%`;
 
     return (
-      <Card className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3 transition-colors hover:border-[var(--border-strong)]">
+      <Card
+        onClick={() => router.push(detailHref)}
+        className="group flex cursor-pointer flex-wrap items-center justify-between gap-4 px-4 py-3 transition-colors hover:border-[var(--border-strong)]"
+      >
         <div className="min-w-[220px] flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Link href={detailHref} className="truncate text-[14px] font-semibold text-[var(--foreground)] hover:text-[var(--accent-light)]">
@@ -179,7 +186,10 @@ export function PlanCard({ plan, projectId, ownerName, canManage, onDelete, vari
 
           {ownerName && <OwnerAvatar name={ownerName} seed={plan.ownerId} />}
 
-          <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100"
+          >
             <Link
               href={detailHref}
               title="Open plan"
@@ -211,7 +221,10 @@ export function PlanCard({ plan, projectId, ownerName, canManage, onDelete, vari
   }
 
   return (
-    <Card className="group relative flex h-full flex-col p-5 transition-colors hover:border-[var(--border-strong)]">
+    <Card
+      onClick={() => router.push(detailHref)}
+      className="group relative flex h-full cursor-pointer flex-col p-5 transition-colors hover:border-[var(--border-strong)]"
+    >
       <div className="mb-3.5 flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +243,10 @@ export function PlanCard({ plan, projectId, ownerName, canManage, onDelete, vari
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100"
+        >
           <Link
             href={detailHref}
             title="Open plan"

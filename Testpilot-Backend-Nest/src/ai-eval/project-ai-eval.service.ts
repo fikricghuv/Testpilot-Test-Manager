@@ -296,6 +296,15 @@ export class ProjectAiEvalService {
       createdAt: new Date().toISOString()
     };
     writeAtomic(filePath, [target, ...list]);
+    void this.legacyService.logProjectActivity(
+      projectId,
+      userId ?? null,
+      "created",
+      "ai_eval",
+      target.targetId,
+      `Target: ${target.name}`,
+      {}
+    );
     return {
       ...target,
       headers: Object.fromEntries(Object.keys(target.headers).map((k) => [k, "***"]))
@@ -303,12 +312,24 @@ export class ProjectAiEvalService {
   }
 
   async deleteTarget(userId: string | null | undefined, projectId: string, targetId: string) {
-    await this.assertAccess(userId, projectId);
+    const { uid } = await this.assertAccess(userId, projectId);
     const filePath = path.join(this.projectDir(projectId), "targets.json");
     const list = readJson<ProjectAiTarget[]>(filePath, []);
+    const removed = list.find((t) => t.targetId === targetId);
     const next = list.filter((t) => t.targetId !== targetId);
     if (next.length === list.length) throw new NotFoundException("Target not found.");
     writeAtomic(filePath, next);
+    if (removed) {
+      void this.legacyService.logProjectActivity(
+        projectId,
+        uid ?? null,
+        "deleted",
+        "ai_eval",
+        targetId,
+        `Target: ${removed.name}`,
+        {}
+      );
+    }
     return { deleted: true };
   }
 
@@ -404,16 +425,37 @@ export class ProjectAiEvalService {
       createdAt: new Date().toISOString()
     };
     writeAtomic(filePath, [item, ...list]);
+    void this.legacyService.logProjectActivity(
+      projectId,
+      userId ?? null,
+      "created",
+      "ai_eval",
+      item.datasetId,
+      `Dataset: ${item.title}`,
+      { category: item.category, severity: item.severity }
+    );
     return item;
   }
 
   async deleteDatasetItem(userId: string | null | undefined, projectId: string, datasetId: string) {
-    await this.assertAccess(userId, projectId);
+    const { uid } = await this.assertAccess(userId, projectId);
     const filePath = path.join(this.projectDir(projectId), "datasets.json");
     const list = readJson<ProjectEvalDatasetItem[]>(filePath, []);
+    const removed = list.find((d) => d.datasetId === datasetId);
     const next = list.filter((d) => d.datasetId !== datasetId);
     if (next.length === list.length) throw new NotFoundException("Dataset item not found.");
     writeAtomic(filePath, next);
+    if (removed) {
+      void this.legacyService.logProjectActivity(
+        projectId,
+        uid ?? null,
+        "deleted",
+        "ai_eval",
+        datasetId,
+        `Dataset: ${removed.title}`,
+        {}
+      );
+    }
     return { deleted: true };
   }
 
@@ -612,6 +654,15 @@ export class ProjectAiEvalService {
     };
 
     writeAtomic(path.join(this.projectDir(projectId), "runs", `${runId}.json`), run);
+    void this.legacyService.logProjectActivity(
+      projectId,
+      userId ?? null,
+      "triggered_run",
+      "ai_eval",
+      runId,
+      `Eval Run (${target.name})`,
+      { reason: `Completed with ${passRatePercent}% pass rate (${passedCount}/${attempts.length} attempts)` }
+    );
     return run;
   }
 
@@ -625,7 +676,7 @@ export class ProjectAiEvalService {
       notes?: string;
     }
   ): Promise<ProjectEvalRun> {
-    await this.assertAccess(userId, projectId);
+    const { uid } = await this.assertAccess(userId, projectId);
     const runPath = path.join(this.projectDir(projectId), "runs", `${runId}.json`);
     if (!fs.existsSync(runPath)) throw new NotFoundException("Evaluation run not found.");
     const run = JSON.parse(fs.readFileSync(runPath, "utf8")) as ProjectEvalRun;
@@ -640,6 +691,15 @@ export class ProjectAiEvalService {
     };
 
     writeAtomic(runPath, run);
+    void this.legacyService.logProjectActivity(
+      projectId,
+      uid ?? null,
+      "reviewed",
+      "ai_eval",
+      runId,
+      `Eval Review (${run.targetName})`,
+      { reason: `Overall score: ${score.overallScorePercent ?? "—"}%` }
+    );
     return run;
   }
 }

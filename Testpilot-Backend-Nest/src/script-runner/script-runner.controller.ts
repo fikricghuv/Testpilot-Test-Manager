@@ -126,6 +126,16 @@ export class ScriptRunnerController {
     return this.scriptRunner.triggerSuiteRun(req.userId, projectId, suiteId, body || {});
   }
 
+  @Post("/api/projects/:projectId/cycles/:cycleId/script/run")
+  triggerCycleRun(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("cycleId") cycleId: string,
+    @Body() body: TriggerSuiteRunInput & { testcaseId?: string }
+  ) {
+    return this.scriptRunner.triggerCycleRun(req.userId, projectId, cycleId, body || {});
+  }
+
   @Get("/api/projects/:projectId/cycles/:cycleId/script-runs")
   getCycleScriptRuns(
     @Req() req: AuthenticatedRequest,

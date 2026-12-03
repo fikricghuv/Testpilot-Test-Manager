@@ -32,11 +32,15 @@ interface ActivityPageData {
 
 const TYPE_FILTERS = [
   { value: "", label: "All types" },
+  { value: "manual_requirement", label: "Requirements" },
   { value: "testcase", label: "Test cases" },
   { value: "suite", label: "Suites" },
   { value: "plan", label: "Test plans" },
   { value: "cycle", label: "Test runs" },
+  { value: "performance_test", label: "Performance tests" },
+  { value: "ai_eval", label: "AI Eval" },
   { value: "bug", label: "Bugs" },
+  { value: "document_checklist", label: "Document checklist" },
   { value: "knowledge_folder,knowledge_document,knowledge_file", label: "Knowledge base" },
   { value: "custom_field_definition", label: "Custom fields" },
 ] as const;
@@ -68,6 +72,8 @@ export default function ActivityPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [actorFilter, setActorFilter] = useState("");
   const [dateFilter, setDateFilter] = useState("");
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
 
@@ -88,13 +94,24 @@ export default function ActivityPage() {
         setLoadingMore(true);
       }
       try {
+        const sinceParam =
+          dateFilter === "custom"
+            ? customStartDate
+              ? new Date(`${customStartDate}T00:00:00`).toISOString()
+              : undefined
+            : sinceFor(dateFilter);
+        const untilParam =
+          dateFilter === "custom" && customEndDate
+            ? new Date(`${customEndDate}T23:59:59.999`).toISOString()
+            : undefined;
         const res = await listActivity(projectId, {
           limit: PAGE_SIZE,
           offset: currentOffset,
           entityType: typeFilter || undefined,
           actorId: actorFilter || undefined,
           search: search || undefined,
-          since: sinceFor(dateFilter),
+          since: sinceParam,
+          until: untilParam,
         });
         setActivities((prev) => (reset ? res.list : [...prev, ...res.list]));
         setTotal(res.total);
@@ -121,7 +138,7 @@ export default function ActivityPage() {
         setLoadingMore(false);
       }
     },
-    [projectId, typeFilter, actorFilter, search, dateFilter, cacheKey]
+    [projectId, typeFilter, actorFilter, search, dateFilter, customStartDate, customEndDate, cacheKey]
   );
 
   useEffect(() => {
@@ -213,83 +230,105 @@ export default function ActivityPage() {
                   ))}
                 </Select>
               </div>
-              <div className="w-[130px]">
-                <Select value={dateFilter} onChange={(e) => setDateFilter(e.target.value)}>
-                  {DATE_FILTERS.map((f) => (
-                    <option key={f.value} value={f.value}>
-                      {f.label}
-                    </option>
-                  ))}
-                </Select>
+                <div className="w-[140px]">
+                  <Select value={dateFilter} onChange={(e) => setDateFilter(e.target.value)}>
+                    {DATE_FILTERS.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                    <option value="custom">Custom period</option>
+                  </Select>
+                </div>
+                {dateFilter === "custom" && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input
+                      type="date"
+                      aria-label="Start date"
+                      value={customStartDate}
+                      max={customEndDate || undefined}
+                      onChange={(e) => setCustomStartDate(e.target.value)}
+                      className="h-9 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
+                    />
+                    <span className="text-xs text-[var(--muted-soft)]">–</span>
+                    <input
+                      type="date"
+                      aria-label="End date"
+                      value={customEndDate}
+                      min={customStartDate || undefined}
+                      onChange={(e) => setCustomEndDate(e.target.value)}
+                      className="h-9 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
+                    />
+                  </div>
+                )}
               </div>
+              <label className="flex h-9 w-full max-w-[240px] items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] text-[var(--muted)] transition-colors focus-within:border-[var(--denim-200)] sm:w-[240px]">
+                <IconSearch size={14} stroke={1.75} className="shrink-0" />
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search activity…"
+                  className="min-w-0 flex-1 bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--ink-300)]"
+                />
+              </label>
             </div>
-            <label className="flex h-9 w-full max-w-[240px] items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] text-[var(--muted)] transition-colors focus-within:border-[var(--denim-200)] sm:w-[240px]">
-              <IconSearch size={14} stroke={1.75} className="shrink-0" />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search activity…"
-                className="min-w-0 flex-1 bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--ink-300)]"
+
+            {/* Feed */}
+            {loading ? (
+              <div className="flex items-center justify-center py-16">
+                <svg className="h-6 w-6 animate-spin text-[var(--muted)]" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+              </div>
+            ) : loadFailed && activities.length === 0 ? (
+              <EmptyStateBlock
+                title="Couldn't load activity"
+                description="The activity feed didn't respond. Try again in a moment."
+                icon={<IconActivity size={28} stroke={1.5} />}
+                action={
+                  <Button variant="secondary" size="md" onClick={() => fetchActivities(true, 0)}>
+                    Retry
+                  </Button>
+                }
               />
-            </label>
+            ) : activities.length === 0 ? (
+              <EmptyStateBlock
+                title="No activity yet"
+                description="Actions like creating test cases, updating suites, and Zyra AI actions will appear here."
+                icon={<IconActivity size={28} stroke={1.5} />}
+              />
+            ) : (
+              <div className="space-y-1">
+                {groups.map((group) => (
+                  <div key={group.label}>
+                    <h3 className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--background)] py-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--muted)]">
+                      {group.label}
+                    </h3>
+                    <div className="divide-y divide-[var(--border-subtle)]">
+                      {group.items.map((item) => (
+                        <ActivityRow key={item.id} item={item} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+
+                {hasMore && (
+                  <div className="flex justify-center pt-5">
+                    <Button variant="secondary" size="md" onClick={() => fetchActivities(false, offset)} disabled={loadingMore}>
+                      {loadingMore ? "Loading…" : "Load more"}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Feed */}
-          {loading ? (
-            <div className="flex items-center justify-center py-16">
-              <svg className="h-6 w-6 animate-spin text-[var(--muted)]" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-            </div>
-          ) : loadFailed && activities.length === 0 ? (
-            <EmptyStateBlock
-              title="Couldn't load activity"
-              description="The activity feed didn't respond. Try again in a moment."
-              icon={<IconActivity size={28} stroke={1.5} />}
-              action={
-                <Button variant="secondary" size="md" onClick={() => fetchActivities(true, 0)}>
-                  Retry
-                </Button>
-              }
-            />
-          ) : activities.length === 0 ? (
-            <EmptyStateBlock
-              title="No activity yet"
-              description="Actions like creating test cases, updating suites, and Zyra AI actions will appear here."
-              icon={<IconActivity size={28} stroke={1.5} />}
-            />
-          ) : (
-            <div className="space-y-1">
-              {groups.map((group) => (
-                <div key={group.label}>
-                  <h3 className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--background)] py-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--muted)]">
-                    {group.label}
-                  </h3>
-                  <div className="divide-y divide-[var(--border-subtle)]">
-                    {group.items.map((item) => (
-                      <ActivityRow key={item.id} item={item} />
-                    ))}
-                  </div>
-                </div>
-              ))}
-
-              {hasMore && (
-                <div className="flex justify-center pt-5">
-                  <Button variant="secondary" size="md" onClick={() => fetchActivities(false, offset)} disabled={loadingMore}>
-                    {loadingMore ? "Loading…" : "Load more"}
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
+          <div className="lg:sticky lg:top-20">
+            <ActivitySummaryPanel summary={summary} />
+          </div>
         </div>
-
-        <div className="lg:sticky lg:top-20">
-          <ActivitySummaryPanel summary={summary} />
-        </div>
-      </div>
     </StandardPageLayout>
   );
 }

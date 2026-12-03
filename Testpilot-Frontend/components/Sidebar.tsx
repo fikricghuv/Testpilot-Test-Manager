@@ -65,6 +65,7 @@ const projectNavSections: Array<{ section: string; items: NavItemConfig[] }> = [
       { href: "ai-eval", label: "AI Eval", icon: "sparkles" },
       { href: "bugs", label: "Bugs", icon: "bug" },
       { href: "document-checklist", label: "Doc Checklist", icon: "clipboard" },
+      { href: "release-readiness", label: "Release Readiness", icon: "clipboard" },
       { href: "reports", label: "Insights", icon: "chart" },
     ],
   },
@@ -186,9 +187,12 @@ function SidebarContent() {
   const projectPathPrefix = projectId ? `/projects/${projectId}` : "/projects";
 
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const { workspace, currentUser } = useAppData();
+  const { workspace, currentUser, projects } = useAppData();
   const isWorkspaceOwner = (workspace?.role ?? "").trim().toLowerCase() === "owner";
   const isPlatformAdmin = Boolean(currentUser?.isPlatformAdmin);
+  const activeProject = projectId ? projects.find((p) => p.id === projectId) : undefined;
+  const showPerformanceMenu = activeProject?.enablePerformance !== false;
+  const showAiEvalMenu = activeProject?.enableAiEval !== false;
 
   const isInSettings = Boolean(pathname?.startsWith("/settings"));
 
@@ -313,7 +317,13 @@ function SidebarContent() {
                   </p>
                 )}
                 <div className="space-y-0.5">
-                  {items.map(({ href, label, icon, children }) => {
+                  {items
+                    .filter((item) => {
+                      if (item.href === "performance" && !showPerformanceMenu) return false;
+                      if (item.href === "ai-eval" && !showAiEvalMenu) return false;
+                      return true;
+                    })
+                    .map(({ href, label, icon, children }) => {
                     const fullHref = href ? `${projectPathPrefix}/${href}` : projectPathPrefix;
                     const active = href === "" ? isOnProjectRoot : isPathActive(fullHref);
                     const isParentOpen = Boolean(children && active);

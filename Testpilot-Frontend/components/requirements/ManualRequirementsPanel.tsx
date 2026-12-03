@@ -97,6 +97,7 @@ const ManualRequirementsPanel = forwardRef<
   const [caseSearch, setCaseSearch] = useState("");
   const [selectedCaseIds, setSelectedCaseIds] = useState<Set<string>>(new Set());
   const [linkingSaving, setLinkingSaving] = useState(false);
+  const [expandedLinkedIds, setExpandedLinkedIds] = useState<Record<string, boolean>>({});
 
   const loadRequirements = useCallback(async () => {
     setLoading(true);
@@ -426,38 +427,59 @@ const ManualRequirementsPanel = forwardRef<
                     </span>
                   </td>
                   <td className="px-3.5 py-2.5 align-top">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {item.linkedTestCases.map((tc) => (
-                        <span
-                          key={tc.id}
-                          title={tc.title}
-                          className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-secondary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--foreground)]"
-                        >
-                          <Link
-                            href={`/projects/${projectId}/testcases`}
-                            className="hover:text-[var(--accent-light)] hover:underline"
-                          >
-                            {tc.externalId}
-                          </Link>
+                    {(() => {
+                      const MAX_VISIBLE = 3;
+                      const isExpanded = Boolean(expandedLinkedIds[item.id]);
+                      const visibleCases = isExpanded
+                        ? item.linkedTestCases
+                        : item.linkedTestCases.slice(0, MAX_VISIBLE);
+                      const hiddenCount = Math.max(0, item.linkedTestCases.length - MAX_VISIBLE);
+                      return (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {visibleCases.map((tc) => (
+                            <span
+                              key={tc.id}
+                              title={tc.title}
+                              className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface-secondary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--foreground)]"
+                            >
+                              <Link
+                                href={`/projects/${projectId}/testcases`}
+                                className="hover:text-[var(--accent-light)] hover:underline"
+                              >
+                                {tc.externalId}
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => void handleUnlinkTestCase(item.id, tc.id)}
+                                title={`Unlink ${tc.externalId}`}
+                                className="text-[var(--muted-soft)] hover:text-[var(--error-foreground)]"
+                              >
+                                <IconX size={11} />
+                              </button>
+                            </span>
+                          ))}
+                          {hiddenCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedLinkedIds((prev) => ({ ...prev, [item.id]: !isExpanded }))
+                              }
+                              className="inline-flex cursor-pointer items-center rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-light)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)]"
+                            >
+                              {isExpanded ? "Show less" : `+${hiddenCount} more`}
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => void handleUnlinkTestCase(item.id, tc.id)}
-                            title={`Unlink ${tc.externalId}`}
-                            className="text-[var(--muted-soft)] hover:text-[var(--error-foreground)]"
+                            onClick={() => void openLinkModal(item)}
+                            className="inline-flex items-center gap-1 rounded border border-dashed border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--muted)] hover:border-[var(--brand-primary)] hover:text-[var(--accent-light)]"
                           >
-                            <IconX size={11} />
+                            <IconLink size={11} />
+                            Link
                           </button>
-                        </span>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => void openLinkModal(item)}
-                        className="inline-flex items-center gap-1 rounded border border-dashed border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--muted)] hover:border-[var(--brand-primary)] hover:text-[var(--accent-light)]"
-                      >
-                        <IconLink size={11} />
-                        Link
-                      </button>
-                    </div>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="whitespace-nowrap px-3.5 py-2.5 text-right align-top">
                     <div className="inline-flex items-center gap-1">

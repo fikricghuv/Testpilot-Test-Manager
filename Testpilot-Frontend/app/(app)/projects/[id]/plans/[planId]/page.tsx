@@ -31,7 +31,9 @@ import {
   deletePlan,
   listPlanRuns,
   getPlanProgress,
+  getDocumentSignatureWorkflow,
   listTestRuns,
+  type DocumentSignatureWorkflow,
   createCycleFromPlan,
   associateRunWithPlan,
   dissociateRunFromPlan,
@@ -182,6 +184,7 @@ export default function PlanDetailPage() {
   // QA Test Plan form
   const [activeTab, setActiveTab] = useState<"runs" | "qa_plan">("runs");
   const [qaPlan, setQaPlan] = useState<QaTestPlanData | null>(null);
+  const [qaSignatureWorkflow, setQaSignatureWorkflow] = useState<DocumentSignatureWorkflow | null>(null);
   const [savingQaPlan, setSavingQaPlan] = useState(false);
   const [savedQaPlan, setSavedQaPlan] = useState(false);
 
@@ -200,16 +203,18 @@ export default function PlanDetailPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [p, r, pg, plansList] = await Promise.all([
+      const [p, r, pg, plansList, sigWf] = await Promise.all([
         getPlan(planId),
         listPlanRuns(planId),
         getPlanProgress(planId),
         listPlans(projectId),
+        getDocumentSignatureWorkflow(projectId, "qa_test_plan", planId).catch(() => null),
       ]);
       setPlan(p);
       setRuns(r);
       setProgress(pg);
       setAllPlans(plansList);
+      setQaSignatureWorkflow(sigWf);
       setQaPlan(
         normalizeQaTestPlan(
           p.qaPlan,
@@ -304,6 +309,8 @@ export default function PlanDetailPage() {
     setSavedQaPlan(false);
     try {
       await updatePlan(planId, { qaPlan: qaPlan as unknown as Record<string, unknown> });
+      const sigWf = await getDocumentSignatureWorkflow(projectId, "qa_test_plan", planId).catch(() => null);
+      if (sigWf) setQaSignatureWorkflow(sigWf);
       setSavedQaPlan(true);
       setTimeout(() => setSavedQaPlan(false), 2500);
     } finally {
@@ -593,6 +600,30 @@ export default function PlanDetailPage() {
                   onSave={handleSaveQaPlan}
                   saving={savingQaPlan}
                   saved={savedQaPlan}
+                  projectId={projectId}
+                  planId={planId}
+                  signatureWorkflow={qaSignatureWorkflow}
+                  onSignatureWorkflowChange={(wf) => {
+                    setQaSignatureWorkflow(wf);
+                    const maker = wf.steps.find((s) => s.slotKey === "maker" && s.status === "signed")?.signedName;
+                    const rev1 = wf.steps.find((s) => s.slotKey === "reviewer1" && s.status === "signed")?.signedName;
+                    const rev2 = wf.steps.find((s) => s.slotKey === "reviewer2" && s.status === "signed")?.signedName;
+                    if (maker || rev1 || rev2) {
+                      setQaPlan((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              signOff: {
+                                ...prev.signOff,
+                                makerName: maker || prev.signOff.makerName,
+                                reviewer1Name: rev1 || prev.signOff.reviewer1Name,
+                                reviewer2Name: rev2 || prev.signOff.reviewer2Name,
+                              },
+                            }
+                          : prev
+                      );
+                    }
+                  }}
                 />
               ) : null
             ) : (

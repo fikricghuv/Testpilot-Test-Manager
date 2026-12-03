@@ -58,31 +58,31 @@ const PROJECT_SCOPES: Array<{
   description: string;
   badge: string;
 }> = [
-  {
-    id: "new_project",
-    label: "New Project / Enhancement",
-    description: "Matrix lengkap 41 dokumen (Fase A–H) termasuk Izin Prinsip, BRD, Desain Teknis, QA, UAT & Governance.",
-    badge: "41 dokumen",
-  },
-  {
-    id: "cr_trd",
-    label: "CR / TRD",
-    description: "Matrix 40 dokumen (Fase A–H) dengan fokus Form TRD, Change Request, QA Test, UAT & Governance.",
-    badge: "40 dokumen",
-  },
-  {
-    id: "adhoc_hotfix",
-    label: "Adhoc / Hot Fix / Bug",
-    description: "Matrix ringkas 5 dokumen untuk perbaikan cepat / hotfix (Form Request, Timeline, Summary Report Testing, dll).",
-    badge: "5 dokumen",
-  },
-  {
-    id: "external_app",
-    label: "External Application",
-    description: "Matrix lengkap 41 dokumen (Fase A–H) termasuk PKS External, NFR, SIT Third Party, Performance, Security & Juklak.",
-    badge: "41 dokumen",
-  },
-];
+    {
+      id: "new_project",
+      label: "New Project / Enhancement",
+      description: "Matrix lengkap 41 dokumen (Fase A–H) termasuk Izin Prinsip, BRD, Desain Teknis, QA, UAT & Governance.",
+      badge: "41 dokumen",
+    },
+    {
+      id: "cr_trd",
+      label: "CR / TRD",
+      description: "Matrix 40 dokumen (Fase A–H) dengan fokus Form TRD, Change Request, QA Test, UAT & Governance.",
+      badge: "40 dokumen",
+    },
+    {
+      id: "adhoc_hotfix",
+      label: "Adhoc / Hot Fix / Bug",
+      description: "Matrix ringkas 5 dokumen untuk perbaikan cepat / hotfix (Form Request, Timeline, Summary Report Testing, dll).",
+      badge: "5 dokumen",
+    },
+    {
+      id: "external_app",
+      label: "External Application",
+      description: "Matrix lengkap 41 dokumen (Fase A–H) termasuk PKS External, NFR, SIT Third Party, Performance, Security & Juklak.",
+      badge: "41 dokumen",
+    },
+  ];
 
 function statusStyle(status: DocumentChecklistStatus): string {
   switch (status) {
@@ -198,10 +198,9 @@ function exportChecklistPdf({
   </div>
 
   <div class="verdict ${isDeployReady ? "ready" : "pending"}">
-    Deploy Committee Status: ${
-      isDeployReady
-        ? `READY FOR DEPLOY (${mandatoryReadyCount}/${mandatoryTotalCount} Mandatory Docs Ready)`
-        : `NOT READY (${mandatoryReadyCount}/${mandatoryTotalCount} Mandatory Docs Ready)`
+    Deploy Committee Status: ${isDeployReady
+      ? `READY FOR DEPLOY (${mandatoryReadyCount}/${mandatoryTotalCount} Mandatory Docs Ready)`
+      : `NOT READY (${mandatoryReadyCount}/${mandatoryTotalCount} Mandatory Docs Ready)`
     }
   </div>
 
@@ -515,11 +514,10 @@ export default function DocumentChecklistPage() {
       {items.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div
-            className={`inline-flex items-center gap-2.5 rounded-lg border px-3.5 py-2 text-[13px] font-semibold ${
-              isDeployReady
+            className={`inline-flex items-center gap-2.5 rounded-lg border px-3.5 py-2 text-[13px] font-semibold ${isDeployReady
                 ? "border-[var(--success-foreground,#15803D)]/30 bg-[var(--success-soft,#DCFCE7)] text-[var(--success-foreground,#15803D)]"
                 : "border-[var(--warning-foreground,#B45309)]/30 bg-[var(--warning-soft,#FEF3C7)] text-[var(--warning-foreground,#B45309)]"
-            }`}
+              }`}
           >
             <IconClipboardCheck size={17} stroke={2} />
             {isDeployReady
@@ -580,11 +578,10 @@ export default function DocumentChecklistPage() {
                   key={sc.id}
                   type="button"
                   onClick={() => setSelectedScope(sc.id)}
-                  className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${
-                    active
+                  className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${active
                       ? "border-[var(--brand-primary)] bg-[var(--brand-soft)]/50 ring-1 ring-[var(--brand-primary)]"
                       : "border-[var(--border)] bg-[var(--background)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)]/50"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[13.5px] font-semibold text-[var(--foreground)]">{sc.label}</span>
@@ -700,11 +697,10 @@ export default function DocumentChecklistPage() {
                           type="button"
                           onClick={() => void handleQuickStatusChange(item, isReady ? "Pending" : "Ready")}
                           aria-label={isReady ? `Mark ${item.docName} as Pending` : `Mark ${item.docName} as Ready`}
-                          className={`inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border transition-colors ${
-                            isReady
+                          className={`inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border transition-colors ${isReady
                               ? "border-[var(--success-foreground,#15803D)] bg-[var(--success-foreground,#15803D)] text-white"
                               : "border-[var(--border-strong)] bg-[var(--background)] hover:border-[var(--brand-primary)]"
-                          }`}
+                            }`}
                         >
                           {isReady && <IconCheck size={13} stroke={2.5} />}
                         </button>
@@ -738,11 +734,10 @@ export default function DocumentChecklistPage() {
                           onChange={(e) =>
                             void handleQuickMandatoryChange(item, e.target.value === "mandatory")
                           }
-                          className={`h-7 cursor-pointer rounded border px-2 text-[12px] font-medium outline-none ${
-                            item.isMandatory
+                          className={`h-7 cursor-pointer rounded border px-2 text-[12px] font-medium outline-none ${item.isMandatory
                               ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
                               : "border-[var(--border)] bg-[var(--surface-tertiary)] text-[var(--muted)]"
-                          }`}
+                            }`}
                         >
                           <option value="mandatory" className="bg-[var(--background)] text-[var(--foreground)]">
                             Mandatory

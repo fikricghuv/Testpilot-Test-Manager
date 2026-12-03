@@ -328,6 +328,18 @@ export function RepositoryTestCaseGrid({
     };
   }, []);
 
+  useEffect(() => {
+    if (!isFullscreen) return;
+    function onWindowKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (editingCell || pasteManualOpen || reviewTc || pasteRows || reqPickerTc) return;
+      e.preventDefault();
+      setIsFullscreen(false);
+    }
+    window.addEventListener("keydown", onWindowKeyDown);
+    return () => window.removeEventListener("keydown", onWindowKeyDown);
+  }, [isFullscreen, editingCell, pasteManualOpen, reviewTc, pasteRows, reqPickerTc]);
+
   const markSaved = useCallback(() => {
     setSaveState("saved");
     if (savedTimerRef.current) window.clearTimeout(savedTimerRef.current);

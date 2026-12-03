@@ -124,6 +124,14 @@ export default function ProjectSettingsPage() {
   const [testcaseIdPrefix, setTestcaseIdPrefix] = useState(() =>
     normalizeTestcaseIdPrefix(String(parseProjectSettings(project.settings).testcaseIdPrefix || project.key || "TC"))
   );
+  const [enablePerformance, setEnablePerformance] = useState<boolean>(() => {
+    const val = parseProjectSettings(project.settings).enablePerformance;
+    return typeof val === "boolean" ? val : true;
+  });
+  const [enableAiEval, setEnableAiEval] = useState<boolean>(() => {
+    const val = parseProjectSettings(project.settings).enableAiEval;
+    return typeof val === "boolean" ? val : true;
+  });
   const [testRunEnvironments, setTestRunEnvironments] = useState<TestEnvironmentSetting[]>(() =>
     normalizeTestRunEnvironments(parseProjectSettings(project.settings).testRunEnvironments)
   );
@@ -317,6 +325,8 @@ export default function ProjectSettingsPage() {
       const nextSettings: ProjectSettingsPayload = {
         ...currentSettings,
         testcaseIdPrefix: normalizeTestcaseIdPrefix(testcaseIdPrefix) || "TC",
+        enablePerformance,
+        enableAiEval,
         testRunEnvironments: environmentsToSave.map((item) => ({
           name: item.name.trim(),
           url: item.url.trim(),
@@ -337,6 +347,8 @@ export default function ProjectSettingsPage() {
       setTestRunEnvironments(normalizeTestRunEnvironments(refreshedSettings.testRunEnvironments));
       const savedIcon = extractProjectIcon(refreshedSettings);
       setIcon({ color: savedIcon?.color ?? null, glyph: savedIcon?.glyph ?? null });
+      setEnablePerformance(typeof refreshedSettings.enablePerformance === "boolean" ? refreshedSettings.enablePerformance : true);
+      setEnableAiEval(typeof refreshedSettings.enableAiEval === "boolean" ? refreshedSettings.enableAiEval : true);
       setMessageIsError(false);
       setMessage("Project settings saved.");
     } catch (error) {
@@ -638,6 +650,39 @@ export default function ProjectSettingsPage() {
                   <p className="mt-1 text-xs text-[var(--muted)]">
                     Max 3 letters or numbers. New test cases use this prefix, for example {testcaseIdPrefix || "TC"}-TC-1.
                   </p>
+                </Field>
+                <Field>
+                  <FieldLabel>Optional Modules</FieldLabel>
+                  <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/40 p-3">
+                    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={enablePerformance}
+                        onChange={(e) => setEnablePerformance(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                      />
+                      <span>
+                        <span className="font-medium text-[var(--foreground)]">Performance</span>
+                        <span className="block text-xs text-[var(--muted)]">
+                          Tampilkan menu Performance testing di sidebar project ini.
+                        </span>
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={enableAiEval}
+                        onChange={(e) => setEnableAiEval(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                      />
+                      <span>
+                        <span className="font-medium text-[var(--foreground)]">AI Eval</span>
+                        <span className="block text-xs text-[var(--muted)]">
+                          Tampilkan menu AI Eval di sidebar project ini.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
                 </Field>
                 <Button type="submit" disabled={saving}>
                   {saving ? "Saving…" : "Save"}

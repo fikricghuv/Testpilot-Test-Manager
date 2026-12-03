@@ -381,6 +381,8 @@ function ProjectsPageContent() {
   const [createKey, setCreateKey] = useState("");
   const [createDescription, setCreateDescription] = useState("");
   const [createIcon, setCreateIcon] = useState<ProjectIconValue>(EMPTY_ICON);
+  const [createEnablePerformance, setCreateEnablePerformance] = useState(false);
+  const [createEnableAiEval, setCreateEnableAiEval] = useState(false);
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState("");
   const [createNameError, setCreateNameError] = useState("");
@@ -512,12 +514,16 @@ function ProjectsPageContent() {
         description: createDescription.trim() || undefined,
         projectType: "testpilot",
         icon: { color: createIcon.color, glyph: createIcon.glyph?.trim() || null },
+        enablePerformance: createEnablePerformance,
+        enableAiEval: createEnableAiEval,
       });
       setCreateOpen(false);
       setCreateName("");
       setCreateKey("");
       setCreateDescription("");
       setCreateIcon(EMPTY_ICON);
+      setCreateEnablePerformance(false);
+      setCreateEnableAiEval(false);
       setCreateError("");
       setCreateNameError("");
       setCreateKeyError("");
@@ -678,6 +684,41 @@ function ProjectsPageContent() {
                   maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
                 />
             {createDescriptionError && <FieldError>{createDescriptionError}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel>Optional Modules</FieldLabel>
+            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/40 p-3">
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={createEnablePerformance}
+                  onChange={(e) => setCreateEnablePerformance(e.target.checked)}
+                  disabled={createLoading}
+                  className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                />
+                <span>
+                  <span className="font-medium text-[var(--foreground)]">Performance</span>
+                  <span className="block text-xs text-[var(--muted)]">
+                    Tampilkan menu Performance testing (k6 / load testing) pada project ini.
+                  </span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={createEnableAiEval}
+                  onChange={(e) => setCreateEnableAiEval(e.target.checked)}
+                  disabled={createLoading}
+                  className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                />
+                <span>
+                  <span className="font-medium text-[var(--foreground)]">AI Eval</span>
+                  <span className="block text-xs text-[var(--muted)]">
+                    Tampilkan menu AI Eval untuk evaluasi model &amp; prompt pada project ini.
+                  </span>
+                </span>
+              </label>
+            </div>
           </Field>
           {createError && <FieldError>{createError}</FieldError>}
           <div className="flex justify-end gap-2">

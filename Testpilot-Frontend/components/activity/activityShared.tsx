@@ -1,10 +1,13 @@
 import {
+  IconBolt,
   IconBooks,
   IconBug,
+  IconClipboardCheck,
   IconClipboardList,
   IconFileText,
   IconFolder,
   IconFolders,
+  IconListDetails,
   IconMail,
   IconMessage,
   IconPaperclip,
@@ -69,6 +72,8 @@ const ACTION_META: Record<string, [string, StatusChipProps["tone"]]> = {
   duplicated: ["Duplicated", "neutral"],
   uploaded: ["Uploaded", "info"],
   execution_evidence_uploaded: ["Evidence added", "info"],
+  triggered_run: ["Run started", "info"],
+  reviewed: ["Reviewed", "success"],
   zyra_chat_ai_failed: ["AI error", "error"],
   project_member_added: ["Added", "success"],
   project_member_role_changed: ["Role changed", "info"],
@@ -146,6 +151,10 @@ const ENTITY_META: Record<string, [string, typeof IconFileText]> = {
   workspace_member: ["Workspace member", IconUsers],
   invitation: ["Invitation", IconMail],
   custom_field_definition: ["Custom Field", IconStack2],
+  manual_requirement: ["Requirement", IconListDetails],
+  document_checklist: ["Doc Checklist", IconClipboardCheck],
+  performance_test: ["Performance Test", IconBolt],
+  ai_eval: ["AI Eval", IconSparkles],
 };
 
 export function entityMeta(entityType: string): [string, typeof IconFileText] {

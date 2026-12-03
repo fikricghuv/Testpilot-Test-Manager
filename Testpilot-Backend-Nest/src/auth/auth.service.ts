@@ -259,9 +259,10 @@ export class AuthService {
         first_name: string | null;
         last_name: string | null;
         mobile_number: string | null;
+        signature_data_url: string | null;
         profile_completed_at: Date | null;
       }>(
-        "SELECT email, name, first_name, last_name, mobile_number, profile_completed_at FROM users WHERE id = $1",
+        "SELECT email, name, first_name, last_name, mobile_number, signature_data_url, profile_completed_at FROM users WHERE id = $1",
         [userId]
       ),
       this.password.hasPassword(userId)
@@ -275,6 +276,7 @@ export class AuthService {
       firstName: row?.first_name ?? null,
       lastName: row?.last_name ?? null,
       mobileNumber: row?.mobile_number ?? null,
+      signatureDataUrl: row?.signature_data_url ?? null,
       // false only for a passwordless-OTP first-time account that hasn't been through
       // /auth/complete-profile yet (see OtpService.findOrCreateUser and SignupService.insertUser).
       profileComplete: row?.profile_completed_at != null,
@@ -295,9 +297,15 @@ export class AuthService {
     userId: string,
     firstName: string | undefined,
     lastName: string | undefined,
-    mobileNumber: string | undefined
+    mobileNumber: string | undefined,
+    signatureDataUrl?: string | null
   ) {
-    if (firstName === undefined && lastName === undefined && mobileNumber === undefined) {
+    if (
+      firstName === undefined &&
+      lastName === undefined &&
+      mobileNumber === undefined &&
+      signatureDataUrl === undefined
+    ) {
       throw new BadRequestException({ error: "Nothing to update" });
     }
 
@@ -322,6 +330,25 @@ export class AuthService {
       // malformed value here means the input truly doesn't parse as a phone number.
       const validated = validateMobileNumber(mobileNumber);
       await this.db.query("UPDATE users SET mobile_number = $1, updated_at = now() WHERE id = $2", [validated, userId]);
+    }
+
+    if (signatureDataUrl !== undefined) {
+      const trimmedSig = typeof signatureDataUrl === "string" ? signatureDataUrl.trim() : "";
+      if (!trimmedSig) {
+        await this.db.query("UPDATE users SET signature_data_url = NULL, updated_at = now() WHERE id = $1", [userId]);
+      } else {
+        const validPrefix =
+          trimmedSig.startsWith("data:image/png;base64,") ||
+          trimmedSig.startsWith("data:image/jpeg;base64,") ||
+          trimmedSig.startsWith("data:image/jpg;base64,");
+        if (!validPrefix || trimmedSig.length > 3_000_000) {
+          throw new BadRequestException({ error: "Signature must be a PNG or JPG image under 2 MB." });
+        }
+        await this.db.query("UPDATE users SET signature_data_url = $1, updated_at = now() WHERE id = $2", [
+          trimmedSig,
+          userId
+        ]);
+      }
     }
 
     return this.me(userId);

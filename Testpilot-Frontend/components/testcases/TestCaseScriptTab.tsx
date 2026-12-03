@@ -744,193 +744,218 @@ export function TestCaseScriptTab({
         </p>
       )}
 
-      {/* Header bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--background)] px-4 py-3">
-        <div className="flex items-center gap-2">
-          <IconCode size={18} className="text-[var(--brand-primary)]" />
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold text-[var(--foreground)]">Playwright (TypeScript)</span>
-              {state?.script?.activeVersion != null && (
-                <StatusChip tone="brand">v{state.script.activeVersion}</StatusChip>
-              )}
-              {state?.script?.source && (
-                <StatusChip tone="neutral">{state.script.source}</StatusChip>
-              )}
-              {extensionReady ? (
-                <StatusChip tone="success">Extension Connected</StatusChip>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowInstallModal(true)}
-                  className="inline-flex items-center"
-                  title="Click to install TestPilot Chrome Extension"
-                >
-                  <StatusChip tone="warning">Extension Required</StatusChip>
-                </button>
-              )}
+      {/* Header bar: Title/Status + Primary Actions (Save & Run) */}
+      <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--background)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <IconCode size={18} className="shrink-0 text-[var(--brand-primary)]" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-[var(--foreground)]">Playwright (TypeScript)</span>
+                {state?.script?.activeVersion != null && (
+                  <StatusChip tone="brand">v{state.script.activeVersion}</StatusChip>
+                )}
+                {state?.script?.source && (
+                  <StatusChip tone="neutral">{state.script.source}</StatusChip>
+                )}
+                {extensionReady ? (
+                  <StatusChip tone="success">Extension Connected</StatusChip>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowInstallModal(true)}
+                    className="inline-flex items-center"
+                    title="Click to install TestPilot Chrome Extension"
+                  >
+                    <StatusChip tone="warning">Extension Required</StatusChip>
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-[var(--muted)]">
+                Write or paste an executable Playwright spec for this test case.
+              </p>
             </div>
-            <p className="text-xs text-[var(--muted)]">
-              Write or paste an executable Playwright spec for this test case.
-            </p>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleAiGenerate}
-            disabled={startingAgent || Boolean(agentJob && agentJob.stage !== "completed" && agentJob.stage !== "failed")}
-            title="Planner inspects live DOM/ARIA, Generator writes grounded spec, Healer verifies"
-          >
-            {startingAgent || (agentJob && agentJob.stage !== "completed" && agentJob.stage !== "failed") ? (
-              <IconLoader2 size={14} className="animate-spin" />
-            ) : (
-              <IconSparkles size={14} />
-            )}
-            Generate with AI (3-Agent)
-          </Button>
-          {activeRun && (activeRun.status === "failed" || activeRun.status === "error") && (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={handleAiHeal}
-                disabled={startingAgent || Boolean(agentJob && agentJob.stage !== "completed" && agentJob.stage !== "failed")}
-                title="Analyze failure and auto-fix with Healer agent"
-              >
-                <IconWand size={14} />
-                Heal with AI
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => void handleZyraTriage()}
-                disabled={triagingRun}
-                title="Have Zyra triage this failure and draft a bug report"
-              >
-                {triagingRun ? <IconLoader2 size={14} className="animate-spin" /> : <IconBug size={14} />}
-                Triage with Zyra
-              </Button>
-            </>
-          )}
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => void handleZyraTestData()}
-            disabled={generatingData}
-            title="Generate valid, boundary, invalid, and security test datasets with Zyra"
-          >
-            {generatingData ? <IconLoader2 size={14} className="animate-spin" /> : <IconSparkles size={14} />}
-            Zyra Test Data
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleLaunchRecorder}
-            disabled={launchingRecorder}
-            title={extensionReady ? "Chrome extension connected" : "Requires sdk/chrome-recorder Chrome extension"}
-          >
-            {launchingRecorder ? (
-              <IconLoader2 size={14} className="animate-spin" />
-            ) : (
-              <IconPlayerRecord size={14} className={extensionReady ? "text-[var(--error)]" : undefined} />
-            )}
-            {launchingRecorder ? "Launching..." : "Record with Extension"}
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() => handleDebugInExtension(false)}
-            disabled={launchingRecorder || !scriptContent.trim()}
-            title="Step through each Playwright line in Chrome"
-          >
-            <IconBug size={14} />
-            Debug in Extension
-          </Button>
-          {!scriptContent.trim() && (
+          {/* Primary Actions: Save & Run */}
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => {
-                setScriptContent(buildStarterTemplate(testcaseTitle, testcaseExternalId, targetUrl));
-                setDirty(true);
-              }}
+              onClick={handleSave}
+              disabled={saving || !dirty || !scriptContent.trim()}
             >
-              Insert Starter Template
+              <IconDeviceFloppy size={14} />
+              {saving ? "Saving..." : "Save Script"}
             </Button>
-          )}
-          {scriptContent.trim() && (
-            <>
-              <CopyButton value={scriptContent} label="Copy" />
-              <Button type="button" variant="secondary" size="sm" onClick={handleDownload}>
-                <IconDownload size={14} />
-                .spec.ts
-              </Button>
-            </>
-          )}
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleSave}
-            disabled={saving || !dirty || !scriptContent.trim()}
-          >
-            <IconDeviceFloppy size={14} />
-            {saving ? "Saving..." : "Save Script"}
-          </Button>
-          <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
-            <select
-              value={runMode}
-              onChange={(e) => setRunMode(e.target.value as "headless" | "headed")}
-              aria-label="Playwright run mode"
-              className="h-8 bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
-            >
-              <option value="headless">Headless (Server)</option>
-              <option value="headed">Headed (Extension)</option>
-            </select>
-            {runMode === "headless" && (
+            <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
               <select
-                value={selectedBrowser}
-                onChange={(e) => setSelectedBrowser(e.target.value as TestScriptBrowser)}
-                aria-label="Playwright browser"
-                className="h-8 border-l border-[var(--border)] bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
+                value={runMode}
+                onChange={(e) => setRunMode(e.target.value as "headless" | "headed")}
+                aria-label="Playwright run mode"
+                className="h-8 bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
               >
-                <option value="chromium">Chromium</option>
-                <option value="firefox">Firefox</option>
-                <option value="webkit">WebKit (Safari)</option>
-                <option value="all">All Browsers</option>
+                <option value="headless">Headless (Server)</option>
+                <option value="headed">Headed (Extension)</option>
               </select>
-            )}
+              {runMode === "headless" && (
+                <select
+                  value={selectedBrowser}
+                  onChange={(e) => setSelectedBrowser(e.target.value as TestScriptBrowser)}
+                  aria-label="Playwright browser"
+                  className="h-8 border-l border-[var(--border)] bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
+                >
+                  <option value="chromium">Chromium</option>
+                  <option value="firefox">Firefox</option>
+                  <option value="webkit">WebKit (Safari)</option>
+                  <option value="all">All Browsers</option>
+                </select>
+              )}
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handleRun}
+                disabled={(runMode === "headless" ? isRunning : launchingRecorder) || !scriptContent.trim()}
+                className="rounded-none border-l border-[var(--border)]"
+              >
+                {(runMode === "headless" ? isRunning : launchingRecorder) ? (
+                  <IconLoader2 size={14} className="animate-spin" />
+                ) : (
+                  <IconPlayerPlay size={14} />
+                )}
+                {runMode === "headless"
+                  ? isRunning
+                    ? "Running..."
+                    : "Run Playwright"
+                  : launchingRecorder
+                    ? "Launching..."
+                    : "Run in Chrome"}
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Secondary Toolbar: Grouped by AI, Extension, and File Utilities */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--border-subtle)] bg-[var(--surface-secondary)]/40 px-4 py-2">
+          {/* AI & Data group */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--muted-soft)]">
+              AI
+            </span>
             <Button
               type="button"
-              variant="primary"
+              variant="secondary"
               size="sm"
-              onClick={handleRun}
-              disabled={(runMode === "headless" ? isRunning : launchingRecorder) || !scriptContent.trim()}
-              className="rounded-none border-l border-[var(--border)]"
+              onClick={handleAiGenerate}
+              disabled={startingAgent || Boolean(agentJob && agentJob.stage !== "completed" && agentJob.stage !== "failed")}
+              title="Planner inspects live DOM/ARIA, Generator writes grounded spec, Healer verifies"
             >
-              {(runMode === "headless" ? isRunning : launchingRecorder) ? (
-                <IconLoader2 size={14} className="animate-spin" />
+              {startingAgent || (agentJob && agentJob.stage !== "completed" && agentJob.stage !== "failed") ? (
+                <IconLoader2 size={13} className="animate-spin" />
               ) : (
-                <IconPlayerPlay size={14} />
+                <IconSparkles size={13} />
               )}
-              {runMode === "headless"
-                ? isRunning
-                  ? "Running..."
-                  : "Run Playwright"
-                : launchingRecorder
-                  ? "Launching..."
-                  : "Run in Chrome"}
+              Generate
             </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => void handleZyraTestData()}
+              disabled={generatingData}
+              title="Generate valid, boundary, invalid, and security test datasets with Zyra"
+            >
+              {generatingData ? <IconLoader2 size={13} className="animate-spin" /> : <IconSparkles size={13} />}
+              Test Data
+            </Button>
+            {activeRun && (activeRun.status === "failed" || activeRun.status === "error") && (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleAiHeal}
+                  disabled={startingAgent || Boolean(agentJob && agentJob.stage !== "completed" && agentJob.stage !== "failed")}
+                  title="Analyze failure and auto-fix with Healer agent"
+                >
+                  <IconWand size={13} />
+                  Heal
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleZyraTriage()}
+                  disabled={triagingRun}
+                  title="Have Zyra triage this failure and draft a bug report"
+                >
+                  {triagingRun ? <IconLoader2 size={13} className="animate-spin" /> : <IconBug size={13} />}
+                  Triage Bug
+                </Button>
+              </>
+            )}
+          </div>
+
+          <div className="hidden h-4 w-px bg-[var(--border)] sm:block" />
+
+          {/* Browser Extension group */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--muted-soft)]">
+              Extension
+            </span>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleLaunchRecorder}
+              disabled={launchingRecorder}
+              title={extensionReady ? "Chrome extension connected" : "Requires sdk/chrome-recorder Chrome extension"}
+            >
+              {launchingRecorder ? (
+                <IconLoader2 size={13} className="animate-spin" />
+              ) : (
+                <IconPlayerRecord size={13} className={extensionReady ? "text-[var(--error)]" : undefined} />
+              )}
+              {launchingRecorder ? "Launching..." : "Record"}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => handleDebugInExtension(false)}
+              disabled={launchingRecorder || !scriptContent.trim()}
+              title="Step through each Playwright line in Chrome"
+            >
+              <IconBug size={13} />
+              Debug
+            </Button>
+          </div>
+
+          {/* Code / File Utilities */}
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            {!scriptContent.trim() ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setScriptContent(buildStarterTemplate(testcaseTitle, testcaseExternalId, targetUrl));
+                  setDirty(true);
+                }}
+              >
+                Insert Template
+              </Button>
+            ) : (
+              <>
+                <CopyButton value={scriptContent} label="Copy" />
+                <Button type="button" variant="secondary" size="sm" onClick={handleDownload}>
+                  <IconDownload size={13} />
+                  .spec.ts
+                </Button>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -281,6 +281,7 @@ export class ScriptRunnerService {
         ? input.verificationSummary
         : null;
 
+    let failedActualResultText = "";
     await this.db.transaction(async (client) => {
       await client.query(
         `INSERT INTO test_scripts (project_id, testcase_id, framework, target_url, status, created_by, updated_by)
@@ -469,7 +470,8 @@ export class ScriptRunnerService {
         }
       }
 
-      await this.db.transaction(async (client) => {
+      let failedActualResultText = "";
+    await this.db.transaction(async (client) => {
         await client.query(
           `UPDATE test_script_versions
            SET reviewed_by = $2, reviewed_at = now(), review_decision = 'approved', review_notes = $3
@@ -494,7 +496,8 @@ export class ScriptRunnerService {
         { versionId: version.id, version: version.version, notes: reviewNotes }
       );
     } else {
-      await this.db.transaction(async (client) => {
+      let failedActualResultText = "";
+    await this.db.transaction(async (client) => {
         await client.query(
           `UPDATE test_script_versions
            SET reviewed_by = $2, reviewed_at = now(), review_decision = 'rejected', review_notes = $3
@@ -598,6 +601,7 @@ export class ScriptRunnerService {
       throw new BadRequestException({ error: "Invalid versionId." });
     }
 
+    let failedActualResultText = "";
     await this.db.transaction(async (client) => {
       const res = await client.query<{
         script_id: string;
@@ -654,6 +658,7 @@ export class ScriptRunnerService {
       throw new BadRequestException({ error: "Invalid versionId." });
     }
 
+    let failedActualResultText = "";
     await this.db.transaction(async (client) => {
       const targetRes = await client.query<{
         script_id: string;
@@ -929,12 +934,19 @@ export class ScriptRunnerService {
       );
       const cycleItemId = cycleItemRes.rows[0].id;
 
-      const baseActualResult =
-        status === "passed"
-          ? `Automated headed Playwright run passed${durationMs !== null ? ` in ${(durationMs / 1000).toFixed(2)}s` : ""}.`
-          : failureAnalysis
-            ? `${failureAnalysis.title}${failureAnalysis.failedLine ? ` (${failureAnalysis.failedLine})` : ""}: ${failureAnalysis.summary}`
-            : (errorMessage ? errorMessage.slice(0, 1000) : "Automated headed Playwright run failed.");
+      let baseActualResult: string;
+      if (status === "passed") {
+        const expectedText = await this.resolveExpectedResultText(client, testcaseId);
+        baseActualResult =
+          expectedText ||
+          `Automated headed Playwright run passed${durationMs !== null ? ` in ${(durationMs / 1000).toFixed(2)}s` : ""}.`;
+      } else {
+        baseActualResult = failureAnalysis
+          ? `${failureAnalysis.title}${failureAnalysis.failedLine ? ` (${failureAnalysis.failedLine})` : ""}: ${failureAnalysis.summary}`
+          : errorMessage
+            ? errorMessage.slice(0, 1000)
+            : "Automated headed Playwright run failed.";
+      }
       const headedActualResult = script?.active_version_id && headedScriptHash
         ? `${baseActualResult} [version:${script.active_version_id} ${headedScriptHash}]`.slice(0, 1200)
         : baseActualResult;
@@ -979,6 +991,18 @@ export class ScriptRunnerService {
 
       return { cycleId, executionId, runRow };
     });
+
+    if (status !== "passed") {
+      await this.autoCreateBugForFailedRun({
+        projectId,
+        testcaseId,
+        cycleId: result.cycleId,
+        executionId: result.executionId,
+        userId: uid,
+        actualResultText: errorMessage || "Automated headed Playwright run failed.",
+        failureAnalysis,
+      });
+    }
 
     if (typeof input.screenshotDataUrl === "string") {
       const match = input.screenshotDataUrl.match(/^data:image\/(png|jpeg|jpg);base64,([A-Za-z0-9+/=]+)$/);
@@ -1140,16 +1164,165 @@ export class ScriptRunnerService {
     userId: string | null | undefined,
     projectId: string,
     cycleId: string
-  ): Promise<{ runs: TestScriptRunRecord[] }> {
+  ): Promise<{ runs: TestScriptRunRecord[]; runnableTestcaseIds: string[] }> {
     await this.legacy.requireProjectAccess(userId, projectId);
     if (!isUuid(cycleId)) {
       throw new BadRequestException({ error: "Invalid cycleId." });
     }
-    const res = await this.db.query(
-      `SELECT * FROM test_script_runs WHERE project_id = $1 AND cycle_id = $2 ORDER BY created_at ASC`,
-      [projectId, cycleId]
+    const [res, runnableRes] = await Promise.all([
+      this.db.query(
+        `SELECT * FROM test_script_runs WHERE project_id = $1 AND cycle_id = $2 ORDER BY created_at ASC`,
+        [projectId, cycleId]
+      ),
+      this.db.query<{ testcase_id: string }>(
+        `SELECT DISTINCT ci.testcase_id
+         FROM cycle_items ci
+         JOIN testcases tc ON tc.id = ci.testcase_id AND tc.deleted_at IS NULL
+         JOIN test_scripts sc ON sc.testcase_id = tc.id AND sc.project_id = $1 AND sc.framework = 'playwright-ts'
+         JOIN test_script_versions v ON v.id = sc.active_version_id
+         WHERE ci.cycle_id = $2
+           AND sc.active_version_id IS NOT NULL
+           AND v.review_decision IS DISTINCT FROM 'rejected'
+           AND (v.source <> 'healer' OR v.review_decision = 'approved')`,
+        [projectId, cycleId]
+      ),
+    ]);
+    return {
+      runs: res.rows.map(mapRunRow),
+      runnableTestcaseIds: runnableRes.rows.map((r) => r.testcase_id),
+    };
+  }
+
+  async triggerCycleRun(
+    userId: string | null | undefined,
+    projectId: string,
+    cycleId: string,
+    input: TriggerSuiteRunInput & { testcaseId?: string } = {}
+  ): Promise<{ cycleId: string; queuedCount: number; runs: TestScriptRunRecord[] }> {
+    const uid = this.legacy.requireSession(userId);
+    await this.legacy.requireProjectAccess(uid, projectId);
+    if (!isUuid(projectId) || !isUuid(cycleId)) {
+      throw new BadRequestException({ error: "Invalid projectId or cycleId." });
+    }
+    const filterTestcaseId = typeof input.testcaseId === "string" && input.testcaseId.trim() ? input.testcaseId.trim() : null;
+    if (filterTestcaseId && !isUuid(filterTestcaseId)) {
+      throw new BadRequestException({ error: "Invalid testcaseId." });
+    }
+
+    const cycleRes = await this.db.query<{ id: string; name: string; status: string }>(
+      `SELECT id, name, status FROM cycles WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL LIMIT 1`,
+      [cycleId, projectId]
     );
-    return { runs: res.rows.map(mapRunRow) };
+    const cycle = cycleRes.rows[0];
+    if (!cycle) {
+      throw new NotFoundException({ error: "Test run not found in this project." });
+    }
+
+    const overrideUrl = validateTargetUrl(input.targetUrl);
+    const onlyVerified = Boolean(input.onlyVerified);
+    const browser = normalizeBrowser(input.browser);
+
+    const casesRes = await this.db.query<{
+      cycle_item_id: string;
+      execution_id: string | null;
+      testcase_id: string;
+      title: string;
+      script_id: string;
+      active_version_id: string;
+      target_url: string | null;
+    }>(
+      `SELECT ci.id AS cycle_item_id,
+              latest_ex.id AS execution_id,
+              tc.id AS testcase_id,
+              tc.title,
+              sc.id AS script_id,
+              sc.active_version_id,
+              sc.target_url
+       FROM cycle_items ci
+       JOIN testcases tc ON tc.id = ci.testcase_id AND tc.project_id = $2 AND tc.deleted_at IS NULL
+       JOIN test_scripts sc ON sc.testcase_id = tc.id AND sc.project_id = tc.project_id AND sc.framework = 'playwright-ts'
+       JOIN test_script_versions v ON v.id = sc.active_version_id
+       LEFT JOIN LATERAL (
+         SELECT e.id FROM executions e
+         WHERE e.cycle_item_id = ci.id AND e.deleted_at IS NULL
+         ORDER BY e.created_at DESC
+         LIMIT 1
+       ) latest_ex ON true
+       WHERE ci.cycle_id = $1
+         AND ($3::uuid IS NULL OR tc.id = $3::uuid)
+         AND sc.active_version_id IS NOT NULL
+         AND v.review_decision IS DISTINCT FROM 'rejected'
+         AND (v.source <> 'healer' OR v.review_decision = 'approved')
+         AND ($4::boolean = false OR sc.status = 'verified')
+       ORDER BY ci.position ASC, ci.created_at ASC`,
+      [cycleId, projectId, filterTestcaseId, onlyVerified]
+    );
+
+    if (casesRes.rows.length === 0) {
+      throw new BadRequestException({
+        error: filterTestcaseId
+          ? "No runnable Playwright script found for this test case."
+          : "No runnable Playwright scripts found in this test run.",
+      });
+    }
+
+    const runs = await this.db.transaction(async (client) => {
+      if (cycle.status === "Not Started") {
+        await client.query(
+          `UPDATE cycles SET status = 'In Progress', started_at = COALESCE(started_at, now()), updated_at = now() WHERE id = $1`,
+          [cycleId]
+        );
+      }
+
+      const insertedRuns: TestScriptRunRecord[] = [];
+      for (const item of casesRes.rows) {
+        let executionId = item.execution_id;
+        if (!executionId) {
+          const execRes = await client.query<{ id: string }>(
+            `INSERT INTO executions (cycle_item_id, status, reported_by, executed_by)
+             VALUES ($1, 'Untested', 'automation', $2)
+             RETURNING id`,
+            [item.cycle_item_id, uid]
+          );
+          executionId = execRes.rows[0].id;
+        }
+        const runInsert = await client.query(
+          `INSERT INTO test_script_runs (
+             project_id, testcase_id, script_id, version_id, cycle_id, execution_id,
+             status, target_url, triggered_by
+           )
+           VALUES ($1, $2, $3, $4, $5, $6, 'queued', $7, $8)
+           RETURNING *`,
+          [
+            projectId,
+            item.testcase_id,
+            item.script_id,
+            item.active_version_id,
+            cycleId,
+            executionId,
+            overrideUrl ?? item.target_url ?? null,
+            uid,
+          ]
+        );
+        insertedRuns.push(mapRunRow(runInsert.rows[0]));
+      }
+      return insertedRuns;
+    });
+
+    for (const run of runs) {
+      await this.queue.add(SCRIPT_RUNNER_JOB, { runId: run.id, browser }, { removeOnComplete: 50, removeOnFail: 50 });
+    }
+
+    await this.legacy.logProjectActivity(projectId, uid, "triggered_cycle_automation_run", "test_run", cycleId, cycle.name, {
+      queuedCount: runs.length,
+      testcaseId: filterTestcaseId,
+    });
+
+    return {
+      cycleId,
+      queuedCount: runs.length,
+      runs,
+    };
   }
 
   async exportCycleReport(
@@ -2238,6 +2411,7 @@ export class ScriptRunnerService {
         ? null
         : analyzePlaywrightJsonReport(outcome.jsonReport ?? null, outcome.stdout, outcome.stderr, outcome.errorMessage);
 
+    let failedActualResultText = "";
     await this.db.transaction(async (client) => {
       await client.query(
         `UPDATE test_script_runs
@@ -2262,19 +2436,23 @@ export class ScriptRunnerService {
 
       if (executionId) {
         const durationSec = (outcome.durationMs / 1000).toFixed(2);
-        const actualResultText =
-          outcome.status === "passed"
-            ? `Automated Playwright run passed in ${durationSec}s.`
-            : failureAnalysis
-              ? `${failureAnalysis.title}${failureAnalysis.failedLine ? ` (${failureAnalysis.failedLine})` : ""}: ${failureAnalysis.summary}`
-              : (outcome.errorMessage || "Automated Playwright run failed.").slice(0, 1000);
+        let actualResultText: string;
+        if (outcome.status === "passed") {
+          const expectedText = await this.resolveExpectedResultForExecution(client, executionId);
+          actualResultText = expectedText || `Automated Playwright run passed in ${durationSec}s.`;
+        } else {
+          actualResultText = failureAnalysis
+            ? `${failureAnalysis.title}${failureAnalysis.failedLine ? ` (${failureAnalysis.failedLine})` : ""}: ${failureAnalysis.summary}`
+            : (outcome.errorMessage || "Automated Playwright run failed.").slice(0, 1000);
+          failedActualResultText = actualResultText;
+        }
 
         await client.query(
           `UPDATE executions
            SET status = $2,
                duration_ms = $3,
                error_message = $4,
-               actual_result = COALESCE(NULLIF(actual_result, ''), $5),
+               actual_result = $5,
                executed_at = now()
            WHERE id = $1`,
           [executionId, executionStatus, outcome.durationMs, outcome.errorMessage, actualResultText]
@@ -2298,5 +2476,182 @@ export class ScriptRunnerService {
         );
       }
     });
+
+    if (outcome.status !== "passed") {
+      const runMeta = (
+        await this.db.query<{ project_id: string; testcase_id: string; triggered_by: string | null }>(
+          `SELECT project_id, testcase_id, triggered_by FROM test_script_runs WHERE id = $1 LIMIT 1`,
+          [runId]
+        )
+      ).rows[0];
+      if (runMeta?.project_id && runMeta?.testcase_id) {
+        await this.autoCreateBugForFailedRun({
+          projectId: runMeta.project_id,
+          testcaseId: runMeta.testcase_id,
+          cycleId,
+          executionId,
+          userId: runMeta.triggered_by,
+          actualResultText:
+            failedActualResultText || outcome.errorMessage || "Automated Playwright run failed.",
+          failureAnalysis,
+        });
+      }
+    }
+  }
+
+  private async autoCreateBugForFailedRun(opts: {
+    projectId: string;
+    testcaseId: string;
+    cycleId: string | null;
+    executionId: string | null;
+    userId: string | null;
+    actualResultText: string;
+    failureAnalysis: ReturnType<typeof analyzePlaywrightJsonReport> | null;
+  }): Promise<void> {
+    try {
+      const existing = await this.db.query<{ id: string }>(
+        `SELECT b.id
+         FROM bugs b
+         LEFT JOIN bug_links bl ON bl.bug_id = b.id AND bl.deleted_at IS NULL
+         WHERE b.project_id = $1
+           AND b.deleted_at IS NULL
+           AND b.status IN ('Open', 'In Progress', 'Reopened')
+           AND (
+             ($2::uuid IS NOT NULL AND (b.execution_id = $2::uuid OR bl.execution_id = $2::uuid))
+             OR ($3::uuid IS NOT NULL AND (b.cycle_id = $3::uuid OR bl.cycle_id = $3::uuid) AND (b.testcase_id = $4::uuid OR bl.testcase_id = $4::uuid))
+           )
+         LIMIT 1`,
+        [opts.projectId, opts.executionId, opts.cycleId, opts.testcaseId]
+      );
+      if (existing.rows.length > 0) return;
+
+      const tcRes = await this.db.query<{
+        external_id: string | null;
+        title: string;
+        description: string | null;
+        preconditions: string | null;
+        postconditions: string | null;
+        steps: unknown;
+        priority: string | null;
+        severity: string | null;
+      }>(
+        `SELECT external_id, title, description, preconditions, postconditions, steps, priority, severity
+         FROM testcases
+         WHERE id = $1 AND deleted_at IS NULL
+         LIMIT 1`,
+        [opts.testcaseId]
+      );
+      const tc = tcRes.rows[0];
+      if (!tc) return;
+
+      const priority =
+        tc.priority === "P0" || tc.priority === "P1" || tc.priority === "P2" || tc.priority === "P3"
+          ? tc.priority
+          : "P1";
+      const severity =
+        tc.severity === "Critical" || tc.severity === "High" || tc.severity === "Medium" || tc.severity === "Low"
+          ? tc.severity
+          : priority === "P0"
+            ? "Critical"
+            : priority === "P1"
+              ? "High"
+              : priority === "P2"
+                ? "Medium"
+                : "Low";
+
+      const formattedSteps = Array.isArray(tc.steps)
+        ? tc.steps
+            .map((s, idx) => {
+              if (typeof s === "string") return `${idx + 1}. ${s}`;
+              if (s && typeof s === "object") {
+                const rec = s as Record<string, unknown>;
+                const action = String(rec.action ?? rec.step ?? rec.description ?? "").trim();
+                const expected = String(rec.expected ?? rec.expectedResult ?? rec.expected_result ?? "").trim();
+                return action
+                  ? `${idx + 1}. ${action}${expected ? ` (Expected: ${expected})` : ""}`
+                  : "";
+              }
+              return "";
+            })
+            .filter(Boolean)
+            .join("\n")
+        : "";
+
+      const expectedSummary = await this.resolveExpectedResultText(this.db, opts.testcaseId);
+
+      const descParts = [
+        `**Test Case:** ${tc.external_id ? `${tc.external_id} — ` : ""}${tc.title}`,
+        opts.failureAnalysis
+          ? `**Failure:** ${opts.failureAnalysis.title}${opts.failureAnalysis.failedLine ? ` (${opts.failureAnalysis.failedLine})` : ""}\n${opts.failureAnalysis.summary}`
+          : "",
+        tc.preconditions ? `**Preconditions:**\n${tc.preconditions}` : "",
+        formattedSteps ? `**Steps to Reproduce:**\n${formattedSteps}` : "",
+        expectedSummary ? `**Expected Result:**\n${expectedSummary}` : "",
+        `**Actual Result / Error:**\n${opts.actualResultText}`,
+      ].filter(Boolean);
+
+      const titlePrefix = tc.external_id ? `[Automation Failed] ${tc.external_id} - ` : "[Automation Failed] ";
+      const title = `${titlePrefix}${tc.title}`.slice(0, 240);
+
+      await this.legacy.createBug(opts.projectId, opts.userId, {
+        title,
+        description: descParts.join("\n\n"),
+        status: "Open",
+        severity,
+        priority,
+        links: [
+          {
+            testcaseId: opts.testcaseId,
+            ...(opts.cycleId ? { cycleId: opts.cycleId } : {}),
+            ...(opts.executionId ? { executionId: opts.executionId } : {}),
+          },
+        ],
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Auto-create bug skipped for testcase ${opts.testcaseId}: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  }
+
+  private async resolveExpectedResultForExecution(
+    client: { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> },
+    executionId: string
+  ): Promise<string> {
+    const res = await client.query(
+      `SELECT ci.testcase_id
+       FROM executions e
+       JOIN cycle_items ci ON ci.id = e.cycle_item_id
+       WHERE e.id = $1
+       LIMIT 1`,
+      [executionId]
+    );
+    const tcId = (res.rows[0] as { testcase_id: string | null } | undefined)?.testcase_id;
+    return tcId ? this.resolveExpectedResultText(client, tcId) : "";
+  }
+
+  private async resolveExpectedResultText(
+    client: { query: (sql: string, params?: any[]) => Promise<{ rows: any[] }> },
+    testcaseId: string
+  ): Promise<string> {
+    const res = await client.query(
+      `SELECT postconditions, steps FROM testcases WHERE id = $1 LIMIT 1`,
+      [testcaseId]
+    );
+    const row = res.rows[0] as { postconditions: string | null; steps: unknown } | undefined;
+    if (!row) return "";
+    if (Array.isArray(row.steps)) {
+      const stepExpected = row.steps
+        .map((s) => {
+          if (!s || typeof s !== "object") return "";
+          const rec = s as Record<string, unknown>;
+          const val = rec.expected ?? rec.expectedResult ?? rec.expected_result;
+          return typeof val === "string" ? val.trim() : "";
+        })
+        .filter(Boolean);
+      if (stepExpected.length > 0) return stepExpected.join("\n");
+    }
+    const post = typeof row.postconditions === "string" ? row.postconditions.trim() : "";
+    return post;
   }
 }

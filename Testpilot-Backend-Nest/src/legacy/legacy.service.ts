@@ -3660,8 +3660,13 @@ export class LegacyService implements OnModuleInit {
       // Raw settings is an internal implementation detail (also carries testcaseIdPrefix,
       // testRunEnvironments, zyraAgent, …) — only the icon override is a card-list concern, so pull
       // just that out and drop the rest rather than leaking the whole blob to this list endpoint.
-      const icon = parseSettings(row.settings).icon as ProjectIcon | undefined;
+      const parsedSettings = parseSettings(row.settings);
+      const icon = parsedSettings.icon as ProjectIcon | undefined;
       camelRow.icon = icon && (icon.color || icon.glyph) ? { color: icon.color ?? null, glyph: icon.glyph ?? null } : null;
+      camelRow.enablePerformance =
+        typeof parsedSettings.enablePerformance === "boolean" ? parsedSettings.enablePerformance : true;
+      camelRow.enableAiEval =
+        typeof parsedSettings.enableAiEval === "boolean" ? parsedSettings.enableAiEval : true;
       delete camelRow.settings;
       return camelRow;
     });
@@ -3873,9 +3878,11 @@ export class LegacyService implements OnModuleInit {
     // this validation exists to catch. Only the name-derived fallback keeps that shorter budget.
     const explicitKey = body.key != null ? sanitizeKey(String(body.key)) : "";
     const requestedBase = explicitKey || projectKey(name);
-    // No icon chosen stores an empty settings object, same as before this field existed, so a
-    // project created without one still falls back to the deterministic color + initial on read.
-    const settingsJson = icon && (icon.color || icon.glyph) ? JSON.stringify({ icon }) : "{}";
+    const initialSettings: Record<string, unknown> = {};
+    if (icon && (icon.color || icon.glyph)) initialSettings.icon = icon;
+    if (typeof body.enablePerformance === "boolean") initialSettings.enablePerformance = body.enablePerformance;
+    if (typeof body.enableAiEval === "boolean") initialSettings.enableAiEval = body.enableAiEval;
+    const settingsJson = JSON.stringify(initialSettings);
     for (let attempt = 1; ; attempt++) {
       const key = await this.nextFreeProjectKey(organizationId, requestedBase);
       try {
@@ -6641,6 +6648,13 @@ export class LegacyService implements OnModuleInit {
         : body.qaPlan && typeof body.qaPlan === "object"
           ? JSON.stringify(body.qaPlan)
           : null;
+    const prevPlanRow =
+      qaPlanJson !== null
+        ? (await this.db.query<{ project_id: string; qa_plan: Record<string, unknown> | null }>(
+            "SELECT project_id, qa_plan FROM plans WHERE id = $1",
+            [planId]
+          )).rows[0]
+        : undefined;
     await this.db.query(
       `UPDATE plans SET name=COALESCE($2,name), description=COALESCE($3,description), target_release=COALESCE($4,target_release),
        start_date=COALESCE($5::date,start_date),
@@ -6649,6 +6663,9 @@ export class LegacyService implements OnModuleInit {
        updated_at=now() WHERE id=$1`,
       [planId, body.name || null, body.description || null, body.targetRelease || null, dates.startDate, dates.clearsDueDate, dates.dueDate, qaPlanJson]
     );
+    if (qaPlanJson !== null && prevPlanRow?.project_id && this.docContentChanged(prevPlanRow.qa_plan, body.qaPlan)) {
+      await this.resetSignatureWorkflowOnEdit(prevPlanRow.project_id, "qa_test_plan", planId);
+    }
   }
 
   async deletePlan(userId: string | null | undefined, planId: string) {
@@ -10471,6 +10488,7 @@ export class LegacyService implements OnModuleInit {
     const projectId = String(query.projectId || "").trim();
     const search = String(query.search || "").trim();
     const since = String(query.since || "").trim();
+    const until = String(query.until || "").trim();
     const entityId = String(query.entityId || "").trim();
 
     if (entityId) {
@@ -10500,6 +10518,13 @@ export class LegacyService implements OnModuleInit {
       }
       values.push(new Date(since).toISOString());
       filters.push(`ae.created_at >= $${values.length}::timestamptz`);
+    }
+    if (until) {
+      if (Number.isNaN(Date.parse(until))) {
+        throw new BadRequestException({ error: "until must be a valid ISO 8601 timestamp" });
+      }
+      values.push(new Date(until).toISOString());
+      filters.push(`ae.created_at <= $${values.length}::timestamptz`);
     }
     if (search) {
       values.push(`%${search.toLowerCase()}%`);
@@ -14637,7 +14662,13 @@ export class LegacyService implements OnModuleInit {
         uid
       ]
     );
-    return toCamel(res.rows[0]);
+    const created = toCamel(res.rows[0]);
+    void this.logProjectActivity(projectId, uid, "created", "document_checklist", created.id, docName, {
+      category,
+      isMandatory,
+      status,
+    });
+    return created;
   }
 
   async seedDefaultDocumentChecklist(projectId: string, userId: string | null | undefined, scope?: string) {
@@ -14663,6 +14694,17 @@ export class LegacyService implements OnModuleInit {
         [projectId, item.docName, item.category, item.isMandatory, item.picName, item.notes, nextPos++, uid]
       );
       added += 1;
+    }
+    if (added > 0) {
+      void this.logProjectActivity(
+        projectId,
+        uid,
+        "created",
+        "document_checklist",
+        projectId,
+        `${added} template document(s) (${scopeKey})`,
+        { scope: scopeKey, added, reason: `Loaded ${added} document checklist item(s) for ${scopeKey}` }
+      );
     }
     return { added };
   }
@@ -14708,17 +14750,84 @@ export class LegacyService implements OnModuleInit {
        RETURNING *`,
       [itemId, projectId, docName, category, isMandatory, status, picName, docUrl, notes, checkedBy, checkedAt]
     );
-    return toCamel(res.rows[0]);
+    const updated = toCamel(res.rows[0]);
+    const reason =
+      body.status !== undefined
+        ? `Status set to ${status}`
+        : body.isMandatory !== undefined
+          ? `Requirement set to ${isMandatory ? "Mandatory" : "Optional"}`
+          : "Document checklist item updated";
+    void this.logProjectActivity(projectId, uid, "updated", "document_checklist", itemId, docName, {
+      status,
+      isMandatory,
+      reason,
+    });
+    return updated;
   }
 
   async deleteDocumentChecklistItem(projectId: string, itemId: string, userId: string | null | undefined) {
-    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
     if (!isUuid(itemId)) throw new BadRequestException("Invalid checklist item id.");
-    await this.db.query(
-      `UPDATE project_document_checklists SET deleted_at = now(), updated_at = now() WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+    const res = await this.db.query<{ doc_name: string }>(
+      `UPDATE project_document_checklists SET deleted_at = now(), updated_at = now()
+       WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL
+       RETURNING doc_name`,
       [itemId, projectId]
     );
+    if (res.rows[0]) {
+      void this.logProjectActivity(projectId, uid, "deleted", "document_checklist", itemId, res.rows[0].doc_name, {});
+    }
     return { ok: true };
+  }
+
+  async getReleaseReadiness(projectId: string, userId: string | null | undefined) {
+    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    const res = await this.db.query<{ data: Record<string, unknown>; updated_at: string }>(
+      `SELECT data, updated_at FROM project_release_readiness WHERE project_id = $1 LIMIT 1`,
+      [projectId]
+    );
+    return {
+      data: res.rows[0]?.data ?? null,
+      updatedAt: res.rows[0]?.updated_at ?? null,
+    };
+  }
+
+  async saveReleaseReadiness(projectId: string, userId: string | null | undefined, body: Body) {
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
+    const payload = body?.data && typeof body.data === "object" ? body.data : body;
+    const prevRow = (
+      await this.db.query<{ data: Record<string, unknown> | null }>(
+        `SELECT data FROM project_release_readiness WHERE project_id = $1`,
+        [projectId]
+      )
+    ).rows[0];
+    const res = await this.db.query<{ data: Record<string, unknown>; updated_at: string }>(
+      `INSERT INTO project_release_readiness (project_id, data, updated_by)
+       VALUES ($1, $2::jsonb, $3)
+       ON CONFLICT (project_id) DO UPDATE
+         SET data = EXCLUDED.data,
+             updated_by = EXCLUDED.updated_by,
+             updated_at = now()
+       RETURNING data, updated_at`,
+      [projectId, JSON.stringify(payload ?? {}), uid]
+    );
+    const docTitle =
+      typeof (payload as Record<string, unknown>)?.applicationProject === "string" &&
+      (payload as Record<string, unknown>).applicationProject
+        ? String((payload as Record<string, unknown>).applicationProject)
+        : "Release Readiness";
+    void this.logProjectActivity(projectId, uid, "updated", "release_readiness", projectId, docTitle, {
+      reason: "Updated QA Readiness Release form",
+    });
+    if (this.docContentChanged(prevRow?.data, payload)) {
+      await this.resetSignatureWorkflowOnEdit(projectId, "release_readiness", "default");
+    }
+    return {
+      data: res.rows[0]?.data ?? payload,
+      updatedAt: res.rows[0]?.updated_at ?? new Date().toISOString(),
+    };
   }
 
   async listManualRequirements(projectId: string, userId: string | null | undefined, query: Body = {}) {
@@ -14785,7 +14894,12 @@ export class LegacyService implements OnModuleInit {
          RETURNING *`,
         [projectId, reqKey, title, description, moduleName, sourceDoc, priority, status, uid]
       );
-      return { requirement: { ...toCamel(res.rows[0]), linkedTestCases: [] } };
+      const created = toCamel(res.rows[0]);
+      void this.logProjectActivity(projectId, uid, "created", "manual_requirement", created.id, `${reqKey} — ${title}`, {
+        priority,
+        status,
+      });
+      return { requirement: { ...created, linkedTestCases: [] } };
     } catch (err: any) {
       if (err?.code === "23505") {
         throw new ConflictException({ error: `Requirement ID "${reqKey}" already exists in this project` });
@@ -14795,7 +14909,8 @@ export class LegacyService implements OnModuleInit {
   }
 
   async updateManualRequirement(projectId: string, requirementId: string, userId: string | null | undefined, body: Body) {
-    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
     if (!isUuid(requirementId)) throw new NotFoundException({ error: "Requirement not found" });
     const title = body.title !== undefined ? String(body.title).trim() : null;
     if (title !== null && !title) throw new BadRequestException({ error: "Requirement title is required" });
@@ -14828,7 +14943,17 @@ export class LegacyService implements OnModuleInit {
         ]
       );
       if (!res.rows[0]) throw new NotFoundException({ error: "Requirement not found" });
-      return { requirement: toCamel(res.rows[0]) };
+      const updated = toCamel(res.rows[0]);
+      void this.logProjectActivity(
+        projectId,
+        uid,
+        "updated",
+        "manual_requirement",
+        requirementId,
+        `${updated.reqKey} — ${updated.title}`,
+        { status: updated.status, priority: updated.priority }
+      );
+      return { requirement: updated };
     } catch (err: any) {
       if (err?.code === "23505") {
         throw new ConflictException({ error: `Requirement ID "${reqKey}" already exists in this project` });
@@ -14838,14 +14963,26 @@ export class LegacyService implements OnModuleInit {
   }
 
   async deleteManualRequirement(projectId: string, requirementId: string, userId: string | null | undefined) {
-    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
     if (!isUuid(requirementId)) throw new NotFoundException({ error: "Requirement not found" });
-    const res = await this.db.query(
+    const res = await this.db.query<{ req_key: string; title: string }>(
       `UPDATE manual_requirements SET deleted_at = now(), updated_at = now()
-       WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+       WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL
+       RETURNING req_key, title`,
       [requirementId, projectId]
     );
     if (!res.rowCount) throw new NotFoundException({ error: "Requirement not found" });
+    const row = res.rows[0];
+    void this.logProjectActivity(
+      projectId,
+      uid,
+      "deleted",
+      "manual_requirement",
+      requirementId,
+      `${row.req_key} — ${row.title}`,
+      {}
+    );
     return { deleted: true };
   }
 
@@ -14855,10 +14992,11 @@ export class LegacyService implements OnModuleInit {
     userId: string | null | undefined,
     body: Body
   ) {
-    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
     if (!isUuid(requirementId)) throw new NotFoundException({ error: "Requirement not found" });
-    const exists = await this.db.query(
-      `SELECT id FROM manual_requirements WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+    const exists = await this.db.query<{ id: string; req_key: string; title: string }>(
+      `SELECT id, req_key, title FROM manual_requirements WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
       [requirementId, projectId]
     );
     if (!exists.rows[0]) throw new NotFoundException({ error: "Requirement not found" });
@@ -14880,6 +15018,18 @@ export class LegacyService implements OnModuleInit {
         [projectId, requirementId, row.id]
       );
     }
+    if (validRes.rows.length > 0) {
+      const reqRow = exists.rows[0];
+      void this.logProjectActivity(
+        projectId,
+        uid,
+        "updated",
+        "manual_requirement",
+        requirementId,
+        `${reqRow.req_key} — ${reqRow.title}`,
+        { reason: `Linked ${validRes.rows.length} test case(s)` }
+      );
+    }
     return { linked: validRes.rows.length };
   }
 
@@ -14889,12 +15039,22 @@ export class LegacyService implements OnModuleInit {
     testcaseId: string,
     userId: string | null | undefined
   ) {
-    await this.requireProjectAccess(this.requireUser(userId), projectId);
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
     if (!isUuid(requirementId) || !isUuid(testcaseId)) throw new NotFoundException({ error: "Link not found" });
     await this.db.query(
       `DELETE FROM testcase_manual_requirements
        WHERE project_id = $1 AND requirement_id = $2 AND testcase_id = $3`,
       [projectId, requirementId, testcaseId]
+    );
+    void this.logProjectActivity(
+      projectId,
+      uid,
+      "updated",
+      "manual_requirement",
+      requirementId,
+      requirementId,
+      { reason: "Unlinked a test case" }
     );
     return { deleted: true };
   }
@@ -27264,5 +27424,382 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     );
     await this.testcasesListCache.invalidate(projectId);
     return { ok: true };
+  }
+
+  // ── Document Signature Workflows (Berjenjang) ──
+
+  private signatureNotificationLink(projectId: string, docType: string, docId: string) {
+    if (docType === "qa_test_plan") {
+      return { linkEntityType: "test_plan", linkEntityId: `${projectId}:${docId}` };
+    }
+    return { linkEntityType: "release_readiness", linkEntityId: projectId };
+  }
+
+  private async notifySingleUser(
+    targetUserId: string | null | undefined,
+    opts: { type: string; title: string; body?: string; linkEntityType?: string; linkEntityId?: string }
+  ) {
+    if (!targetUserId) return;
+    await this.db.query(
+      `INSERT INTO notifications (user_id, type, title, body, link_entity_type, link_entity_id)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [targetUserId, opts.type, opts.title, opts.body || null, opts.linkEntityType || null, opts.linkEntityId || null]
+    );
+  }
+
+  private docContentChanged(prev: unknown, next: unknown): boolean {
+    if (!prev || typeof prev !== "object" || !next || typeof next !== "object") return true;
+    const strip = (obj: Record<string, unknown>) => {
+      const copy: Record<string, unknown> = { ...obj };
+      delete copy.signOff;
+      return JSON.stringify(copy);
+    };
+    return strip(prev as Record<string, unknown>) !== strip(next as Record<string, unknown>);
+  }
+
+  async resetSignatureWorkflowOnEdit(projectId: string, docType: string, docId: string) {
+    const wfRes = await this.db.query<{ id: string; status: string }>(
+      `SELECT id, status FROM document_signature_workflows
+       WHERE project_id = $1 AND doc_type = $2 AND doc_id = $3`,
+      [projectId, docType, docId]
+    );
+    const wf = wfRes.rows[0];
+    if (!wf || (wf.status !== "pending" && wf.status !== "completed")) return;
+
+    await this.db.transaction(async (client) => {
+      await client.query(
+        `UPDATE document_signature_workflows
+         SET status = 'draft',
+             rejected_by = NULL,
+             rejected_at = NULL,
+             rejection_reason = NULL,
+             updated_at = now()
+         WHERE id = $1`,
+        [wf.id]
+      );
+      await client.query(
+        `UPDATE document_signature_steps
+         SET status = 'pending',
+             signed_by_user_id = NULL,
+             signed_name = NULL,
+             signature_data_url = NULL,
+             signed_at = NULL,
+             rejection_reason = NULL
+         WHERE workflow_id = $1`,
+        [wf.id]
+      );
+    });
+  }
+
+  private async loadDocumentSignatureWorkflow(projectId: string, docType: string, docId: string) {
+    const wfRes = await this.db.query<Record<string, any>>(
+      `SELECT w.*,
+              req.name AS requested_by_name,
+              req.email AS requested_by_email,
+              rej.name AS rejected_by_name
+       FROM document_signature_workflows w
+       LEFT JOIN users req ON req.id = w.requested_by
+       LEFT JOIN users rej ON rej.id = w.rejected_by
+       WHERE w.project_id = $1 AND w.doc_type = $2 AND w.doc_id = $3`,
+      [projectId, docType, docId]
+    );
+    const wf = wfRes.rows[0];
+    if (!wf) {
+      return {
+        id: null,
+        projectId,
+        docType,
+        docId,
+        docTitle: "",
+        status: "draft",
+        requestedBy: null,
+        requestedByName: null,
+        requestedAt: null,
+        rejectedBy: null,
+        rejectedByName: null,
+        rejectedAt: null,
+        rejectionReason: null,
+        updatedAt: null,
+        steps: [],
+      };
+    }
+
+    const stepsRes = await this.db.query<Record<string, any>>(
+      `SELECT s.*,
+              u.name AS assigned_user_name,
+              u.email AS assigned_user_email
+       FROM document_signature_steps s
+       LEFT JOIN users u ON u.id = s.assigned_user_id
+       WHERE s.workflow_id = $1
+       ORDER BY s.step_order ASC`,
+      [wf.id]
+    );
+
+    return {
+      id: wf.id,
+      projectId: wf.project_id,
+      docType: wf.doc_type,
+      docId: wf.doc_id,
+      docTitle: wf.doc_title ?? "",
+      status: wf.status,
+      requestedBy: wf.requested_by,
+      requestedByName: wf.requested_by_name || wf.requested_by_email || null,
+      requestedAt: wf.requested_at,
+      rejectedBy: wf.rejected_by,
+      rejectedByName: wf.rejected_by_name || null,
+      rejectedAt: wf.rejected_at,
+      rejectionReason: wf.rejection_reason,
+      updatedAt: wf.updated_at,
+      steps: stepsRes.rows.map((s) => ({
+        id: s.id,
+        stepOrder: s.step_order,
+        slotKey: s.slot_key,
+        slotLabel: s.slot_label,
+        roleLabel: s.role_label,
+        assignedUserId: s.assigned_user_id,
+        assignedUserName: s.assigned_user_name || s.assigned_user_email || null,
+        assignedUserEmail: s.assigned_user_email || null,
+        status: s.status,
+        signedByUserId: s.signed_by_user_id,
+        signedName: s.signed_name,
+        signatureDataUrl: s.signature_data_url,
+        signedAt: s.signed_at,
+        rejectionReason: s.rejection_reason,
+      })),
+    };
+  }
+
+  async getDocumentSignatureWorkflow(userId: string | null | undefined, projectId: string, docType: string, docId: string) {
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
+    return this.loadDocumentSignatureWorkflow(projectId, docType, docId);
+  }
+
+  async requestDocumentSignature(
+    userId: string | null | undefined,
+    projectId: string,
+    docType: string,
+    docId: string,
+    body: Body
+  ) {
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
+
+    const rawSteps = Array.isArray(body?.steps) ? body.steps : [];
+    if (rawSteps.length < 2) {
+      throw new BadRequestException({ error: "Minimal 2 tahap tanda tangan (mis. Tester dan Lead) diperlukan." });
+    }
+
+    const steps = rawSteps.map((s: any, idx: number) => {
+      const assignedUserId = String(s?.assignedUserId || "").trim();
+      if (!assignedUserId) {
+        throw new BadRequestException({ error: `User untuk tahap "${s?.slotLabel || idx + 1}" wajib dipilih.` });
+      }
+      return {
+        stepOrder: idx + 1,
+        slotKey: String(s?.slotKey || `step_${idx + 1}`).slice(0, 64),
+        slotLabel: String(s?.slotLabel || `Tahap ${idx + 1}`).slice(0, 128),
+        roleLabel: String(s?.roleLabel || "").slice(0, 128),
+        assignedUserId,
+      };
+    });
+
+    const userRes = await this.db.query<{ name: string | null; email: string; signature_data_url: string | null }>(
+      `SELECT name, email, signature_data_url FROM users WHERE id = $1`,
+      [uid]
+    );
+    const signer = userRes.rows[0];
+    if (!signer?.signature_data_url) {
+      throw new BadRequestException({
+        error: "Anda belum mengupload tanda tangan (TTD) di halaman My Account.",
+      });
+    }
+    const signerFullName = (signer.name || signer.email || "").trim();
+    const docTitle = String(body?.docTitle || docType).trim() || docType;
+
+    await this.db.transaction(async (client) => {
+      const wfUpsert = await client.query<{ id: string }>(
+        `INSERT INTO document_signature_workflows
+           (project_id, doc_type, doc_id, doc_title, status, requested_by, requested_at, rejected_by, rejected_at, rejection_reason, updated_at)
+         VALUES ($1, $2, $3, $4, 'pending', $5, now(), NULL, NULL, NULL, now())
+         ON CONFLICT (project_id, doc_type, doc_id) DO UPDATE
+           SET doc_title = EXCLUDED.doc_title,
+               status = 'pending',
+               requested_by = EXCLUDED.requested_by,
+               requested_at = now(),
+               rejected_by = NULL,
+               rejected_at = NULL,
+               rejection_reason = NULL,
+               updated_at = now()
+         RETURNING id`,
+        [projectId, docType, docId, docTitle, uid]
+      );
+      const workflowId = wfUpsert.rows[0].id;
+      await client.query(`DELETE FROM document_signature_steps WHERE workflow_id = $1`, [workflowId]);
+
+      for (const st of steps) {
+        const isFirst = st.stepOrder === 1;
+        await client.query(
+          `INSERT INTO document_signature_steps
+             (workflow_id, step_order, slot_key, slot_label, role_label, assigned_user_id, status, signed_by_user_id, signed_name, signature_data_url, signed_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${isFirst ? "now()" : "NULL"})`,
+          [
+            workflowId,
+            st.stepOrder,
+            st.slotKey,
+            st.slotLabel,
+            st.roleLabel,
+            st.assignedUserId,
+            isFirst ? "signed" : "pending",
+            isFirst ? uid : null,
+            isFirst ? signerFullName : null,
+            isFirst ? signer.signature_data_url : null,
+          ]
+        );
+      }
+    });
+
+    const nextStep = steps[1];
+    if (nextStep && nextStep.assignedUserId !== uid) {
+      const link = this.signatureNotificationLink(projectId, docType, docId);
+      await this.notifySingleUser(nextStep.assignedUserId, {
+        type: "signature_requested",
+        title: `Permintaan TTD (${nextStep.slotLabel}): ${docTitle}`,
+        body: `${signerFullName} telah menandatangani dan meminta tanda tangan Anda.`,
+        ...link,
+      });
+    }
+
+    return this.loadDocumentSignatureWorkflow(projectId, docType, docId);
+  }
+
+  async signDocumentStep(userId: string | null | undefined, projectId: string, docType: string, docId: string) {
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
+
+    const wf = await this.loadDocumentSignatureWorkflow(projectId, docType, docId);
+    if (!wf.id || wf.status !== "pending") {
+      throw new BadRequestException({ error: "Tidak ada permintaan tanda tangan aktif untuk dokumen ini." });
+    }
+    const nextPending = wf.steps.find((s) => s.status === "pending");
+    if (!nextPending) {
+      throw new BadRequestException({ error: "Semua tahap tanda tangan sudah selesai." });
+    }
+    if (nextPending.assignedUserId !== uid) {
+      throw new ForbiddenException({
+        error: `Saat ini giliran ${nextPending.assignedUserName || nextPending.slotLabel} untuk menandatangani dokumen ini.`,
+      });
+    }
+
+    const userRes = await this.db.query<{ name: string | null; email: string; signature_data_url: string | null }>(
+      `SELECT name, email, signature_data_url FROM users WHERE id = $1`,
+      [uid]
+    );
+    const signer = userRes.rows[0];
+    if (!signer?.signature_data_url) {
+      throw new BadRequestException({
+        error: "Anda belum mengupload tanda tangan (TTD) di halaman My Account.",
+      });
+    }
+    const signerFullName = (signer.name || signer.email || "").trim();
+
+    await this.db.query(
+      `UPDATE document_signature_steps
+       SET status = 'signed',
+           signed_by_user_id = $2,
+           signed_name = $3,
+           signature_data_url = $4,
+           signed_at = now()
+       WHERE id = $1`,
+      [nextPending.id, uid, signerFullName, signer.signature_data_url]
+    );
+
+    const remaining = wf.steps.filter((s) => s.stepOrder > nextPending.stepOrder && s.status === "pending");
+    const link = this.signatureNotificationLink(projectId, docType, docId);
+    if (remaining.length > 0) {
+      const nextStep = remaining[0];
+      await this.db.query(`UPDATE document_signature_workflows SET updated_at = now() WHERE id = $1`, [wf.id]);
+      if (nextStep.assignedUserId && nextStep.assignedUserId !== uid) {
+        await this.notifySingleUser(nextStep.assignedUserId, {
+          type: "signature_requested",
+          title: `Giliran TTD (${nextStep.slotLabel}): ${wf.docTitle}`,
+          body: `${signerFullName} telah menyetujui. Sekarang giliran Anda menandatangani.`,
+          ...link,
+        });
+      }
+    } else {
+      await this.db.query(`UPDATE document_signature_workflows SET status = 'completed', updated_at = now() WHERE id = $1`, [wf.id]);
+      if (wf.requestedBy && wf.requestedBy !== uid) {
+        await this.notifySingleUser(wf.requestedBy, {
+          type: "signature_completed",
+          title: `Semua TTD selesai: ${wf.docTitle}`,
+          body: `Seluruh pihak yang dibutuhkan telah menandatangani dokumen ini.`,
+          ...link,
+        });
+      }
+    }
+
+    return this.loadDocumentSignatureWorkflow(projectId, docType, docId);
+  }
+
+  async rejectDocumentStep(
+    userId: string | null | undefined,
+    projectId: string,
+    docType: string,
+    docId: string,
+    body: Body
+  ) {
+    const uid = this.requireUser(userId);
+    await this.requireProjectAccess(uid, projectId);
+
+    const reason = String(body?.reason || "").trim();
+    if (!reason) {
+      throw new BadRequestException({ error: "Catatan alasan penolakan (Reject) wajib diisi." });
+    }
+
+    const wf = await this.loadDocumentSignatureWorkflow(projectId, docType, docId);
+    if (!wf.id || wf.status !== "pending") {
+      throw new BadRequestException({ error: "Tidak ada permintaan tanda tangan aktif untuk ditolak." });
+    }
+    const nextPending = wf.steps.find((s) => s.status === "pending");
+    if (!nextPending) {
+      throw new BadRequestException({ error: "Tidak ada tahap aktif untuk ditolak." });
+    }
+    if (nextPending.assignedUserId !== uid) {
+      throw new ForbiddenException({
+        error: `Saat ini giliran ${nextPending.assignedUserName || nextPending.slotLabel}, Anda tidak bisa menolak tahap ini.`,
+      });
+    }
+
+    await this.db.transaction(async (client) => {
+      await client.query(
+        `UPDATE document_signature_steps
+         SET status = 'rejected', rejection_reason = $2
+         WHERE id = $1`,
+        [nextPending.id, reason]
+      );
+      await client.query(
+        `UPDATE document_signature_workflows
+         SET status = 'rejected',
+             rejected_by = $2,
+             rejected_at = now(),
+             rejection_reason = $3,
+             updated_at = now()
+         WHERE id = $1`,
+        [wf.id, uid, reason]
+      );
+    });
+
+    if (wf.requestedBy && wf.requestedBy !== uid) {
+      const link = this.signatureNotificationLink(projectId, docType, docId);
+      await this.notifySingleUser(wf.requestedBy, {
+        type: "signature_rejected",
+        title: `TTD Ditolak (${nextPending.slotLabel}): ${wf.docTitle}`,
+        body: `Alasan: ${reason}`,
+        ...link,
+      });
+    }
+
+    return this.loadDocumentSignatureWorkflow(projectId, docType, docId);
   }
 }

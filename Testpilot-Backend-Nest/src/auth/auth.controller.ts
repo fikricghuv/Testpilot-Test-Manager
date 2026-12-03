@@ -10,7 +10,7 @@ type VerifyOtpBody = { email?: string; code?: string };
 type PasswordLoginBody = { email?: string; password?: string };
 type ResetPasswordBody = { token?: string; password?: string };
 type ChangePasswordBody = { currentPassword?: string; newPassword?: string };
-type UpdateProfileBody = { firstName?: string; lastName?: string; mobileNumber?: string };
+type UpdateProfileBody = { firstName?: string; lastName?: string; mobileNumber?: string; signatureDataUrl?: string | null };
 type CompleteProfileBody = { firstName?: string; lastName?: string; mobileNumber?: string };
 
 @Controller("/api/auth")
@@ -81,7 +81,7 @@ export class AuthController {
     if (!req.userId) throw new UnauthorizedException("Not authenticated");
     const firstName = body.firstName !== undefined ? validatePersonName(body.firstName, "First name", 50) : undefined;
     const lastName = body.lastName !== undefined ? validatePersonName(body.lastName, "Last name", 50) : undefined;
-    return this.auth.updateProfile(req.userId, firstName, lastName, body.mobileNumber);
+    return this.auth.updateProfile(req.userId, firstName, lastName, body.mobileNumber, body.signatureDataUrl);
   }
 
   @Post("/complete-profile")

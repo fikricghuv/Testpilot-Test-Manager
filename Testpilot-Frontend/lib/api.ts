@@ -160,6 +160,7 @@ export async function authMe(): Promise<{
   firstName: string | null;
   lastName: string | null;
   mobileNumber: string | null;
+  signatureDataUrl?: string | null;
   profileComplete: boolean;
   isPlatformAdmin?: boolean;
   hasPassword?: boolean;
@@ -172,6 +173,7 @@ export async function authMe(): Promise<{
       firstName: string | null;
       lastName: string | null;
       mobileNumber: string | null;
+      signatureDataUrl?: string | null;
       profileComplete: boolean;
       isPlatformAdmin?: boolean;
       hasPassword?: boolean;
@@ -181,13 +183,19 @@ export async function authMe(): Promise<{
   }
 }
 
-export async function updateProfile(data: { firstName?: string; lastName?: string; mobileNumber?: string }): Promise<{
+export async function updateProfile(data: {
+  firstName?: string;
+  lastName?: string;
+  mobileNumber?: string;
+  signatureDataUrl?: string | null;
+}): Promise<{
   userId: string;
   email: string | null;
   name: string | null;
   firstName: string | null;
   lastName: string | null;
   mobileNumber: string | null;
+  signatureDataUrl?: string | null;
   profileComplete: boolean;
   isPlatformAdmin?: boolean;
   hasPassword?: boolean;
@@ -794,6 +802,8 @@ export interface ProjectSummary {
   role: string;
   createdAt: string;
   icon: ProjectIcon | null;
+  enablePerformance?: boolean;
+  enableAiEval?: boolean;
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {
@@ -859,6 +869,8 @@ export async function createProject(data: {
   description?: string;
   projectType?: ProjectType;
   icon?: { color?: string | null; glyph?: string | null } | null;
+  enablePerformance?: boolean;
+  enableAiEval?: boolean;
 }): Promise<CreateProjectResponse> {
   return api<CreateProjectResponse>("/api/projects", { method: "POST", body: data });
 }
@@ -4660,7 +4672,7 @@ export interface ActivityLogItem {
 
 export async function listActivity(
   projectId: string,
-  params?: { limit?: number; offset?: number; entityType?: string; entityId?: string; actorId?: string; search?: string; since?: string }
+  params?: { limit?: number; offset?: number; entityType?: string; entityId?: string; actorId?: string; search?: string; since?: string; until?: string }
 ): Promise<{ list: ActivityLogItem[]; total: number }> {
   const sp = new URLSearchParams();
   if (params?.limit != null) sp.set("limit", String(params.limit));
@@ -4670,6 +4682,7 @@ export async function listActivity(
   if (params?.actorId) sp.set("actorId", params.actorId);
   if (params?.search) sp.set("search", params.search);
   if (params?.since) sp.set("since", params.since);
+  if (params?.until) sp.set("until", params.until);
   const query = sp.toString();
   return api<{ list: ActivityLogItem[]; total: number }>(
     `/api/projects/${projectId}/activity${query ? `?${query}` : ""}`
@@ -5262,8 +5275,24 @@ export async function runSuiteScripts(
 export async function getCycleScriptRuns(
   projectId: string,
   cycleId: string
-): Promise<{ runs: TestScriptRunRecord[] }> {
-  return api<{ runs: TestScriptRunRecord[] }>(`/api/projects/${projectId}/cycles/${cycleId}/script-runs`);
+): Promise<{ runs: TestScriptRunRecord[]; runnableTestcaseIds?: string[] }> {
+  return api<{ runs: TestScriptRunRecord[]; runnableTestcaseIds?: string[] }>(
+    `/api/projects/${projectId}/cycles/${cycleId}/script-runs`
+  );
+}
+
+export async function runCycleScripts(
+  projectId: string,
+  cycleId: string,
+  data?: { onlyVerified?: boolean; targetUrl?: string | null; browser?: TestScriptBrowser; testcaseId?: string }
+): Promise<{ cycleId: string; queuedCount: number; runs: TestScriptRunRecord[] }> {
+  return api<{ cycleId: string; queuedCount: number; runs: TestScriptRunRecord[] }>(
+    `/api/projects/${projectId}/cycles/${cycleId}/script/run`,
+    {
+      method: "POST",
+      body: data ?? {},
+    }
+  );
 }
 
 export type CycleReportFormat = "pdf" | "html" | "json" | "junit";
@@ -5955,5 +5984,107 @@ export async function deleteDocumentChecklistItem(
   return api(
     `/api/projects/${encodeURIComponent(projectId)}/document-checklist/${encodeURIComponent(itemId)}`,
     { method: "DELETE" }
+  );
+}
+
+
+// ── QA Readiness Release ──
+export async function getReleaseReadiness(
+  projectId: string
+): Promise<{ data: Record<string, unknown> | null; updatedAt: string | null }> {
+  return api(`/api/projects/${encodeURIComponent(projectId)}/release-readiness`);
+}
+
+export async function saveReleaseReadiness(
+  projectId: string,
+  data: Record<string, unknown>
+): Promise<{ data: Record<string, unknown>; updatedAt: string }> {
+  return api(`/api/projects/${encodeURIComponent(projectId)}/release-readiness`, {
+    method: "PUT",
+    body: { data },
+  });
+}
+
+// ── Document Signature Workflows (Berjenjang) ──
+export interface DocumentSignatureStep {
+  id: string;
+  stepOrder: number;
+  slotKey: string;
+  slotLabel: string;
+  roleLabel: string;
+  assignedUserId: string | null;
+  assignedUserName: string | null;
+  assignedUserEmail: string | null;
+  status: "pending" | "signed" | "rejected";
+  signedByUserId: string | null;
+  signedName: string | null;
+  signatureDataUrl: string | null;
+  signedAt: string | null;
+  rejectionReason: string | null;
+}
+
+export interface DocumentSignatureWorkflow {
+  id: string | null;
+  projectId: string;
+  docType: string;
+  docId: string;
+  docTitle: string;
+  status: "draft" | "pending" | "completed" | "rejected";
+  requestedBy: string | null;
+  requestedByName: string | null;
+  requestedAt: string | null;
+  rejectedBy: string | null;
+  rejectedByName: string | null;
+  rejectedAt: string | null;
+  rejectionReason: string | null;
+  updatedAt: string | null;
+  steps: DocumentSignatureStep[];
+}
+
+export async function getDocumentSignatureWorkflow(
+  projectId: string,
+  docType: string,
+  docId: string
+): Promise<DocumentSignatureWorkflow> {
+  return api(
+    `/api/projects/${encodeURIComponent(projectId)}/signatures/${encodeURIComponent(docType)}/${encodeURIComponent(docId)}`
+  );
+}
+
+export async function requestDocumentSignature(
+  projectId: string,
+  docType: string,
+  docId: string,
+  payload: {
+    docTitle?: string;
+    steps: Array<{ slotKey: string; slotLabel: string; roleLabel?: string; assignedUserId: string }>;
+  }
+): Promise<DocumentSignatureWorkflow> {
+  return api(
+    `/api/projects/${encodeURIComponent(projectId)}/signatures/${encodeURIComponent(docType)}/${encodeURIComponent(docId)}/request`,
+    { method: "POST", body: payload }
+  );
+}
+
+export async function signDocumentStep(
+  projectId: string,
+  docType: string,
+  docId: string
+): Promise<DocumentSignatureWorkflow> {
+  return api(
+    `/api/projects/${encodeURIComponent(projectId)}/signatures/${encodeURIComponent(docType)}/${encodeURIComponent(docId)}/sign`,
+    { method: "POST" }
+  );
+}
+
+export async function rejectDocumentStep(
+  projectId: string,
+  docType: string,
+  docId: string,
+  reason: string
+): Promise<DocumentSignatureWorkflow> {
+  return api(
+    `/api/projects/${encodeURIComponent(projectId)}/signatures/${encodeURIComponent(docType)}/${encodeURIComponent(docId)}/reject`,
+    { method: "POST", body: { reason } }
   );
 }

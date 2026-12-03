@@ -2434,6 +2434,20 @@ export class LegacyController {
     return this.legacy.deleteDocumentChecklistItem(projectId, itemId, req.userId);
   }
 
+  @Get("/api/projects/:projectId/release-readiness")
+  getReleaseReadiness(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
+    return this.legacy.getReleaseReadiness(projectId, req.userId);
+  }
+
+  @Put("/api/projects/:projectId/release-readiness")
+  saveReleaseReadiness(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.legacy.saveReleaseReadiness(projectId, req.userId, body);
+  }
+
   @Get("/api/projects/:projectId/activity")
   activity(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Query() query: Record<string, any>) {
     return this.legacy.listActivityForUser(req.userId, projectId, query);
@@ -2583,5 +2597,49 @@ export class LegacyController {
   @Delete("/api/projects/:projectId/integrations/telegram")
   deleteTelegramIntegration(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
     return this.legacy.deleteProjectTelegramIntegration(projectId, req.userId);
+  }
+
+  // ── Document signature workflows (berjenjang) ──
+
+  @Get("/api/projects/:projectId/signatures/:docType/:docId")
+  getDocumentSignatureWorkflow(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("docType") docType: string,
+    @Param("docId") docId: string
+  ) {
+    return this.legacy.getDocumentSignatureWorkflow(req.userId, projectId, docType, docId);
+  }
+
+  @Post("/api/projects/:projectId/signatures/:docType/:docId/request")
+  requestDocumentSignature(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("docType") docType: string,
+    @Param("docId") docId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.legacy.requestDocumentSignature(req.userId, projectId, docType, docId, body);
+  }
+
+  @Post("/api/projects/:projectId/signatures/:docType/:docId/sign")
+  signDocumentStep(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("docType") docType: string,
+    @Param("docId") docId: string
+  ) {
+    return this.legacy.signDocumentStep(req.userId, projectId, docType, docId);
+  }
+
+  @Post("/api/projects/:projectId/signatures/:docType/:docId/reject")
+  rejectDocumentStep(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("docType") docType: string,
+    @Param("docId") docId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.legacy.rejectDocumentStep(req.userId, projectId, docType, docId, body);
   }
 }
