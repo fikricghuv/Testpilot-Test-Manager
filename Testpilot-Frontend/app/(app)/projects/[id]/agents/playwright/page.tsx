@@ -63,7 +63,9 @@ export default function PlaywrightAgentsPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void loadInitial();
+  });
   }, [loadInitial]);
 
   useEffect(() => {

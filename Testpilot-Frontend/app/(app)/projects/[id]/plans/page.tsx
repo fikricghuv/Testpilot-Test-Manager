@@ -155,8 +155,10 @@ export default function PlansPage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
   useEffect(() => {
+    queueMicrotask(() => {
     const saved = readStoredValue(VIEW_STORAGE_KEY);
     if (saved === "grid" || saved === "list") setViewMode(saved);
+  });
   }, []);
 
   function handleViewModeChange(next: "grid" | "list") {
@@ -165,12 +167,15 @@ export default function PlansPage() {
   }
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (searchParams.get("create") === "1") {
       setShowCreate(true);
     }
+  });
   }, [searchParams]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     const key = `plans:${projectId}`;
     const existing = getPageCache<PlansData>(key);
     if (existing) {
@@ -189,6 +194,7 @@ export default function PlansPage() {
       })
       .catch(() => router.replace("/projects"))
       .finally(() => setLoading(false));
+  });
   }, [projectId, router, currentUser]);
 
   async function handleCreate(e: React.FormEvent) {

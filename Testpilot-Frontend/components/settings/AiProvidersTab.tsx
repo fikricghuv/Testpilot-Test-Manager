@@ -78,7 +78,9 @@ export default function AiProvidersTab() {
     }
   }, []);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    queueMicrotask(() => { void loadData(); });
+  }, [loadData]);
 
   // Ask the provider which models this key can actually reach, so the list can never
   // offer a retired or unauthorised model. Debounced because the key arrives keystroke
@@ -117,10 +119,12 @@ export default function AiProvidersTab() {
   // than holding a value it can't display — and can't silently save one that would 404.
   // Manual entries are exempt: those are deliberate and often unlistable.
   useEffect(() => {
+    queueMicrotask(() => {
     if (manualModelEntry || modelOptions.length === 0) return;
     setNewDefaultModel((current) =>
       current && !modelOptions.some((model) => model.id === current) ? "" : current
     );
+  });
   }, [modelOptions, manualModelEntry]);
 
   async function handleCreateKey(e: React.FormEvent) {

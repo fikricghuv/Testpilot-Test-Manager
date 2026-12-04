@@ -287,8 +287,10 @@ export default function ZyraTaskDetailPage() {
   }, [projectId, taskId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!currentUser) router.replace("/login");
     else void loadData();
+  });
   }, [loadData, router, projectId, currentUser]);
 
   // Lighter than loadData (skips suites/Jira) — just re-reads this task so Zyra finishing (or

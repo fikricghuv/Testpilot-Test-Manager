@@ -513,8 +513,10 @@ export default function TestRunDetailPage() {
   // another row — retires both. Save itself leaves these values untouched, so it does not trip this.
   const panelExecutionId = panelExecution?.id;
   useEffect(() => {
+    queueMicrotask(() => {
     setPanelSaved(false);
     setPanelSaveError(null);
+  });
   }, [panelStatus, panelActualResult, panelAssigneeId, panelExecutionId]);
   /* Bug Key / Bug Title shown for a Failed execution — read from the real bug(s) filed via "Log
      bug" (bugs/bug_links), not the old free-text defectKey/defectUrl columns on the execution row.
@@ -646,7 +648,9 @@ export default function TestRunDetailPage() {
 
   /* reset to first page whenever the filter/search/sort changes */
   useEffect(() => {
+    queueMicrotask(() => {
     setPage(1);
+  });
   }, [activeTab, tableSearch, runFilterPriority, runFilterType, runFilterAssignee, runSort]);
 
   /* toggle the ID/Priority/Test Case column sort: same column clicked again flips direction, the
@@ -1222,10 +1226,7 @@ export default function TestRunDetailPage() {
   }, [executions, activeTab, tableSearch, runFilterPriority, runFilterType, runFilterAssignee, runSort]);
 
   const pageCount = Math.max(1, Math.ceil(filteredExecutions.length / PAGE_SIZE));
-  const pagedExecutions = useMemo(
-    () => filteredExecutions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [filteredExecutions, page]
-  );
+  const pagedExecutions = filteredExecutions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
 
   if (loading || !run) {

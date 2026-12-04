@@ -1,0 +1,106 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Req } from "@nestjs/common";
+import { AuthenticatedRequest } from "../common/request.types";
+import { DocumentWorkflowService } from "./document-workflow.service";
+
+@Controller()
+export class DocumentWorkflowController {
+  constructor(private readonly documentWorkflow: DocumentWorkflowService) {}
+
+  @Get("/api/projects/:projectId/document-checklist")
+  listDocumentChecklist(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
+    return this.documentWorkflow.listDocumentChecklist(projectId, req.userId);
+  }
+
+  @Post("/api/projects/:projectId/document-checklist")
+  createDocumentChecklistItem(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.documentWorkflow.createDocumentChecklistItem(projectId, req.userId, body);
+  }
+
+  @Post("/api/projects/:projectId/document-checklist/seed-defaults")
+  seedDefaultDocumentChecklist(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Body() body: Record<string, any> = {}
+  ) {
+    return this.documentWorkflow.seedDefaultDocumentChecklist(projectId, req.userId, body?.scope);
+  }
+
+  @Patch("/api/projects/:projectId/document-checklist/:itemId")
+  updateDocumentChecklistItem(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("itemId") itemId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.documentWorkflow.updateDocumentChecklistItem(projectId, itemId, req.userId, body);
+  }
+
+  @Delete("/api/projects/:projectId/document-checklist/:itemId")
+  deleteDocumentChecklistItem(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("itemId") itemId: string
+  ) {
+    return this.documentWorkflow.deleteDocumentChecklistItem(projectId, itemId, req.userId);
+  }
+
+  @Get("/api/projects/:projectId/release-readiness")
+  getReleaseReadiness(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
+    return this.documentWorkflow.getReleaseReadiness(projectId, req.userId);
+  }
+
+  @Put("/api/projects/:projectId/release-readiness")
+  saveReleaseReadiness(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.documentWorkflow.saveReleaseReadiness(projectId, req.userId, body);
+  }
+
+  @Get("/api/projects/:projectId/signatures/:docType/:docId")
+  getDocumentSignatureWorkflow(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("docType") docType: string,
+    @Param("docId") docId: string
+  ) {
+    return this.documentWorkflow.getDocumentSignatureWorkflow(req.userId, projectId, docType, docId);
+  }
+
+  @Post("/api/projects/:projectId/signatures/:docType/:docId/request")
+  requestDocumentSignature(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("docType") docType: string,
+    @Param("docId") docId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.documentWorkflow.requestDocumentSignature(req.userId, projectId, docType, docId, body);
+  }
+
+  @Post("/api/projects/:projectId/signatures/:docType/:docId/sign")
+  signDocumentStep(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("docType") docType: string,
+    @Param("docId") docId: string
+  ) {
+    return this.documentWorkflow.signDocumentStep(req.userId, projectId, docType, docId);
+  }
+
+  @Post("/api/projects/:projectId/signatures/:docType/:docId/reject")
+  rejectDocumentStep(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Param("docType") docType: string,
+    @Param("docId") docId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.documentWorkflow.rejectDocumentStep(req.userId, projectId, docType, docId, body);
+  }
+}

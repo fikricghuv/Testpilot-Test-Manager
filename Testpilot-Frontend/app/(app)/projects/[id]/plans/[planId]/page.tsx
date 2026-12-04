@@ -195,10 +195,12 @@ export default function PlanDetailPage() {
   );
 
   useEffect(() => {
+    queueMicrotask(() => {
     setSelectedEnvironment((prev) => {
       if (prev && environmentOptions.some((item) => item.name === prev)) return prev;
       return environmentOptions[0]?.name ?? "";
     });
+  });
   }, [environmentOptions]);
 
   const loadData = useCallback(async () => {
@@ -228,11 +230,13 @@ export default function PlanDetailPage() {
   }, [planId, projectId, router]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!currentUser) {
       router.replace("/login");
       return;
     }
     loadData().finally(() => setLoading(false));
+  });
   }, [loadData, router, currentUser]);
 
   async function handleCreateCycle(e: React.FormEvent) {

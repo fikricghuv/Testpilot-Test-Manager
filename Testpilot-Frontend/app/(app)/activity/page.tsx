@@ -98,6 +98,7 @@ export default function WorkspaceActivityPage() {
   );
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!currentUser) {
       router.replace("/login");
       return;
@@ -115,12 +116,15 @@ export default function WorkspaceActivityPage() {
         .catch(() => setSummary(null));
     }
     setCheckingAccess(false);
+  });
   }, [router, currentUser, workspace]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!allowed) return;
     fetchActivities(true, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   }, [allowed, typeFilter, actorFilter, projectFilter, search, dateFilter]);
 
   const hasMore = activities.length < total;

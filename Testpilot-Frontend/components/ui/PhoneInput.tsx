@@ -56,9 +56,11 @@ export default function PhoneInput({
 
   // Stay in sync when `value` changes from outside (a form reset, prefilling from the current user).
   useEffect(() => {
+    queueMicrotask(() => {
     const matched = findCountryByDialCode(value);
     if (matched && matched.iso2 !== country.iso2) setCountry(matched);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   }, [value]);
 
   useEffect(() => {

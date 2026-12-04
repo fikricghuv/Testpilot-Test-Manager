@@ -84,7 +84,9 @@ export default function AccountPage() {
     setLoading(false);
   }, [router, currentUser]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    queueMicrotask(() => { load(); });
+  }, [load]);
 
   // Save is enabled the moment any field is unlocked for editing — not gated on an actual value
   // change — so clicking a pencil and immediately hitting Save (a no-op resubmit of the same,

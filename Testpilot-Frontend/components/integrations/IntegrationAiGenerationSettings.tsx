@@ -49,7 +49,9 @@ export function IntegrationAiGenerationSettings({ provider, label }: { provider:
   }, [projectId, label, settingsKey]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void load();
+  });
   }, [load]);
 
   async function handleSave() {

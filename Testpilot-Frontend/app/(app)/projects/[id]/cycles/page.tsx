@@ -147,11 +147,13 @@ export default function TestRunsPage() {
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (searchParams.get("create") === "1") {
       resetForm();
       setFormError(null);
       setShowCreate(true);
     }
+  });
   }, [searchParams]);
 
   const environmentOptions = useMemo(() => getTestRunEnvironments(project.settings), [project]);
@@ -178,6 +180,7 @@ export default function TestRunsPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     const key = `cycles:${projectId}`;
     const existing = getPageCache<CyclesData>(key);
     if (existing) {
@@ -190,6 +193,7 @@ export default function TestRunsPage() {
       return;
     }
     load();
+  });
   }, [projectId, router, load, currentUser]);
 
   const visibleRuns = useMemo(() => {

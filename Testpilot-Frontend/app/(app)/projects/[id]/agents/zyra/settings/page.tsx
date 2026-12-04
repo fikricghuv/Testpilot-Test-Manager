@@ -140,6 +140,7 @@ export default function ZyraSettingsPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!currentUser) {
       router.replace("/login");
       return;
@@ -156,6 +157,7 @@ export default function ZyraSettingsPage() {
       setLoading(false);
     }
     void loadData();
+  });
   }, [loadData, router, projectId, currentUser]);
 
   function updateCapability(key: keyof ZyraCapabilities, value: boolean) {

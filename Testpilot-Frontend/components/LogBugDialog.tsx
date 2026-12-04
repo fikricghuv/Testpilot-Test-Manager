@@ -74,11 +74,13 @@ function ExistingBugPickerModal({
   }
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!open) return;
     setLoading(true);
     listBugs(projectId)
       .then(setBugs)
       .finally(() => setLoading(false));
+  });
   }, [open, projectId]);
 
   const filtered = useMemo(() => {

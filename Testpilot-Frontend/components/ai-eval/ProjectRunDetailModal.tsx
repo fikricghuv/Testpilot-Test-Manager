@@ -80,14 +80,17 @@ export function ProjectRunDetailModal({
   }, [run, filter]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!run) return;
     setFilter("all");
     setSelectedDatasetId(run.datasetItemIds[0] ?? null);
     setSelectedAttemptNum(1);
     setViewMode("pretty");
+  });
   }, [run?.runId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (filteredDatasetIds.length === 0) {
       setSelectedDatasetId(null);
       return;
@@ -96,6 +99,7 @@ export function ProjectRunDetailModal({
       setSelectedDatasetId(filteredDatasetIds[0]);
       setSelectedAttemptNum(1);
     }
+  });
   }, [filteredDatasetIds, selectedDatasetId]);
 
   if (!run) return null;

@@ -1030,6 +1030,7 @@ function KnowledgeBasePageInner() {
   );
 
   useEffect(() => {
+    queueMicrotask(() => {
     const savedPanel = readStoredValue("testpilot_kb_tree_panel");
     if (savedPanel === "closed") setTreePanelOpen(false);
 
@@ -1082,11 +1083,13 @@ function KnowledgeBasePageInner() {
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   }, [currentUser]);
 
   // Keep the selected folder in sync with the URL, so links from elsewhere (e.g. a
   // document's "Back to folder") and the browser's back/forward buttons work correctly.
   useEffect(() => {
+    queueMicrotask(() => {
     if (loading || !tree) return;
     const targetFolderId = folderParam || tree.id;
     if (targetFolderId === appliedFolderParam.current) return;
@@ -1098,6 +1101,7 @@ function KnowledgeBasePageInner() {
     if (ancestors.length) setExpanded((prev) => new Set([...prev, ...ancestors]));
     void loadFolder(targetFolderId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   }, [folderParam, loading, tree]);
 
   // Auto-dismiss the error toast so a stale failure doesn't linger indefinitely; the manual
@@ -1118,6 +1122,7 @@ function KnowledgeBasePageInner() {
   }, [searchInput]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!searchQuery) {
       setSearchResults(null);
       return;
@@ -1127,6 +1132,7 @@ function KnowledgeBasePageInner() {
       setSearchResults(data.list);
       setPage(1);
     })();
+  });
   }, [searchQuery, projectId]);
 
   function toggleExpanded(id: string) {

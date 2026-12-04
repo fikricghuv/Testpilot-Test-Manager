@@ -111,7 +111,9 @@ export default function RichTextEditor({
       },
     },
   });
-  editorRef.current = editor;
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   useEffect(() => {
     editor?.setEditable(editable);

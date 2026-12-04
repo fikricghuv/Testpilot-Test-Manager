@@ -53,9 +53,11 @@ export default function NyraRunView({ projectId, nyraId, run, canApprove }: { pr
   const [savedError, setSavedError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   useEffect(() => {
+    queueMicrotask(() => {
     setSaved(null);
     setSavedError(null);
     setTab("overview");
+  });
   }, [run.id]);
   // NYRA saves results when the scan ends, and sets the run's status after saving, so the run status is the end signal.
   useEffect(() => {
@@ -225,7 +227,9 @@ function LiveFrame({ url, active }: { url: string; active: boolean }) {
   // Read inside the loop, so the scan ending does not restart it: that aborted the request in flight,
   // which showed up as a cancelled live.jpg at the very moment the results loaded.
   const activeNow = useRef(active);
-  activeNow.current = active;
+  useEffect(() => {
+    activeNow.current = active;
+  }, [active]);
 
   useEffect(() => {
     const abort = new AbortController();

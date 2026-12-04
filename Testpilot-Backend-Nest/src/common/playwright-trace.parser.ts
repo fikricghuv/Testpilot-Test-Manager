@@ -488,23 +488,6 @@ export function parsePlaywrightTraceArchive(zipBuffer: Buffer): ParsedTraceSumma
     return loadFrameUrl(chosen.resourceKey);
   };
 
-  const findAfterFrame = (startTs: number, endTs: number): string | null => {
-    // 1. Prefer the latest frame painted during [startTs, endTs + 120ms].
-    let inWindow: { timestamp: number; resourceKey: string } | null = null;
-    for (const f of frames) {
-      if (f.timestamp >= startTs && f.timestamp <= endTs + 120) {
-        inWindow = f;
-      }
-    }
-    if (inWindow) return loadFrameUrl(inWindow.resourceKey);
-
-    // 2. Fast actions (e.g. Frame.fill in 2ms) often paint on the next compositor tick after endTs.
-    const nextPainted = frames.find((f) => f.timestamp > startTs && f.timestamp <= endTs + 500);
-    if (nextPainted) return loadFrameUrl(nextPainted.resourceKey);
-
-    return findFrameAtOrBefore(endTs);
-  };
-
   const filteredRawSteps = orderedCallIds
     .map((id) => callsById.get(id)!)
     .filter((s) => s.userFacing || s.status === "failed");
@@ -523,7 +506,9 @@ export function parsePlaywrightTraceArchive(zipBuffer: Buffer): ParsedTraceSumma
   const failedNetworkEntries = networkEntries.filter((n) => n.status !== null && n.status >= 400);
 
   for (let i = 0; i < filteredRawSteps.length; i++) {
-    const { userFacing: _uf, beforeSnapName, afterSnapName, ...step } = filteredRawSteps[i];
+    const rawStep = { ...filteredRawSteps[i] };
+    delete (rawStep as { userFacing?: boolean }).userFacing;
+    const { beforeSnapName, afterSnapName, ...step } = rawStep;
     if (snapshotsList.length > 0) {
       step.beforeSnapshotHtml = getRenderedSnapshot(beforeSnapName);
       step.afterSnapshotHtml = getRenderedSnapshot(afterSnapName);

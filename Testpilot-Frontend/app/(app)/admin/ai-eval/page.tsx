@@ -43,7 +43,9 @@ export default function AiEvalOverviewPage() {
   }, []);
 
   useEffect(() => {
+    queueMicrotask(() => {
     loadAll();
+  });
   }, [loadAll]);
 
   if (loading) {

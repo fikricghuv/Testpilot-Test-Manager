@@ -153,8 +153,10 @@ export default function TaskQuickViewPanel({ task, projectId, onClose, onTaskUpd
   const t = zyraText(zyraLanguage(task.language));
 
   useEffect(() => {
+    queueMicrotask(() => {
     setActiveTab("testcases");
     setError(null);
+  });
   }, [task.id]);
 
   useEffect(() => {

@@ -322,6 +322,8 @@ export function ZyraContextDrawer({
 
   useEffect(() => {
     let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
     setState({ kind: "loading" });
     async function load() {
       try {
@@ -355,6 +357,7 @@ export function ZyraContextDrawer({
       }
     }
     void load();
+    });
     return () => {
       cancelled = true;
     };

@@ -51,7 +51,9 @@ export function useSyncRun(projectId: string, provider: IntegrationProvider, ena
   }, [projectId, provider, enabled]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void refresh();
+  });
   }, [refresh]);
 
   useEffect(() => {

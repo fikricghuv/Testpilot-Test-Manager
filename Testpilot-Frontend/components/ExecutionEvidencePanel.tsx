@@ -280,7 +280,9 @@ export default function ExecutionEvidencePanel({ cycleId, executionId, readOnly,
   }, [cycleId, executionId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void load();
+  });
   }, [load]);
 
   const grouped = useMemo(() => {

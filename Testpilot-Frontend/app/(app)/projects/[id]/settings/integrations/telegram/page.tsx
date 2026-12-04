@@ -54,27 +54,30 @@ export default function TelegramProjectIntegrationPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    getTelegramIntegration(projectId)
-      .then((res) => {
-        if (cancelled) return;
-        setStatus(res);
-        setChatId(res.chatId ?? "");
-        setThreadId(res.threadId != null ? String(res.threadId) : "");
-        setEnabled(res.enabled);
-        setEvents(res.events ?? DEFAULT_EVENTS);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setFeedback({
-            kind: "error",
-            text: err instanceof Error ? err.message : "Failed to load Telegram integration settings.",
-          });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setLoading(true);
+      getTelegramIntegration(projectId)
+        .then((res) => {
+          if (cancelled) return;
+          setStatus(res);
+          setChatId(res.chatId ?? "");
+          setThreadId(res.threadId != null ? String(res.threadId) : "");
+          setEnabled(res.enabled);
+          setEvents(res.events ?? DEFAULT_EVENTS);
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setFeedback({
+              kind: "error",
+              text: err instanceof Error ? err.message : "Failed to load Telegram integration settings.",
+            });
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    });
     return () => {
       cancelled = true;
     };

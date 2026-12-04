@@ -17,7 +17,7 @@ export function useListPagination<T>(items: T[], resetKey: string) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(LIST_DEFAULT_PAGE_SIZE);
 
-  useEffect(() => setPage(1), [resetKey]);
+  useEffect(() => { queueMicrotask(() => { setPage(1); }); }, [resetKey]);
 
   const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
   const safePage = Math.min(page, totalPages);

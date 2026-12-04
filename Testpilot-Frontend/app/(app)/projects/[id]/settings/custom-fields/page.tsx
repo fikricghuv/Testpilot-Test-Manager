@@ -55,6 +55,7 @@ export default function CustomFieldsSettingsPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!currentUser) {
       router.replace("/login");
       return;
@@ -62,6 +63,7 @@ export default function CustomFieldsSettingsPage() {
     setCurrentUserId(currentUser.userId);
     getBillingInfo().then(setBillingInfo).catch(() => {});
     loadDefinitions().catch(() => {});
+  });
   }, [loadDefinitions, projectId, router, currentUser]);
 
   const currentUserRole = currentUserId

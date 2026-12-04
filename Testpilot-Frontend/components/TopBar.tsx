@@ -139,7 +139,9 @@ export default function TopBar() {
   // every platform regardless. Resolved after mount so SSR and the first client render still match.
   const [isMac, setIsMac] = useState(false);
   useEffect(() => {
+    queueMicrotask(() => {
     setIsMac(/Mac|iPhone|iPad|iPod/i.test(navigator.userAgent));
+  });
   }, []);
 
   // ⌘K / Ctrl+K focuses the search box from anywhere, matching the shortcut hint shown in it.
@@ -219,10 +221,17 @@ export default function TopBar() {
   }
 
   useEffect(() => {
-    void refreshNotifications();
+    let __cancelled = false;
     const onFocus = () => void refreshNotifications();
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    queueMicrotask(() => {
+      if (__cancelled) return;
+      void refreshNotifications();
+    });
+    return () => {
+      __cancelled = true;
+      window.removeEventListener("focus", onFocus);
+    };
   }, []);
 
   const unreadCount = notifItems.filter((n) => !n.read_at).length;
@@ -274,7 +283,9 @@ export default function TopBar() {
   }, [projects, query]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     setActiveIndex(0);
+  });
   }, [query]);
 
   function goToProject(p: ProjectSummary) {

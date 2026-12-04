@@ -33,8 +33,10 @@ export default function TraceInspectorPage() {
   const [rightTab, setRightTab] = useState<RightTab>("call");
 
   useEffect(() => {
-    if (!cycleId || !executionId || !attachmentId) return;
     let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+    if (!cycleId || !executionId || !attachmentId) return;
     setLoading(true);
     getExecutionTraceSummary(cycleId, executionId, attachmentId)
       .then((data) => {
@@ -50,6 +52,7 @@ export default function TraceInspectorPage() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    });
     return () => {
       cancelled = true;
     };

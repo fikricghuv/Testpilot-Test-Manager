@@ -97,7 +97,9 @@ export default function IntegrationsTab() {
     }
   }, []);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    queueMicrotask(() => { void loadData(); });
+  }, [loadData]);
 
   const activeTelegramProjectId = selectedTelegramProjectId || projects[0]?.id || "";
 

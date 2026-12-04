@@ -35,11 +35,13 @@ export default function NewScanModal({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!open) return;
     setEnvId(environments[0]?.id ?? "");
     setBudget(DEFAULTS);
     setErrors({});
     setSubmitError(null);
+  });
   }, [open, environments]);
 
   function validate(): Record<BudgetKey, number> | null {

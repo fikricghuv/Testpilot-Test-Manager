@@ -909,7 +909,6 @@ function ZyraBacklog({ steps }: { steps: ZyraBacklogStep[] }) {
   // No "N of M" here: how many steps a request takes depends on what it turns out to need (an
   // answer never generates; a retry adds steps), so any fixed denominator would be made up.
   const turnElapsed = zyraFormatDuration(now - steps[0].activatedAt, t);
-  let contextHeaderShown = false;
 
   return (
     <div className="flex items-start gap-2" data-zyra-trace="running">
@@ -922,10 +921,11 @@ function ZyraBacklog({ steps }: { steps: ZyraBacklogStep[] }) {
           <div className="h-full w-full animate-pulse bg-gradient-to-r from-[var(--brand-primary)] to-[#4F46E5]" />
         </div>
         <div className="flex flex-col">
-          {steps.map((step, i) => {
-            const isFirstContext = step.stage.startsWith("context:") && !contextHeaderShown;
-            if (isFirstContext) contextHeaderShown = true;
-            return (
+          {(() => {
+            const firstContextIndex = steps.findIndex((s) => s.stage.startsWith("context:"));
+            return steps.map((step, i) => {
+              const isFirstContext = i === firstContextIndex;
+              return (
               <div key={zyraStepKey(step)} className="flex gap-2.5">
                 <div className="flex w-2.5 flex-none flex-col items-center">
                   <span className={`mt-[5px] h-1.5 w-1.5 shrink-0 ${ZYRA_TAGS[zyraStepOutcome(step)].marker}`} />
@@ -941,7 +941,8 @@ function ZyraBacklog({ steps }: { steps: ZyraBacklogStep[] }) {
                 </div>
               </div>
             );
-          })}
+          });
+          })()}
         </div>
       </div>
     </div>
@@ -984,10 +985,12 @@ function RenameSessionModal({
   const [title, setTitle] = useState(initialTitle);
   const [titleError, setTitleError] = useState("");
   useEffect(() => {
+    queueMicrotask(() => {
     if (open) {
       setTitle(initialTitle);
       setTitleError("");
     }
+  });
   }, [open, initialTitle]);
 
   async function handleSaveClick() {
@@ -1051,6 +1054,10 @@ function NoKeyBanner({ projectId }: { projectId: string }) {
 }
 
 // ─── Main workspace component ──────────────────────────────────────────────────
+function createLocalMessageId() {
+  return `local-${Date.now()}`;
+}
+
 export function ZyraWorkspace({
   projectId,
   projectName = "",
@@ -1257,10 +1264,12 @@ export function ZyraWorkspace({
   }, [createSession, openSession, projectId, refreshSessions]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (loadStartedRef.current) return;
     loadStartedRef.current = true;
     if (!currentUser) router.replace("/login");
     else void loadData();
+  });
   }, [loadData, router, currentUser]);
 
   // Total step count across every in-flight backlog (the live send plus any resuming turn) —
@@ -1440,7 +1449,7 @@ export function ZyraWorkspace({
     setPendingSessionIds((prev) => new Set(prev).add(sessionId));
     setError(null);
     const optimistic: ZyraChatMessage = {
-      id: `local-${Date.now()}`,
+      id: createLocalMessageId(),
       sessionId,
       projectId,
       userId: null,

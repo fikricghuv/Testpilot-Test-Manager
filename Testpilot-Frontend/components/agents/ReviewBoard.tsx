@@ -177,11 +177,15 @@ function ReviewWorkspace({ projectId }: { projectId: string }) {
   }, [projectId, filter, offset]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void loadAnalysis();
+  });
   }, [loadAnalysis]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void loadList();
+  });
   }, [loadList]);
 
   // While a run is queued/running, poll its status; when it finishes, load the results. Hidden tabs skip

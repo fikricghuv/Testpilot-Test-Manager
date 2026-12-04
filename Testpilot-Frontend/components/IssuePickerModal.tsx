@@ -52,6 +52,7 @@ export default function IssuePickerModal({ projectId, testcaseId, cycleId, open,
   const [picked, setPicked] = useState<Map<string, IssueSearchResult>>(new Map());
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!open) return;
     setSearch("");
     setResults([]);
@@ -80,6 +81,7 @@ export default function IssuePickerModal({ projectId, testcaseId, cycleId, open,
       setLinkedKeys(new Set());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   }, [open, projectId, provider, testcaseId, cycleId]);
 
   const runSearch = useCallback(async (term: string) => {

@@ -43,7 +43,9 @@ export default function WorkspaceSwitcher({ isCollapsed }: { isCollapsed: boolea
   };
 
   useEffect(() => {
+    queueMicrotask(() => {
     loadWorkspaces();
+  });
   }, []);
 
   useEffect(() => {
@@ -72,7 +74,7 @@ export default function WorkspaceSwitcher({ isCollapsed }: { isCollapsed: boolea
       // client-side on mount, so a same-route router.push()/refresh() would not
       // re-run those fetches. A full reload guarantees everything reflects the
       // newly active workspace.
-      window.location.href = "/projects";
+      window.location.assign("/projects");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to switch workspace");
       setSwitchingId(null);
@@ -91,7 +93,7 @@ export default function WorkspaceSwitcher({ isCollapsed }: { isCollapsed: boolea
       await createAdditionalWorkspace({ orgName: orgName.trim() });
       setOrgName("");
       setIsCreateOpen(false);
-      window.location.href = "/projects";
+      window.location.assign("/projects");
     } catch (err) {
       setCreateError(err instanceof Error ? err.message : "Failed to create workspace");
       setCreating(false);

@@ -112,7 +112,9 @@ export default function BillingTab() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    queueMicrotask(() => { load(); });
+  }, [load]);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -120,6 +122,7 @@ export default function BillingTab() {
   }
 
   useEffect(() => {
+    queueMicrotask(() => {
     const checkout = searchParams.get("checkout");
     if (!checkout) return;
     if (checkout === "success") {
@@ -144,6 +147,7 @@ export default function BillingTab() {
     }
     router.replace("/settings?tab=billing", { scroll: false });
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   }, [searchParams]);
 
   function formatShortDate(iso: string | null): string {

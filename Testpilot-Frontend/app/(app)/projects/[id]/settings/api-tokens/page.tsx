@@ -205,12 +205,14 @@ export default function ApiTokensPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!currentUser) {
       router.replace("/login");
       return;
     }
     setCurrentUserId(currentUser.userId);
     loadTokens().catch(() => {});
+  });
   }, [loadTokens, projectId, router, currentUser]);
 
   const currentUserRole = currentUserId

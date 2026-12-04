@@ -94,11 +94,13 @@ export default function ScheduleRunsPage() {
   }, [projectId, cycleId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!currentUser) {
       router.replace("/login");
       return;
     }
     load();
+  });
   }, [router, load, projectId, currentUser]);
 
   async function onCreate(e: React.FormEvent) {

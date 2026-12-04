@@ -332,7 +332,9 @@ export default function BugComments({
   }, [projectId, bugId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void load();
+  });
   }, [load]);
 
   // Counts replies too: everything said on the bug.

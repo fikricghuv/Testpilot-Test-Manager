@@ -30,7 +30,7 @@ type ImportPreviewResult = {
   totalRows: number;
 };
 
-const SUPPORTED_FILE_EXTENSIONS = [".csv", ".xlsx", ".xls"];
+const SUPPORTED_FILE_EXTENSIONS = [".csv", ".xlsx"];
 const MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024; // 20MB
 const MAX_FILE_SIZE_LABEL = "20MB";
 
@@ -137,6 +137,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
   }, []);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!open) {
       reset();
       return;
@@ -144,6 +145,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
     listCustomFieldDefinitions(projectId, { statuses: ["active"] })
       .then(setCustomFieldDefinitions)
       .catch(() => setCustomFieldDefinitions([]));
+  });
   }, [open, projectId, reset]);
 
   // Letters and digits in any script survive, not just a-z0-9: the old ASCII-only rule folded every
@@ -280,14 +282,95 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
     setImportError(null);
   }, [autoMap, autoMapCustomFields, buildPreview, preview?.sheets]);
 
+  const parseCsvRows = (text: string): string[][] => {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let field = "";
+    let inQuotes = false;
+    // Strip UTF-8 BOM if present
+    const input = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    for (let i = 0; i < input.length; i++) {
+      const ch = input[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (input[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field += ch;
+        }
+      } else if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(field);
+        field = "";
+      } else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && input[i + 1] === "\n") i++;
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = "";
+      } else {
+        field += ch;
+      }
+    }
+    if (field.length > 0 || row.length > 0) {
+      row.push(field);
+      rows.push(row);
+    }
+    return rows;
+  };
+
+  const formatExcelCellValue = (value: unknown): string => {
+    if (value === null || value === undefined) return "";
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
+    if (value instanceof Date) return value.toISOString();
+    if (typeof value === "object") {
+      const obj = value as Record<string, unknown>;
+      if (Array.isArray(obj.richText)) {
+        return obj.richText.map((part) => String((part as { text?: unknown }).text ?? "")).join("");
+      }
+      if ("result" in obj && obj.result !== undefined) return formatExcelCellValue(obj.result);
+      if ("text" in obj && obj.text !== undefined) return String(obj.text);
+    }
+    return String(value);
+  };
+
+  const buildParsedSheet = useCallback((name: string, rawRows: string[][], isCsv: boolean): ParsedSheet => {
+    const rows = rawRows
+      // A CSV exported by TestPilot has a quote in front of any cell that could be read as a formula;
+      // taking it off here is what makes export -> import give back the original text. Headers go
+      // through it too. Not applied to .xlsx, whose export writes no such quote.
+      .map((row) =>
+        row.map((cell) => {
+          const text = String(cell ?? "");
+          return (isCsv ? restoreNeutralized(text) : text).trim();
+        })
+      )
+      .filter((row) => row.some(Boolean));
+    const headerRowIndex = rows.findIndex((row) =>
+      row.some((cell) => {
+        const normalized = normalizeHeader(cell);
+        return ["title", "testcasetitle", "testcase", "summary", "name"].includes(normalized);
+      })
+    );
+    const effectiveHeaderIndex = headerRowIndex >= 0 ? headerRowIndex : 0;
+    const headers = (rows[effectiveHeaderIndex] || []).map((cell, index) => cell || `Column ${index + 1}`);
+    const dataRows = rows.slice(effectiveHeaderIndex + 1).filter((row) => row.some(Boolean));
+    return {
+      name,
+      headers,
+      rows: dataRows,
+      totalRows: dataRows.length,
+      headerRowIndex: effectiveHeaderIndex,
+    };
+  }, [normalizeHeader]);
+
   const parseWorkbook = useCallback(async (inputFile: File): Promise<ParsedSheet[]> => {
-    const XLSX = await import("xlsx");
     const buffer = await inputFile.arrayBuffer();
-    // SheetJS decodes a CSV handed over as bytes with a legacy codepage unless it carries a UTF-8 BOM,
-    // so a BOM-less UTF-8 file (Cyrillic, accents, CJK) arrives as mojibake ("Ð¿Ñ…"). A CSV is decoded
-    // here instead and handed over as a string, which SheetJS leaves alone. Invalid UTF-8 means a
-    // legacy Windows export — Russian Excel writes windows-1251 — so fall back to that.
-    let workbook: import("xlsx").WorkBook;
     const isCsv = /\.csv$/i.test(inputFile.name);
     if (isCsv) {
       let text: string;
@@ -296,44 +379,31 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
       } catch {
         text = new TextDecoder("windows-1251").decode(buffer);
       }
-      workbook = XLSX.read(text, { type: "string", cellDates: false });
-    } else {
-      workbook = XLSX.read(buffer, { type: "array", cellDates: false });
+      const rawRows = parseCsvRows(text);
+      const sheet = buildParsedSheet("CSV", rawRows, true);
+      return sheet.headers.length > 0 ? [sheet] : [];
     }
-    const sheets = workbook.SheetNames.map((name) => {
-      const worksheet = workbook.Sheets[name];
-      const rawRows = XLSX.utils.sheet_to_json<string[]>(worksheet, {
-        header: 1,
-        blankrows: false,
-        defval: "",
-        raw: false,
+
+    const ExcelJS = (await import("exceljs")).default;
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer);
+    const sheets: ParsedSheet[] = [];
+    for (const worksheet of workbook.worksheets) {
+      const rawRows: string[][] = [];
+      worksheet.eachRow({ includeEmpty: false }, (row) => {
+        const values: string[] = [];
+        const colCount = row.cellCount;
+        for (let c = 1; c <= colCount; c++) {
+          const cell = row.getCell(c);
+          values.push(formatExcelCellValue(cell.value));
+        }
+        if (values.some(Boolean)) rawRows.push(values);
       });
-      const rows = rawRows
-        // A CSV exported by TestPilot has a quote in front of any cell that could be read as a formula;
-        // taking it off here is what makes export -> import give back the original text. Headers go
-        // through it too. Not applied to .xlsx, whose export writes no such quote.
-        .map((row) => row.map((cell) => {
-          const text = String(cell ?? "");
-          return (isCsv ? restoreNeutralized(text) : text).trim();
-        }))
-        .filter((row) => row.some(Boolean));
-      const headerRowIndex = rows.findIndex((row) => row.some((cell) => {
-        const normalized = normalizeHeader(cell);
-        return ["title", "testcasetitle", "testcase", "summary", "name"].includes(normalized);
-      }));
-      const effectiveHeaderIndex = headerRowIndex >= 0 ? headerRowIndex : 0;
-      const headers = (rows[effectiveHeaderIndex] || []).map((cell, index) => cell || `Column ${index + 1}`);
-      const dataRows = rows.slice(effectiveHeaderIndex + 1).filter((row) => row.some(Boolean));
-      return {
-        name,
-        headers,
-        rows: dataRows,
-        totalRows: dataRows.length,
-        headerRowIndex: effectiveHeaderIndex,
-      };
-    });
-    return sheets.filter((sheet) => sheet.headers.length > 0);
-  }, [normalizeHeader]);
+      const parsed = buildParsedSheet(worksheet.name, rawRows, false);
+      if (parsed.headers.length > 0) sheets.push(parsed);
+    }
+    return sheets;
+  }, [buildParsedSheet]);
 
   // The <input accept> hint only filters the OS file picker — and not even reliably there (an
   // "All Files" option, a file manager that ignores it) — and drag-and-drop bypasses it entirely.
@@ -352,8 +422,8 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
       setRejectedFileName(f.name);
       setUploadError(
         ext
-          ? `Unsupported file format "${ext}". Please upload a .csv, .xlsx, or .xls file.`
-          : "This file type isn't supported. Please upload a .csv, .xlsx, or .xls file.",
+          ? `Unsupported file format "${ext}". Please upload a .csv or .xlsx file.`
+          : "This file type isn't supported. Please upload a .csv or .xlsx file.",
       );
       return;
     }
@@ -680,7 +750,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
                   {file ? file.name : rejectedFileName || "Drop your CSV or Excel file here"}
                 </p>
                 <p className={`text-xs text-[var(--muted)] ${uploadError ? "mb-1" : "mb-3"}`}>
-                  {file ? `${(file.size / 1024).toFixed(1)} KB` : `Supports .csv, .xlsx, and .xls files (up to ${MAX_FILE_SIZE_LABEL})`}
+                  {file ? `${(file.size / 1024).toFixed(1)} KB` : `Supports .csv and .xlsx files (up to ${MAX_FILE_SIZE_LABEL})`}
                 </p>
                 {uploadError && (
                   <p className="mb-3 text-xs font-medium text-[var(--error-foreground)]">{uploadError}</p>
@@ -695,7 +765,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".csv,.xlsx,.xls"
+                  accept=".csv,.xlsx"
                   className="hidden"
                   onChange={(e) => {
                     const f = e.target.files?.[0];

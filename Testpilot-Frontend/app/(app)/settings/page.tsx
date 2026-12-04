@@ -76,9 +76,12 @@ function WorkspaceSettingsContent() {
     setStatus("ready");
   }, [router, currentUser, workspace]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    queueMicrotask(() => { load(); });
+  }, [load]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (visibleTabs.length === 0) return;
     const requested = searchParams.get("tab") as SettingsTab | null;
     const allowed = visibleTabs.map((t) => t.key);
@@ -88,6 +91,7 @@ function WorkspaceSettingsContent() {
       setActiveTab(visibleTabs[0].key);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   }, [visibleTabs, searchParams]);
 
   useEffect(() => {

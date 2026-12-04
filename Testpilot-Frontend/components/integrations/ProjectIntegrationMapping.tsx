@@ -117,7 +117,9 @@ export function ProjectIntegrationMapping({
   }, [projectId, router, fetchStatus, fetchRemoteList, label, provider]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     loadData();
+  });
   }, [loadData]);
 
   const handleConnected = useCallback(() => {

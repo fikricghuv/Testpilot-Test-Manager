@@ -281,7 +281,6 @@ export class ScriptRunnerService {
         ? input.verificationSummary
         : null;
 
-    let failedActualResultText = "";
     await this.db.transaction(async (client) => {
       await client.query(
         `INSERT INTO test_scripts (project_id, testcase_id, framework, target_url, status, created_by, updated_by)
@@ -470,7 +469,6 @@ export class ScriptRunnerService {
         }
       }
 
-      let failedActualResultText = "";
     await this.db.transaction(async (client) => {
         await client.query(
           `UPDATE test_script_versions
@@ -496,7 +494,6 @@ export class ScriptRunnerService {
         { versionId: version.id, version: version.version, notes: reviewNotes }
       );
     } else {
-      let failedActualResultText = "";
     await this.db.transaction(async (client) => {
         await client.query(
           `UPDATE test_script_versions
@@ -601,7 +598,6 @@ export class ScriptRunnerService {
       throw new BadRequestException({ error: "Invalid versionId." });
     }
 
-    let failedActualResultText = "";
     await this.db.transaction(async (client) => {
       const res = await client.query<{
         script_id: string;
@@ -658,7 +654,6 @@ export class ScriptRunnerService {
       throw new BadRequestException({ error: "Invalid versionId." });
     }
 
-    let failedActualResultText = "";
     await this.db.transaction(async (client) => {
       const targetRes = await client.query<{
         script_id: string;

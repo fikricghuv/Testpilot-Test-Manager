@@ -80,6 +80,7 @@ function InviteModal({ open, onClose, onInvited, callerRole, projects }: InviteM
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (open) {
       setEmail("");
       setRole("qa_engineer");
@@ -87,6 +88,7 @@ function InviteModal({ open, onClose, onInvited, callerRole, projects }: InviteM
       setEmailError("");
       setFormError("");
     }
+  });
   }, [open]);
 
   const roleOptions = invitableRoleOptions(callerRole);
@@ -239,7 +241,9 @@ export default function MembersTab() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    queueMicrotask(() => { load(); });
+  }, [load]);
 
   function showToast(msg: string) {
     setToast(msg);

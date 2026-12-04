@@ -30,6 +30,7 @@ export default function TestCaseRunPicker({ projectId, value, onChange }: Props)
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!pickerRunId) {
       setPickerExecutions([]);
       setPickerExecutionId("");
@@ -41,6 +42,7 @@ export default function TestCaseRunPicker({ projectId, value, onChange }: Props)
       .catch(() => setPickerExecutions([]))
       .finally(() => setLoadingExecutions(false));
     setPickerExecutionId("");
+  });
   }, [pickerRunId]);
 
   function addLink() {

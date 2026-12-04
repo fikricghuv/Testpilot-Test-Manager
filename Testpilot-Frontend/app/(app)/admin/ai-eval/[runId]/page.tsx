@@ -44,7 +44,9 @@ export default function AiEvalRunDetailPage() {
   }, [runId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     loadData();
+  });
   }, [loadData]);
 
   const handleExport = async (format: "json" | "csv" | "markdown") => {

@@ -86,7 +86,9 @@ export function DocumentComments({
   }, [projectId, documentId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void refresh();
+  });
   }, [refresh]);
 
   async function submitThread() {

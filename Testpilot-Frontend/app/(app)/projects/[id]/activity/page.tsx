@@ -163,6 +163,7 @@ export default function ActivityPage() {
   }, [projectId, router, currentUser, cacheKey]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     // A cache hit only applies to the default (unfiltered) view — the same view seeded into
     // state above — so a filter change always falls through to the normal fetch-and-spin path.
     const isDefaultView = !typeFilter && !actorFilter && !search && !dateFilter;
@@ -180,6 +181,7 @@ export default function ActivityPage() {
     }
     fetchActivities(true, 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
   }, [projectId, typeFilter, actorFilter, search, dateFilter]);
 
   const hasMore = activities.length < total;

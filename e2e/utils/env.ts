@@ -24,6 +24,17 @@ function isLocalHost(url: string): boolean {
   }
 }
 
+const LOCAL_DB_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "host.docker.internal", "postgres", "db"]);
+
+function isLocalDatabaseUrl(url: string): boolean {
+  if (!url) return true;
+  try {
+    return LOCAL_DB_HOSTS.has(new URL(url).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 const apiBaseUrl = process.env.API_BASE_URL ?? "http://localhost:1011";
 const webBaseUrl = process.env.WEB_BASE_URL ?? "http://localhost:1010";
 const targetIsLocal = isLocalHost(apiBaseUrl);
@@ -296,3 +307,17 @@ export const env = {
    */
   rateLimitIpMultiplier: Math.max(1, Math.floor(Number(backendValue("RATE_LIMIT_IP_MULTIPLIER")) || 1)),
 };
+
+if (targetIsLocal && env.dbUrl && !isLocalDatabaseUrl(env.dbUrl) && process.env.ALLOW_REMOTE_TEST_DB !== "true") {
+  const host = (() => {
+    try {
+      return new URL(env.dbUrl).hostname;
+    } catch {
+      return "unknown";
+    }
+  })();
+  throw new Error(
+    `[e2e] Refusing to run local E2E suite against non-local DATABASE_URL host "${host}". ` +
+      `Point DATABASE_URL to a local DB or set ALLOW_REMOTE_TEST_DB=true to override.`
+  );
+}

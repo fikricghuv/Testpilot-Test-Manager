@@ -393,8 +393,10 @@ function ProjectsPageContent() {
   const canCreateProject = workspaceRole === "owner" || workspaceRole === "admin" || workspaceRole === "manager";
 
   useEffect(() => {
+    queueMicrotask(() => {
     const saved = readStoredValue(VIEW_STORAGE_KEY);
     if (saved === "grid" || saved === "list") setViewMode(saved);
+  });
   }, []);
 
   function handleViewModeChange(next: "grid" | "list") {
@@ -403,13 +405,17 @@ function ProjectsPageContent() {
   }
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (canCreateProject && searchParams.get("create") === "1") {
       setCreateOpen(true);
     }
+  });
   }, [canCreateProject, searchParams]);
 
   useEffect(() => {
     let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
     if (!currentUser) {
       router.replace("/login");
       return;
@@ -453,6 +459,7 @@ function ProjectsPageContent() {
       // catches enforced, applied to the call that replaced them.
       .catch(() => undefined);
 
+    });
     return () => {
       cancelled = true;
     };

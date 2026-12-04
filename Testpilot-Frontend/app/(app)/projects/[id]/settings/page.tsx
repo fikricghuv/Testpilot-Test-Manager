@@ -209,6 +209,7 @@ export default function ProjectSettingsPage() {
   );
 
   useEffect(() => {
+    queueMicrotask(() => {
     const tab = searchParams.get("tab");
     if (!tab) return;
     const tabAliases: Record<string, SettingsTab> = {
@@ -225,6 +226,7 @@ export default function ProjectSettingsPage() {
     if (allowed.includes(normalizedTab as SettingsTab)) {
       setActiveTab(normalizedTab as SettingsTab);
     }
+  });
   }, [searchParams, visibleTabs]);
 
   useEffect(() => {
@@ -273,6 +275,7 @@ export default function ProjectSettingsPage() {
   }, []);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!currentUser) {
       router.replace("/login");
       return;
@@ -289,6 +292,7 @@ export default function ProjectSettingsPage() {
     listCustomFieldDefinitions(projectId).then((l) => setCustomFieldCount(l.length)).catch(() => {});
     listCustomTags(projectId).then((l) => setCustomTagCount(l.length)).catch(() => {});
     loadWorkspaceMembers().catch(() => {});
+  });
   }, [loadWorkspaceMembers, projectId, router, currentUser]);
 
   async function handleSubmit(e: React.FormEvent) {

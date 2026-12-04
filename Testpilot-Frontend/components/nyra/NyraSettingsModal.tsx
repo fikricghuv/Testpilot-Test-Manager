@@ -51,10 +51,12 @@ export default function NyraSettingsModal({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!open) return;
     setForm(environment ? toForm(environment) : null);
     setErrors({});
     setSubmitError(null);
+  });
   }, [open, environment]);
 
   if (!environment || !form) return <Modal open={open} onClose={onClose} title="Settings"><FieldHint>This project has no environment yet.</FieldHint></Modal>;

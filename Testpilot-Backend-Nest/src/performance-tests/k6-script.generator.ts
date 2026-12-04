@@ -7,23 +7,7 @@ import {
   MAX_VUS,
   PERFORMANCE_HTTP_METHODS
 } from "./performance-tests.constants";
-import type {
-  K6CustomMetricSummary,
-  K6SummaryData,
-  K6ThresholdResult,
-  K6TimingBreakdown,
-  PerformanceBuilderConfig,
-  PerformanceCheckBreakdown,
-  PerformanceEndpointBreakdown,
-  PerformanceFlowConfig,
-  PerformanceFlowStep,
-  PerformanceHttpMethod,
-  PerformanceLoadProfile,
-  PerformanceRunBreakdown,
-  PerformanceStage,
-  PerformanceTimeseriesPoint,
-  RecordedApiCall
-} from "./performance-tests.types";
+import type { K6CustomMetricSummary, K6SummaryData, K6ThresholdResult, K6TimingBreakdown, PerformanceBuilderConfig, PerformanceCheckBreakdown, PerformanceEndpointBreakdown, PerformanceFlowConfig, PerformanceFlowStep, PerformanceHttpMethod, PerformanceLoadProfile, PerformanceStage, PerformanceTimeseriesPoint, RecordedApiCall } from "./performance-tests.types";
 
 const PRIVATE_HOSTNAME_EXACT = new Set(["localhost", "ip6-localhost", "ip6-loopback"]);
 

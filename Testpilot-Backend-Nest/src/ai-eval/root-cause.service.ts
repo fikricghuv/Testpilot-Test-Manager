@@ -159,8 +159,8 @@ export class RootCauseService {
   resolveForDefect(
     records: RootCauseRecord[],
     defect: DefectRecord,
-    runId: string,
-    datasetId: string
+    _runId: string,
+    _datasetId: string
   ): { layer: RootCauseLayer; status: RootCauseStatus; record: RootCauseRecord | null } {
     const found = records.find((r) => r.defectId === defect.defectId) || null;
     if (!found) {

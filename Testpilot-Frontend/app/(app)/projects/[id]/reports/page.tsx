@@ -182,14 +182,19 @@ export default function ReportsPage() {
   // chips, so they load regardless of which tab is active — same timing as before this split.
   useEffect(() => {
     if (!auth) return;
+    let cancelled = false;
     const key = headerStatsCacheKey;
     const existing = getPageCache<ReportsHeaderStatsData>(key);
     if (existing) {
-      setRuns(existing.runs);
-      setOpenBugCount(existing.openBugCount);
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setRuns(existing.runs);
+        setOpenBugCount(existing.openBugCount);
+      });
     }
     Promise.all([listTestRuns(projectId), listBugs(projectId)])
       .then(([rn, bugs]) => {
+        if (cancelled) return;
         const next: ReportsHeaderStatsData = {
           runs: Array.isArray(rn) ? rn.map((r) => ({ id: r.id, name: r.name })) : [],
           openBugCount: bugs.filter((b) => b.status === "Open" || b.status === "Reopened").length,
@@ -199,6 +204,9 @@ export default function ReportsPage() {
         setOpenBugCount(next.openBugCount);
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [auth, projectId, headerStatsCacheKey]);
 
   // Deferred: plans/suites are read only by the Execution Report tab's Group-by filter, so they're
@@ -208,76 +216,127 @@ export default function ReportsPage() {
   // three), and against re-fetching at all when a same-session cache hit already seeded the state.
   useEffect(() => {
     if (!auth || activeView !== "execution" || execFiltersLoaded || execFiltersLoading) return;
-    setExecFiltersLoading(true);
-    Promise.all([listPlans(projectId), listSuites(projectId), listCustomTags(projectId).catch(() => [])])
-      .then(([pl, su, tg]) => {
-        const next: ReportsExecFiltersData = {
-          plans: Array.isArray(pl) ? pl.map((p) => ({ id: p.id, name: p.name })) : [],
-          suites: su,
-          tags: tg,
-        };
-        setPageCache(execFiltersCacheKey, next);
-        setPlans(next.plans);
-        setSuites(next.suites);
-        setTags(next.tags);
-        setExecFiltersLoaded(true);
-      })
-      .catch(() => {})
-      .finally(() => setExecFiltersLoading(false));
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setExecFiltersLoading(true);
+      Promise.all([listPlans(projectId), listSuites(projectId), listCustomTags(projectId).catch(() => [])])
+        .then(([pl, su, tg]) => {
+          if (cancelled) return;
+          const next: ReportsExecFiltersData = {
+            plans: Array.isArray(pl) ? pl.map((p) => ({ id: p.id, name: p.name })) : [],
+            suites: su,
+            tags: tg,
+          };
+          setPageCache(execFiltersCacheKey, next);
+          setPlans(next.plans);
+          setSuites(next.suites);
+          setTags(next.tags);
+          setExecFiltersLoaded(true);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setExecFiltersLoading(false);
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [auth, activeView, projectId, execFiltersCacheKey, execFiltersLoaded, execFiltersLoading]);
 
   useEffect(() => {
     if (!auth) return;
+    let cancelled = false;
     const key = `reports:${projectId}`;
     const existing = getPageCache<ReportsOverviewData>(key);
-    if (existing) {
-      setOverview(existing.overview);
-      setInsights(existing.insights);
-      setOverviewLoading(false);
-      setInsightsLoading(false);
-    } else {
-      setOverviewLoading(true);
-      setInsightsLoading(true);
-    }
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (existing) {
+        setOverview(existing.overview);
+        setInsights(existing.insights);
+        setOverviewLoading(false);
+        setInsightsLoading(false);
+      } else {
+        setOverviewLoading(true);
+        setInsightsLoading(true);
+      }
+    });
     getReportsOverview(projectId)
       .then((res) => {
+        if (cancelled) return;
         setOverview(res);
         setPageCache(key, { overview: res, insights: getPageCache<ReportsOverviewData>(key)?.insights ?? null });
       })
-      .catch(() => setOverview(null))
-      .finally(() => setOverviewLoading(false));
+      .catch(() => {
+        if (!cancelled) setOverview(null);
+      })
+      .finally(() => {
+        if (!cancelled) setOverviewLoading(false);
+      });
     getReportsInsights(projectId)
       .then((res) => {
+        if (cancelled) return;
         setInsights(res);
         setPageCache(key, { overview: getPageCache<ReportsOverviewData>(key)?.overview ?? null, insights: res });
       })
-      .catch(() => setInsights(null))
-      .finally(() => setInsightsLoading(false));
+      .catch(() => {
+        if (!cancelled) setInsights(null);
+      })
+      .finally(() => {
+        if (!cancelled) setInsightsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [auth, projectId]);
 
   useEffect(() => {
     if (!auth) return;
     if (activeView !== "overview" && activeView !== "performance") return;
-    setPerfLoading(true);
-    getPerformanceProjectReport(projectId, activeView === "overview" ? "30d" : perfRange)
-      .then(setPerfReport)
-      .catch(() => setPerfReport(null))
-      .finally(() => setPerfLoading(false));
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setPerfLoading(true);
+      getPerformanceProjectReport(projectId, activeView === "overview" ? "30d" : perfRange)
+        .then((res) => {
+          if (!cancelled) setPerfReport(res);
+        })
+        .catch(() => {
+          if (!cancelled) setPerfReport(null);
+        })
+        .finally(() => {
+          if (!cancelled) setPerfLoading(false);
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [auth, projectId, activeView, perfRange]);
 
   useEffect(() => {
     if (!auth || activeView !== "ai_eval") return;
-    setAiEvalLoading(true);
-    Promise.all([listProjectEvalRuns(projectId), listProjectEvalDatasets(projectId)])
-      .then(([runsRes, datasetsRes]) => {
-        setAiEvalRuns(runsRes);
-        setAiEvalDatasets(datasetsRes);
-      })
-      .catch(() => {
-        setAiEvalRuns([]);
-        setAiEvalDatasets([]);
-      })
-      .finally(() => setAiEvalLoading(false));
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setAiEvalLoading(true);
+      Promise.all([listProjectEvalRuns(projectId), listProjectEvalDatasets(projectId)])
+        .then(([runsRes, datasetsRes]) => {
+          if (cancelled) return;
+          setAiEvalRuns(runsRes);
+          setAiEvalDatasets(datasetsRes);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          setAiEvalRuns([]);
+          setAiEvalDatasets([]);
+        })
+        .finally(() => {
+          if (!cancelled) setAiEvalLoading(false);
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [auth, projectId, activeView]);
 
   const loadExecReport = useCallback(() => {
@@ -292,7 +351,9 @@ export default function ReportsPage() {
   }, [projectId, execFilterBy, execFilterValue]);
 
   useEffect(() => {
-    if (auth && activeView === "execution") loadExecReport();
+    if (auth && activeView === "execution") {
+      queueMicrotask(() => loadExecReport());
+    }
   }, [auth, activeView, loadExecReport]);
 
   // The matrix is paged by test case and searched on the server: a large project has one row per
@@ -326,16 +387,20 @@ export default function ReportsPage() {
 
   useEffect(() => {
     if (auth && activeView === "repository" && !repoSummary && !repoLoading) {
-      setRepoLoading(true);
-      getRepositorySummary(projectId).then(setRepoSummary).catch(() => setRepoSummary(null)).finally(() => setRepoLoading(false));
+      queueMicrotask(() => {
+        setRepoLoading(true);
+        getRepositorySummary(projectId).then(setRepoSummary).catch(() => setRepoSummary(null)).finally(() => setRepoLoading(false));
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth, activeView, projectId]);
 
   useEffect(() => {
     if (auth && activeView === "trends" && !trends && !trendsLoading) {
-      setTrendsLoading(true);
-      getReportsTrends(projectId).then(setTrends).catch(() => setTrends(null)).finally(() => setTrendsLoading(false));
+      queueMicrotask(() => {
+        setTrendsLoading(true);
+        getReportsTrends(projectId).then(setTrends).catch(() => setTrends(null)).finally(() => setTrendsLoading(false));
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth, activeView, projectId]);

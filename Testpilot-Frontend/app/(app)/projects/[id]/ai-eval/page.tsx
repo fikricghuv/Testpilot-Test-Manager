@@ -142,7 +142,9 @@ export default function ProjectAiEvalPage() {
   }, [projectId, rTargetId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     loadAll();
+  });
   }, [loadAll]);
 
   const openNewTargetModal = () => {

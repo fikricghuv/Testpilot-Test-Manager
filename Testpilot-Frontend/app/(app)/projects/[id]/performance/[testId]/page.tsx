@@ -234,7 +234,9 @@ export default function PerformanceTestDetailPage() {
   );
 
   useEffect(() => {
+    queueMicrotask(() => {
     void loadDetail(false);
+  });
   }, [loadDetail]);
 
   const hasActiveRun = useMemo(

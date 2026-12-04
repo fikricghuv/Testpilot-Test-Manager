@@ -18,18 +18,26 @@ export default function Modal({ open, onClose, title, children, className }: Mod
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      setRendered(true);
-      setClosing(false);
-      return;
-    }
-    if (!rendered) return;
-    setClosing(true);
-    const timer = window.setTimeout(() => {
-      setRendered(false);
-      setClosing(false);
-    }, 150);
-    return () => window.clearTimeout(timer);
+    let __cancelled = false;
+    let timer: number | undefined;
+    queueMicrotask(() => {
+      if (__cancelled) return;
+      if (open) {
+        setRendered(true);
+        setClosing(false);
+        return;
+      }
+      if (!rendered) return;
+      setClosing(true);
+      timer = window.setTimeout(() => {
+        setRendered(false);
+        setClosing(false);
+      }, 150);
+    });
+    return () => {
+      __cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, [open, rendered]);
 
   useEffect(() => {

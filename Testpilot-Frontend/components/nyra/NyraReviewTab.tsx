@@ -75,18 +75,25 @@ export default function NyraReviewTab({
   const [previewLoading, setPreviewLoading] = useState(true);
   const [showPreview, setShowPreview] = useState(true);
   useEffect(() => {
+    let __cancelled = false;
     const abort = new AbortController();
-    setPreviewLoading(true);
-    getNyraDocumentPreview(projectId, nyraId, runId, abort.signal)
-      .then((p) => {
-        setPreview(p);
-        setPreviewError(null);
-        // The warning is about the state it was raised for; a fresh preview decides again.
-        if (!p.editedInKb) setConfirmReplace(false);
-      })
-      .catch((err) => !abort.signal.aborted && setPreviewError(errText(err, "Could not build the document preview.")))
-      .finally(() => !abort.signal.aborted && setPreviewLoading(false));
-    return () => abort.abort();
+    queueMicrotask(() => {
+      if (__cancelled) return;
+      setPreviewLoading(true);
+      getNyraDocumentPreview(projectId, nyraId, runId, abort.signal)
+        .then((p) => {
+          setPreview(p);
+          setPreviewError(null);
+          // The warning is about the state it was raised for; a fresh preview decides again.
+          if (!p.editedInKb) setConfirmReplace(false);
+        })
+        .catch((err) => !abort.signal.aborted && setPreviewError(errText(err, "Could not build the document preview.")))
+        .finally(() => !abort.signal.aborted && setPreviewLoading(false));
+    });
+    return () => {
+      __cancelled = true;
+      abort.abort();
+    };
   }, [projectId, nyraId, runId, rev, approval?.approvedAt]);
 
   const counts = useMemo(() => {

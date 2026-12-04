@@ -21,18 +21,26 @@ export default function Drawer({ open, onClose, title, headerExtra, children, cl
   const [closing, setClosing] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      setRendered(true);
-      setClosing(false);
-      return;
-    }
-    if (!rendered) return;
-    setClosing(true);
-    const timer = window.setTimeout(() => {
-      setRendered(false);
-      setClosing(false);
-    }, 200);
-    return () => window.clearTimeout(timer);
+    let __cancelled = false;
+    let timer: number | undefined;
+    queueMicrotask(() => {
+      if (__cancelled) return;
+      if (open) {
+        setRendered(true);
+        setClosing(false);
+        return;
+      }
+      if (!rendered) return;
+      setClosing(true);
+      timer = window.setTimeout(() => {
+        setRendered(false);
+        setClosing(false);
+      }, 200);
+    });
+    return () => {
+      __cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, [open, rendered]);
 
   useEffect(() => {

@@ -134,6 +134,7 @@ export default function AgentsPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     const key = `agents:${projectId}`;
     const existing = getPageCache<AgentsPageData>(key);
     if (existing) {
@@ -144,6 +145,7 @@ export default function AgentsPage() {
     }
     if (!currentUser) router.replace("/login");
     else void loadData();
+  });
   }, [loadData, router, currentUser, projectId]);
 
   const stats = useMemo(() => (state ? deriveZyraStats(state.tasks, state.testcasesCreated ?? 0) : null), [state]);

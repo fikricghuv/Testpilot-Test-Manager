@@ -151,6 +151,7 @@ export default function ZyraTasksPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     const key = `agents-tasks:${projectId}`;
     const existing = getPageCache<AgentsTasksPageData>(key);
     if (existing) {
@@ -162,6 +163,7 @@ export default function ZyraTasksPage() {
     }
     if (!currentUser) router.replace("/login");
     else void loadData();
+  });
   }, [loadData, router, projectId, currentUser]);
 
   // Refreshes just the task list (cheaper than loadData, which also re-pulls knowledge-base

@@ -58,6 +58,7 @@ export default function CustomFieldDefinitionForm({
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
+    queueMicrotask(() => {
     const config = definition?.config;
     setName(definition?.name || "");
     setDescription(definition?.description || "");
@@ -82,6 +83,7 @@ export default function CustomFieldDefinitionForm({
     setNameError(null);
     setOptionsError(null);
     setFormError(null);
+  });
   }, [definition]);
 
   function buildConfig(): CustomFieldConfig {

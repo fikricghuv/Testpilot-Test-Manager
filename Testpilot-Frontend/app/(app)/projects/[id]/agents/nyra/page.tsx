@@ -81,7 +81,9 @@ export default function NyraPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (isPro) void load();
+  });
   }, [isPro, load]);
 
   const header = (
@@ -211,11 +213,13 @@ function NewProjectModal({
 
   // A closed modal must not keep a typed password around for the next open.
   useEffect(() => {
+    queueMicrotask(() => {
     if (!open) {
       setForm(EMPTY);
       setErrors({});
       setSubmitError(null);
     }
+  });
   }, [open]);
 
   const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));

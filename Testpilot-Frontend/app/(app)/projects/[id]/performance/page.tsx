@@ -173,7 +173,9 @@ export default function PerformanceTestsPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void loadTests();
+  });
   }, [loadTests]);
 
   useEffect(() => {

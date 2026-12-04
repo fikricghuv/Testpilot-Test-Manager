@@ -24,12 +24,14 @@ export default function FileViewerModal({ projectId, file, onClose }: FileViewer
   const downloadUrl = file ? getKnowledgeFileDownloadUrl(projectId, file.id) : "";
 
   useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
     if (!file || kind !== "text") {
       setTextContent(null);
       setTextError(null);
       return;
     }
-    let cancelled = false;
     setTextLoading(true);
     setTextContent(null);
     setTextError(null);
@@ -47,10 +49,10 @@ export default function FileViewerModal({ projectId, file, onClose }: FileViewer
       .finally(() => {
         if (!cancelled) setTextLoading(false);
       });
+    });
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file?.id, kind]);
 
   return (

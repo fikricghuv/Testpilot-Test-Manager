@@ -544,6 +544,7 @@ export default function BugsPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     const key = `bugs:${projectId}`;
     const existing = getPageCache<BugsData>(key);
     if (existing) {
@@ -555,6 +556,7 @@ export default function BugsPage() {
       return;
     }
     load();
+  });
   }, [projectId, router, load, currentUser]);
 
   useEffect(() => {
@@ -616,7 +618,9 @@ export default function BugsPage() {
 
   /* reset page when filters change */
   useEffect(() => {
+    queueMicrotask(() => {
     setPage(1);
+  });
   }, [filterStatus, filterSeverity, filterAssignee, search, viewMode]);
 
   /* paginated list for list view */

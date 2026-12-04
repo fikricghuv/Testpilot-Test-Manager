@@ -156,6 +156,7 @@ export function RouteParamsProvider({ children }: { children: React.ReactNode })
     }
   }, [cached, refs]);
 
+  const effectiveKey = JSON.stringify(effective);
   const value = useMemo<Params | null>(() => {
     if (!effective) return null;
     const out: Params = { ...raw };
@@ -166,7 +167,7 @@ export function RouteParamsProvider({ children }: { children: React.ReactNode })
     if (effective.testcaseId) out.tcId = effective.testcaseId;
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(effective), raw]);
+  }, [effectiveKey, raw]);
 
   if (!value) {
     if (failure?.key === key) {

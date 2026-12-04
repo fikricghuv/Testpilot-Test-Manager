@@ -596,13 +596,16 @@ export default function RequirementsPage() {
   }, [projectId, loadTickets, refreshHistory, refreshLinkedKeys, refreshSummary, refreshKbFolders, router, currentUser]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!loading) loadTickets(source, page, search, { issueType: typeFilter, status: statusFilter, coverage: coverageFilter }, historicalRemoteId ?? undefined);
+  });
   }, [source, page, search, typeFilter, statusFilter, coverageFilter, historicalRemoteId, loadTickets, loading]);
 
   // Pull the freshly synced tickets in on the active -> settled edge only. Reloading on every
   // poll tick would refetch the whole list every two seconds for the length of the run.
   const syncWasActiveRef = useRef(false);
   useEffect(() => {
+    queueMicrotask(() => {
     if (syncWasActiveRef.current && !anySyncActive) {
       void loadTickets(source, page, search, { issueType: typeFilter, status: statusFilter, coverage: coverageFilter }, historicalRemoteId ?? undefined);
       void refreshSummary();
@@ -613,6 +616,7 @@ export default function RequirementsPage() {
       if (source !== "all" && source !== "manual") void refreshHistory(source);
     }
     syncWasActiveRef.current = anySyncActive;
+  });
   }, [anySyncActive, source, page, search, typeFilter, statusFilter, coverageFilter, historicalRemoteId, loadTickets, refreshSummary, refreshLinkedKeys, refreshKbFolders, refreshHistory]);
 
   // A restored view can still be on the aggregate tab after a second tracker was unlinked; with only

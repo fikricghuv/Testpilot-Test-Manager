@@ -541,7 +541,9 @@ export default function TestCasesPage() {
   // filter rather than leave the list narrowed by an id the user can no longer see.
   useEffect(() => {
     const known = new Set(customTags.map((t) => t.id));
-    setSuiteTagFilter((prev) => (prev.every((id) => known.has(id)) ? prev : prev.filter((id) => known.has(id))));
+    queueMicrotask(() => {
+      setSuiteTagFilter((prev) => (prev.every((id) => known.has(id)) ? prev : prev.filter((id) => known.has(id))));
+    });
   }, [customTags]);
   const [debouncedSuiteSearch, setDebouncedSuiteSearch] = useState("");
 
@@ -575,7 +577,7 @@ export default function TestCasesPage() {
     setCustomFieldDefinitions(next.customFieldDefinitions);
     setCustomTags(next.customTags);
     setManualRequirements(manualReqs);
-  }, [projectId]);
+  }, [projectId, setSuites, setRepoSummary]);
 
   /**
    * Same real refetch as loadData, minus listCustomFieldDefinitions — for the two remaining sites
@@ -595,30 +597,39 @@ export default function TestCasesPage() {
     setPageCache(cacheKey, next);
     setSuites(next.suites);
     setRepoSummary(next.repoSummary);
-  }, [projectId, customFieldDefinitions, customTags, cacheKey]);
+  }, [projectId, customFieldDefinitions, customTags, cacheKey, setSuites, setRepoSummary]);
 
   const [viewMode, setViewMode] = useState<"table" | "grid">("table");
 
   useEffect(() => {
+    let cancelled = false;
     const saved = readStoredValue("testpilot_tc_suite_panel");
-    if (saved === "closed") setSuitePanelOpen(false);
     const savedView = readStoredValue("testpilot_tc_view_mode");
-    if (savedView === "grid") setViewMode("grid");
     if (!currentUser) {
       router.replace("/login");
       return;
     }
     const key = `testcases:${projectId}`;
     const existing = getPageCache<TestCasesPageData>(key);
-    if (existing) {
-      setSuites(existing.suites);
-      setRepoSummary(existing.repoSummary);
-      setCustomFieldDefinitions(existing.customFieldDefinitions);
-      setCustomTags(existing.customTags ?? []);
-      setLoading(false);
-    }
-    loadData().catch(() => router.replace("/projects")).finally(() => setLoading(false));
-  }, [router, loadData, projectId, currentUser]);
+    queueMicrotask(() => {
+      if (cancelled) return;
+      if (saved === "closed") setSuitePanelOpen(false);
+      if (savedView === "grid") setViewMode("grid");
+      if (existing) {
+        setSuites(existing.suites);
+        setRepoSummary(existing.repoSummary);
+        setCustomFieldDefinitions(existing.customFieldDefinitions);
+        setCustomTags(existing.customTags ?? []);
+        setLoading(false);
+      }
+      loadData().catch(() => router.replace("/projects")).finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [router, loadData, projectId, currentUser, setSuites, setRepoSummary]);
 
   function toggleSuitePanel() {
     setSuitePanelOpen((prev) => {
@@ -945,6 +956,10 @@ export default function TestCasesPage() {
     suiteCasesPage,
     suiteCasesSort,
     setSuiteCasesPage,
+    setSuiteCasesLoading,
+    setSuiteCasesError,
+    setSuiteCases,
+    setSuiteCasesTotal,
   ]);
 
   // Same suite/status/priority/type/automation/jira/linear/search/custom-field filters AND column
@@ -995,12 +1010,16 @@ export default function TestCasesPage() {
   );
 
   useEffect(() => {
-    void loadSelectedSuiteCases();
+    queueMicrotask(() => {
+      void loadSelectedSuiteCases();
+    });
   }, [loadSelectedSuiteCases]);
 
   useEffect(() => {
     const visibleIds = new Set(selectedSuiteCases.map((tc) => tc.id));
-    setSelectedCaseIds((prev) => prev.filter((id) => visibleIds.has(id)));
+    queueMicrotask(() => {
+      setSelectedCaseIds((prev) => prev.filter((id) => visibleIds.has(id)));
+    });
   }, [selectedSuiteCases]);
 
   function parseSteps(raw: unknown): Step[] {

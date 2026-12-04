@@ -164,7 +164,9 @@ export default function ExecutionDetailPage() {
   // "Saved" describes the values as stored, so any further edit retires it. Save itself leaves the
   // three values unchanged, so it does not trip this.
   useEffect(() => {
+    queueMicrotask(() => {
     setSaved(false);
+  });
   }, [status, actualResult, assigneeId]);
 
   async function handleSave(e: React.FormEvent) {

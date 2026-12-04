@@ -149,7 +149,9 @@ export default function BugActivity({
   }, [projectId, bugId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     void load();
+  });
   }, [load, refreshKey]);
 
   const count = loading || loadError ? null : items.length;

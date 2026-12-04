@@ -57,22 +57,25 @@ export function ProjectDataProvider({ projectId, children }: { projectId: string
 
   useEffect(() => {
     let cancelled = false;
-    setReady(false);
-    setProject(null);
-    // Prefetched on a hard load (lib/projectPrefetch.ts); undefined on every other mount, which
-    // falls through to the normal request.
-    const projectRequest = takePrefetched<ProjectRecord>(projectKey(projectId)) ?? getProject(projectId);
-    const membersRequest = takePrefetched<ProjectMember[]>(membersKey(projectId)) ?? listProjectMembers(projectId);
-    Promise.all([projectRequest, membersRequest.catch(() => [])])
-      .then(([p, m]) => {
-        if (cancelled) return;
-        setProject(p);
-        setProjectMembers(m);
-        setReady(true);
-      })
-      .catch(() => {
-        if (!cancelled) router.replace("/projects");
-      });
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setReady(false);
+      setProject(null);
+      // Prefetched on a hard load (lib/projectPrefetch.ts); undefined on every other mount, which
+      // falls through to the normal request.
+      const projectRequest = takePrefetched<ProjectRecord>(projectKey(projectId)) ?? getProject(projectId);
+      const membersRequest = takePrefetched<ProjectMember[]>(membersKey(projectId)) ?? listProjectMembers(projectId);
+      Promise.all([projectRequest, membersRequest.catch(() => [])])
+        .then(([p, m]) => {
+          if (cancelled) return;
+          setProject(p);
+          setProjectMembers(m);
+          setReady(true);
+        })
+        .catch(() => {
+          if (!cancelled) router.replace("/projects");
+        });
+    });
     return () => {
       cancelled = true;
     };

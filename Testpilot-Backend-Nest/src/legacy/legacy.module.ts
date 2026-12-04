@@ -10,13 +10,31 @@ import { AutomationAgentsModule } from "../automation-agents/automation-agents.m
 import { PerformanceTestsModule } from "../performance-tests/performance-tests.module";
 import { ScriptRunnerModule } from "../script-runner/script-runner.module";
 import { WelcomeEmailModule } from "../welcome-email/welcome-email.module";
-import { LegacyController } from "./legacy.controller";
 import { LegacyService } from "./legacy.service";
 import { SignupController } from "./signup.controller";
 import { SignupService } from "./signup.service";
 import { ZyraProgressService } from "./zyra-progress.service";
 import { ZyraChatSessionService } from "./zyra-chat-session.service";
 import { KbExtractionRunnerService } from "./kb-extraction-runner.service";
+import { DocumentWorkflowController } from "./document-workflow.controller";
+import { DocumentWorkflowService } from "./document-workflow.service";
+import { BugsController } from "./bugs.controller";
+import { BugsService } from "./bugs.service";
+import { ReportsController } from "./reports.controller";
+import { ReportsService } from "./reports.service";
+import { KnowledgeController } from "./knowledge.controller";
+import { KnowledgeService } from "./knowledge.service";
+import { PlansCyclesController } from "./plans-cycles.controller";
+import { PlansCyclesService } from "./plans-cycles.service";
+import { IntegrationsLegacyController } from "./integrations-legacy.controller";
+import { IntegrationsLegacyService } from "./integrations-legacy.service";
+import { TestcasesController } from "./testcases.controller";
+import { TestcasesService } from "./testcases.service";
+import { WorkspaceProjectsController } from "./workspace-projects.controller";
+import { WorkspaceProjectsService } from "./workspace-projects.service";
+import { ZyraController } from "./zyra.controller";
+import { AdminNotificationsController } from "./admin-notifications.controller";
+import { ZyraAiService } from "./zyra-ai.service";
 
 @Module({
   imports: [
@@ -32,8 +50,8 @@ import { KbExtractionRunnerService } from "./kb-extraction-runner.service";
     forwardRef(() => PerformanceTestsModule),
     forwardRef(() => ScriptRunnerModule)
   ],
-  controllers: [LegacyController, SignupController],
-  providers: [LegacyService, SignupService, ZyraProgressService, ZyraChatSessionService, KbExtractionRunnerService],
-  exports: [LegacyService]
+  controllers: [SignupController, DocumentWorkflowController, BugsController, ReportsController, KnowledgeController, PlansCyclesController, IntegrationsLegacyController, TestcasesController, WorkspaceProjectsController, ZyraController, AdminNotificationsController],
+  providers: [LegacyService, SignupService, ZyraProgressService, ZyraChatSessionService, KbExtractionRunnerService, DocumentWorkflowService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService],
+  exports: [LegacyService, DocumentWorkflowService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService]
 })
 export class LegacyModule {}

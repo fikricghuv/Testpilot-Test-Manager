@@ -62,6 +62,7 @@ export interface NyraItem {
   key: string;
   /** What a person approved: NYRA's text, or the edited text. */
   title: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data: Record<string, any>;
   reviewStatus: NyraReviewStatus;
   reviewedAt?: string | null;
@@ -223,69 +224,76 @@ export function useNyraRunStream(projectId: string, nyraId: string, runId: strin
   const seq = useRef(0);
 
   useEffect(() => {
-    setState(EMPTY);
-    seq.current = 0;
-    if (!enabled || !runId) return;
-    const source = new EventSource(`${API_BASE}${base(projectId, nyraId)}/runs/${runId}/events`, { withCredentials: true });
-    const items = new Map<string, NyraItem>();
-    let log: NyraLogLine[] = [];
-    let digest: NyraStream["digest"] = null;
-    let runnerStatus: string | null = null;
-    let live = true;
+    let __cancelled = false;
+    let source: EventSource | null = null;
     // Events arrive in bursts (a replay is thousands); render at most about 4 times a second.
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const flush = () => {
-      timer = null;
-      setState({ items: [...items.values()], log, digest, runnerStatus, live });
-    };
-    const schedule = () => {
-      if (!timer) timer = setTimeout(flush, 250);
-    };
-    const parse = (e: MessageEvent) => {
-      try {
-        return JSON.parse(e.data) as { ts: string; data: Record<string, unknown> };
-      } catch {
-        return null;
-      }
-    };
-    source.addEventListener("open", () => {
-      live = true;
-      schedule();
-    });
-    source.addEventListener("status", (e) => {
-      const m = parse(e as MessageEvent);
-      if (m?.data?.status) runnerStatus = String(m.data.status);
-      schedule();
-    });
-    source.addEventListener("log", (e) => {
-      const m = parse(e as MessageEvent);
-      if (!m) return;
-      log = [...log, { id: seq.current++, level: String(m.data.level ?? "info"), message: String(m.data.message ?? ""), ts: m.ts }].slice(-MAX_LOG);
-      schedule();
-    });
-    source.addEventListener("digest", (e) => {
-      const m = parse(e as MessageEvent);
-      if (m?.data) digest = { url: String(m.data.url ?? ""), pattern: String(m.data.pattern ?? ""), text: String(m.data.text ?? "") };
-      schedule();
-    });
-    source.addEventListener("item", (e) => {
-      const m = parse(e as MessageEvent);
-      const d = m?.data;
-      if (d?.kind && d?.key) {
-        items.set(`${d.kind}:${d.key}`, { kind: d.kind as NyraKind, key: String(d.key), title: String(d.title ?? ""), data: (d.data ?? {}) as NyraItem["data"], reviewStatus: "waiting" });
+    queueMicrotask(() => {
+      if (__cancelled) return;
+      setState(EMPTY);
+      seq.current = 0;
+      if (!enabled || !runId) return;
+      const es = new EventSource(`${API_BASE}${base(projectId, nyraId)}/runs/${runId}/events`, { withCredentials: true });
+      source = es;
+      const items = new Map<string, NyraItem>();
+      let log: NyraLogLine[] = [];
+      let digest: NyraStream["digest"] = null;
+      let runnerStatus: string | null = null;
+      let live = true;
+      const flush = () => {
+        timer = null;
+        setState({ items: [...items.values()], log, digest, runnerStatus, live });
+      };
+      const schedule = () => {
+        if (!timer) timer = setTimeout(flush, 250);
+      };
+      const parse = (e: MessageEvent) => {
+        try {
+          return JSON.parse(e.data) as { ts: string; data: Record<string, unknown> };
+        } catch {
+          return null;
+        }
+      };
+      es.addEventListener("open", () => {
+        live = true;
         schedule();
-      }
-    });
-    source.onerror = () => {
-      // EventSource retries by itself while CONNECTING; CLOSED means the server refused it.
-      if (source.readyState === EventSource.CLOSED) {
-        live = false;
+      });
+      es.addEventListener("status", (e) => {
+        const m = parse(e as MessageEvent);
+        if (m?.data?.status) runnerStatus = String(m.data.status);
         schedule();
-      }
-    };
+      });
+      es.addEventListener("log", (e) => {
+        const m = parse(e as MessageEvent);
+        if (!m) return;
+        log = [...log, { id: seq.current++, level: String(m.data.level ?? "info"), message: String(m.data.message ?? ""), ts: m.ts }].slice(-MAX_LOG);
+        schedule();
+      });
+      es.addEventListener("digest", (e) => {
+        const m = parse(e as MessageEvent);
+        if (m?.data) digest = { url: String(m.data.url ?? ""), pattern: String(m.data.pattern ?? ""), text: String(m.data.text ?? "") };
+        schedule();
+      });
+      es.addEventListener("item", (e) => {
+        const m = parse(e as MessageEvent);
+        const d = m?.data;
+        if (d?.kind && d?.key) {
+          items.set(`${d.kind}:${d.key}`, { kind: d.kind as NyraKind, key: String(d.key), title: String(d.title ?? ""), data: (d.data ?? {}) as NyraItem["data"], reviewStatus: "waiting" });
+          schedule();
+        }
+      });
+      es.onerror = () => {
+        // EventSource retries by itself while CONNECTING; CLOSED means the server refused it.
+        if (es.readyState === EventSource.CLOSED) {
+          live = false;
+          schedule();
+        }
+      };
+    });
     return () => {
+      __cancelled = true;
       if (timer) clearTimeout(timer);
-      source.close();
+      source?.close();
     };
   }, [projectId, nyraId, runId, enabled]);
 

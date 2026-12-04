@@ -38,8 +38,10 @@ export default function NyraEditModal({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    queueMicrotask(() => {
     setDraft(item ? toDraft(item) : null);
     setError(null);
+  });
   }, [item]);
 
   if (!item || !draft) return <Modal open={false} onClose={onClose}>{null}</Modal>;

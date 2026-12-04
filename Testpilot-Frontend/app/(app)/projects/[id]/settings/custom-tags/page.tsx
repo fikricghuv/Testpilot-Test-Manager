@@ -44,12 +44,14 @@ export default function CustomTagsSettingsPage() {
   }, [projectId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!currentUser) {
       router.replace("/login");
       return;
     }
     setCurrentUserId(currentUser.userId);
     loadTags().catch(() => {});
+  });
   }, [loadTags, projectId, router, currentUser]);
 
   const currentUserRole = currentUserId

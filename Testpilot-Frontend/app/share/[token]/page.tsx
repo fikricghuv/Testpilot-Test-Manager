@@ -30,39 +30,33 @@ function DonutChart({
       </svg>
     );
   }
-  let cumulative = 0;
   const radius = 15.915;
   const circumference = 2 * Math.PI * radius;
+  const segments = data.map((d, idx) => {
+    const pct = d.value / total;
+    const prevCumulative = data.slice(0, idx).reduce((sum, item) => sum + item.value / total, 0);
+    const dashArray = `${pct * circumference} ${circumference - pct * circumference}`;
+    const dashOffset = circumference - prevCumulative * circumference;
+    return { label: d.label, color: d.color, dashArray, dashOffset };
+  });
 
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" className="drop-shadow-sm">
-      {data.map((d) => {
-        const pct = d.value / total;
-        // dash + gap must sum to the circumference: the dash pattern period has to equal C for
-        // the `C - cumulative` offset below to place the segment at `cumulative`. Pairing a
-        // `pct*C C` array with that offset makes the period C*(1+pct), which shifts every segment
-        // forward by its own length (ring opens at 12 o'clock, slices overlap, last one vanishes).
-        const dashArray = `${pct * circumference} ${circumference - pct * circumference}`;
-        const dashOffset = circumference - cumulative * circumference;
-        cumulative += pct;
-        // strokeLinecap is butt, not round: a round cap adds strokeWidth/2 at each end, so on a
-        // 100-unit circumference a 7% slice paints ~11% wide and bleeds into its neighbour.
-        return (
+      {segments.map((seg) => (
           <circle
-            key={d.label}
+            key={seg.label}
             cx="18"
             cy="18"
             r={radius}
             fill="none"
-            stroke={d.color}
+            stroke={seg.color}
             strokeWidth="3.5"
-            strokeDasharray={dashArray}
-            strokeDashoffset={dashOffset}
+            strokeDasharray={seg.dashArray}
+            strokeDashoffset={seg.dashOffset}
             strokeLinecap="butt"
             transform="rotate(-90 18 18)"
           />
-        );
-      })}
+      ))}
       <text x="18" y="17" textAnchor="middle" className="text-[5px] font-bold fill-[var(--foreground)]">
         {total}
       </text>

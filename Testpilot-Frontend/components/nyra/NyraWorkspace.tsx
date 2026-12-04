@@ -63,11 +63,13 @@ export default function NyraWorkspace({ projectId, nyraId }: { projectId: string
   }, [projectId, nyraId]);
 
   useEffect(() => {
+    queueMicrotask(() => {
     if (!isPro) return;
     getNyraProject(projectId, nyraId)
       .then(setNyra)
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load this NYRA project."));
     void loadRuns();
+  });
   }, [isPro, projectId, nyraId, loadRuns]);
 
   const anyActive = !!runs?.some((r) => NYRA_ACTIVE.has(r.status));
