@@ -154,7 +154,7 @@
   --content-max: 1560px;
 
   /* Brand lockup */
-  --brand-logo: url("/brand/testpilot-logo-light.svg");
+  --brand-logo: url("/brand/testpilot-logo-dark.svg");
 
   /* Scrollbar thumb */
   --scrollbar-thumb: rgba(15, 23, 42, 0.16);
@@ -173,7 +173,7 @@
 }
 
 .dark {
-  --brand-logo: url("/brand/testpilot-logo-dark.svg");
+  --brand-logo: url("/brand/testpilot-logo-light.svg");
 
   --scrollbar-thumb: rgba(250, 250, 250, 0.16);
   --scrollbar-thumb-near: rgba(250, 250, 250, 0.28);

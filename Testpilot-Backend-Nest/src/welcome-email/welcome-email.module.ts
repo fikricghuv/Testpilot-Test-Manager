@@ -1,5 +1,6 @@
 import { BullModule } from "@nestjs/bullmq";
 import { Module } from "@nestjs/common";
+import { isProcessorEnabled } from "../common/worker-role.util";
 import { EmailService } from "../auth/email.service";
 import { WELCOME_EMAIL_QUEUE } from "./welcome-email.constants";
 import { WelcomeEmailProcessor } from "./welcome-email.processor";
@@ -14,7 +15,11 @@ import { WelcomeEmailService } from "./welcome-email.service";
  */
 @Module({
   imports: [BullModule.registerQueue({ name: WELCOME_EMAIL_QUEUE })],
-  providers: [WelcomeEmailService, WelcomeEmailProcessor, EmailService],
+  providers: [
+    WelcomeEmailService,
+    ...(isProcessorEnabled("api") ? [WelcomeEmailProcessor] : []),
+    EmailService
+  ],
   exports: [WelcomeEmailService]
 })
 export class WelcomeEmailModule {}

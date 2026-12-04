@@ -701,12 +701,11 @@ export default function RequirementsPage() {
           }
           actions={
             <div className="flex items-center gap-2">
-              <Link
-                href={`/projects/${projectId}/settings?tab=integrations`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm font-semibold text-[var(--foreground)] shadow-sm transition-colors hover:bg-[var(--surface-secondary)]"
-              >
-                <IconSettings size={15} stroke={1.75} />
-                Manage integrations
+              <Link href={`/projects/${projectId}/settings?tab=integrations`}>
+                <Button variant="secondary">
+                  <IconSettings size={16} />
+                  Manage integrations
+                </Button>
               </Link>
               <button
                 type="button"

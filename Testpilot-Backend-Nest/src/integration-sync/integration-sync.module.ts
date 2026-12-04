@@ -1,6 +1,7 @@
 import { BullModule, InjectQueue } from "@nestjs/bullmq";
 import { Logger, Module, OnModuleInit } from "@nestjs/common";
 import type { Queue } from "bullmq";
+import { isProcessorEnabled } from "../common/worker-role.util";
 import { PlanLimitsModule } from "../plan-limits/plan-limits.module";
 import { RagModule } from "../rag/rag.module";
 import { IntegrationSyncClient } from "./integration-sync.client";
@@ -33,7 +34,13 @@ import {
  */
 @Module({
   imports: [BullModule.registerQueue({ name: INTEGRATION_SYNC_QUEUE }), RagModule, PlanLimitsModule],
-  providers: [IntegrationSyncService, IntegrationSyncClient, IntegrationSyncDocumentBuilder, IntegrationSyncDecisions, IntegrationSyncProcessor],
+  providers: [
+    IntegrationSyncService,
+    IntegrationSyncClient,
+    IntegrationSyncDocumentBuilder,
+    IntegrationSyncDecisions,
+    ...(isProcessorEnabled("api") ? [IntegrationSyncProcessor] : [])
+  ],
   exports: [IntegrationSyncService]
 })
 export class IntegrationSyncModule implements OnModuleInit {
@@ -45,6 +52,7 @@ export class IntegrationSyncModule implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    if (!isProcessorEnabled("api")) return;
     // Fails (never resumes) anything left 'queued'/'running' from before this boot — see
     // IntegrationSyncService's own comment on why resuming was replaced. `.catch` already lives
     // inside failInterruptedRuns, so a DB hiccup here can't block the rest of startup.

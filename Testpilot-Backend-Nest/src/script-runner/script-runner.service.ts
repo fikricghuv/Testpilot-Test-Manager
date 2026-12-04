@@ -34,6 +34,7 @@ import { startSsrfSafeProxy, type SsrfSafeProxyHandle } from "../common/ssrf-pro
 import { DatabaseService } from "../database/database.service";
 import { LegacyService, isUuid } from "../legacy/legacy.service";
 import { StorageService } from "../storage/storage.service";
+import { renderPdfFromHtml } from "../common/playwright-rpc.util";
 import { analyzePlaywrightJsonReport } from "./playwright-failure.analyzer";
 import {
   MAX_SCRIPT_CONTENT_LENGTH,
@@ -1735,26 +1736,16 @@ export class ScriptRunnerService {
 </body>
 </html>`;
 
-      const browser = await chromium.launch({ headless: true });
-      try {
-        const page = await browser.newPage();
-        await page.setContent(pdfHtml, { waitUntil: "load" });
-        const pdfBuffer = await page.pdf({
-          format: "A4",
-          printBackground: true,
-          displayHeaderFooter: true,
-          headerTemplate: `<div></div>`,
-          footerTemplate: `<div style="width:100%;font-size:9px;color:#64748b;padding:0 14mm;display:flex;justify-content:space-between;"><span>TestPilot Automation Report</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
-          margin: { top: "14mm", bottom: "16mm", left: "12mm", right: "12mm" }
-        });
-        return {
-          content: Buffer.from(pdfBuffer),
-          contentType: "application/pdf",
-          fileName: `${slug}.pdf`
-        };
-      } finally {
-        await browser.close().catch(() => undefined);
-      }
+      const pdfBuffer = await renderPdfFromHtml({
+        html: pdfHtml,
+        footerTemplate: `<div style="width:100%;font-size:9px;color:#64748b;padding:0 14mm;display:flex;justify-content:space-between;"><span>TestPilot Automation Report</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+        margin: { top: "14mm", bottom: "16mm", left: "12mm", right: "12mm" }
+      });
+      return {
+        content: pdfBuffer,
+        contentType: "application/pdf",
+        fileName: `${slug}.pdf`
+      };
     }
 
     const passRate = total > 0 ? Math.round((passed / total) * 100) : 0;

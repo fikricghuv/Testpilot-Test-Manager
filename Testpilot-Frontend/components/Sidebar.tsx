@@ -25,6 +25,8 @@ import {
   IconLayoutDashboard,
   IconFolders,
   IconUserCircle,
+  IconChecklist,
+  IconShieldCheck,
 } from "@tabler/icons-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import WorkspaceSwitcher from "@/components/WorkspaceSwitcher";
@@ -64,8 +66,8 @@ const projectNavSections: Array<{ section: string; items: NavItemConfig[] }> = [
       { href: "performance", label: "Performance", icon: "activity" },
       { href: "ai-eval", label: "AI Eval", icon: "sparkles" },
       { href: "bugs", label: "Bugs", icon: "bug" },
-      { href: "document-checklist", label: "Doc Checklist", icon: "clipboard" },
-      { href: "release-readiness", label: "Release Readiness", icon: "clipboard" },
+      { href: "document-checklist", label: "Doc Checklist", icon: "checklist" },
+      { href: "release-readiness", label: "Release Readiness", icon: "shieldCheck" },
       { href: "reports", label: "Insights", icon: "chart" },
     ],
   },
@@ -91,7 +93,7 @@ type MenuIconName =
   | "home" | "sparkles" | "book" | "list" | "fileText" | "clipboard"
   | "play" | "bug" | "chart" | "activity" | "settings" | "users" | "plug"
   | "logout" | "chevronLeft" | "sidebarCollapse" | "sidebarExpand" | "key"
-  | "dashboard" | "folders" | "account";
+  | "dashboard" | "folders" | "account" | "checklist" | "shieldCheck";
 
 function MenuIcon({ name, className = "h-[20px] w-[20px]" }: { name: MenuIconName; className?: string }) {
   const props = { className, size: 20, stroke: 1.75 } as const;
@@ -117,6 +119,8 @@ function MenuIcon({ name, className = "h-[20px] w-[20px]" }: { name: MenuIconNam
     case "dashboard":    return <IconLayoutDashboard {...props} />;
     case "folders":      return <IconFolders {...props} />;
     case "account":      return <IconUserCircle {...props} />;
+    case "checklist":    return <IconChecklist {...props} />;
+    case "shieldCheck":  return <IconShieldCheck {...props} />;
     default:             return null;
   }
 }

@@ -17,6 +17,12 @@ import * as path from "node:path";
 import ExcelJS from "exceljs";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { buildSafeChildEnv, redactSensitiveOutput } from "../common/child-env.util";
+import {
+  callPlaywrightRunnerBuffer,
+  callPlaywrightRunnerJson,
+  getPlaywrightRunnerUrl,
+  renderPdfFromHtml
+} from "../common/playwright-rpc.util";
 import { DatabaseService } from "../database/database.service";
 import { isUuid, LegacyService } from "../legacy/legacy.service";
 import {
@@ -1058,6 +1064,20 @@ export class PerformanceTestsService {
   ): Promise<{ session: RecorderSessionState }> {
     this.assertUuid(projectId, "project");
     await this.legacy.requireProjectAccess(userId, projectId);
+    if (getPlaywrightRunnerUrl()) {
+      return callPlaywrightRunnerJson<{ session: RecorderSessionState }>("/internal/k6-recorder/start", {
+        method: "POST",
+        body: { projectId, startUrl }
+      });
+    }
+    return this.startRecorderSessionInternal(projectId, startUrl);
+  }
+
+  async startRecorderSessionInternal(
+    projectId: string,
+    startUrl: string
+  ): Promise<{ session: RecorderSessionState }> {
+    this.assertUuid(projectId, "project");
     const validatedUrl = validateTargetUrl(startUrl);
 
     const hasDisplay =
@@ -1161,7 +1181,19 @@ export class PerformanceTestsService {
   ): Promise<{ session: RecorderSessionState }> {
     this.assertUuid(projectId, "project");
     await this.legacy.requireProjectAccess(userId, projectId);
+    if (getPlaywrightRunnerUrl()) {
+      return callPlaywrightRunnerJson<{ session: RecorderSessionState }>(
+        `/internal/k6-recorder/${encodeURIComponent(sessionId)}?projectId=${encodeURIComponent(projectId)}`
+      );
+    }
+    return this.getRecorderSessionInternal(projectId, sessionId);
+  }
 
+  getRecorderSessionInternal(
+    projectId: string,
+    sessionId: string
+  ): { session: RecorderSessionState } {
+    this.assertUuid(projectId, "project");
     const entry = this.recorderSessions.get(sessionId);
     if (!entry || entry.state.projectId !== projectId) {
       throw new NotFoundException("Recorder session not found.");
@@ -1176,7 +1208,19 @@ export class PerformanceTestsService {
   ): Promise<Buffer> {
     this.assertUuid(projectId, "project");
     await this.legacy.requireProjectAccess(userId, projectId);
+    if (getPlaywrightRunnerUrl()) {
+      return callPlaywrightRunnerBuffer(
+        `/internal/k6-recorder/${encodeURIComponent(sessionId)}/frame?projectId=${encodeURIComponent(projectId)}`
+      );
+    }
+    return this.getRecorderFrameInternal(projectId, sessionId);
+  }
 
+  async getRecorderFrameInternal(
+    projectId: string,
+    sessionId: string
+  ): Promise<Buffer> {
+    this.assertUuid(projectId, "project");
     const entry = this.recorderSessions.get(sessionId);
     if (!entry || entry.state.projectId !== projectId || !entry.page) {
       throw new NotFoundException("Active recorder page not found.");
@@ -1206,6 +1250,30 @@ export class PerformanceTestsService {
   ): Promise<{ session: RecorderSessionState }> {
     this.assertUuid(projectId, "project");
     await this.legacy.requireProjectAccess(userId, projectId);
+    if (getPlaywrightRunnerUrl()) {
+      return callPlaywrightRunnerJson<{ session: RecorderSessionState }>(
+        `/internal/k6-recorder/${encodeURIComponent(sessionId)}/action`,
+        { method: "POST", body: { projectId, action } }
+      );
+    }
+    return this.performRecorderActionInternal(projectId, sessionId, action);
+  }
+
+  async performRecorderActionInternal(
+    projectId: string,
+    sessionId: string,
+    action: {
+      type: string;
+      x?: number;
+      y?: number;
+      text?: string;
+      key?: string;
+      url?: string;
+      deltaY?: number;
+      value?: string;
+    }
+  ): Promise<{ session: RecorderSessionState }> {
+    this.assertUuid(projectId, "project");
 
     const entry = this.recorderSessions.get(sessionId);
     if (!entry || entry.state.projectId !== projectId || !entry.page) {
@@ -1284,6 +1352,20 @@ export class PerformanceTestsService {
   ): Promise<{ session: RecorderSessionState }> {
     this.assertUuid(projectId, "project");
     await this.legacy.requireProjectAccess(userId, projectId);
+    if (getPlaywrightRunnerUrl()) {
+      return callPlaywrightRunnerJson<{ session: RecorderSessionState }>(
+        `/internal/k6-recorder/${encodeURIComponent(sessionId)}/stop`,
+        { method: "POST", body: { projectId } }
+      );
+    }
+    return this.stopRecorderSessionInternal(projectId, sessionId);
+  }
+
+  async stopRecorderSessionInternal(
+    projectId: string,
+    sessionId: string
+  ): Promise<{ session: RecorderSessionState }> {
+    this.assertUuid(projectId, "project");
 
     const entry = this.recorderSessions.get(sessionId);
     if (!entry || entry.state.projectId !== projectId) {
@@ -1560,26 +1642,16 @@ export class PerformanceTestsService {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "performance-report";
 
-    const browser = await chromium.launch({ headless: true });
-    try {
-      const page = await browser.newPage();
-      await page.setContent(pdfHtml, { waitUntil: "load" });
-      const pdfBuffer = await page.pdf({
-        format: "A4",
-        printBackground: true,
-        displayHeaderFooter: true,
-        headerTemplate: `<div></div>`,
-        footerTemplate: `<div style="width:100%;font-size:9px;color:#64748b;padding:0 14mm;display:flex;justify-content:space-between;"><span>TestPilot Performance Report (Grafana k6)</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
-        margin: { top: "14mm", bottom: "16mm", left: "12mm", right: "12mm" }
-      });
-      return {
-        content: Buffer.from(pdfBuffer),
-        contentType: "application/pdf",
-        fileName: `${slug}-k6-report.pdf`
-      };
-    } finally {
-      await browser.close().catch(() => undefined);
-    }
+    const pdfBuffer = await renderPdfFromHtml({
+      html: pdfHtml,
+      footerTemplate: `<div style="width:100%;font-size:9px;color:#64748b;padding:0 14mm;display:flex;justify-content:space-between;"><span>TestPilot Performance Report (Grafana k6)</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      margin: { top: "14mm", bottom: "16mm", left: "12mm", right: "12mm" }
+    });
+    return {
+      content: pdfBuffer,
+      contentType: "application/pdf",
+      fileName: `${slug}-k6-report.pdf`
+    };
   }
 
   /**
