@@ -1,6 +1,18 @@
 import { API_BASE, api } from "./client";
 
 export type ProjectType = "testpilot";
+export type ProjectWorkflowStage =
+  | "requirements"
+  | "test_design"
+  | "testing"
+  | "waiting_uat"
+  | "uat"
+  | "tabletop"
+  | "komite_deployment"
+  | "release_readiness"
+  | "released"
+  | "on_hold";
+export type ProjectWorkflowStageMode = "auto" | "manual";
 
 /** `color`/`glyph` null means "not overridden" — the card falls back to the generated placeholder. */
 export interface ProjectIcon {
@@ -19,6 +31,10 @@ export interface ProjectSummary {
   icon: ProjectIcon | null;
   enablePerformance?: boolean;
   enableAiEval?: boolean;
+  workflowStage?: ProjectWorkflowStage;
+  workflowStageMode?: ProjectWorkflowStageMode;
+  workflowStageNote?: string;
+  workflowStageUpdatedAt?: string | null;
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {
@@ -86,6 +102,10 @@ export async function createProject(data: {
   icon?: { color?: string | null; glyph?: string | null } | null;
   enablePerformance?: boolean;
   enableAiEval?: boolean;
+  workflowStage?: ProjectWorkflowStage;
+  workflowStageMode?: ProjectWorkflowStageMode;
+  workflowStageNote?: string;
+  workflowStageUpdatedAt?: string | null;
 }): Promise<CreateProjectResponse> {
   return api<CreateProjectResponse>("/api/projects", { method: "POST", body: data });
 }
@@ -101,6 +121,8 @@ export async function updateProject(
     description?: string;
     settings?: string;
     icon?: { color?: string | null; glyph?: string | null } | null;
+    workflowStage?: ProjectWorkflowStage | "auto" | null;
+    workflowStageNote?: string;
   }
 ): Promise<void> {
   await api(`/api/projects/${id}`, { method: "PATCH", body: data });

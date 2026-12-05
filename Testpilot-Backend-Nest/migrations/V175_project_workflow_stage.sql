@@ -1,0 +1,5 @@
+ALTER TABLE projects
+  ADD COLUMN IF NOT EXISTS workflow_stage TEXT NULL,
+  ADD COLUMN IF NOT EXISTS workflow_stage_note TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS workflow_stage_updated_at TIMESTAMPTZ NULL,
+  ADD COLUMN IF NOT EXISTS workflow_stage_updated_by UUID NULL REFERENCES users(id) ON DELETE SET NULL;

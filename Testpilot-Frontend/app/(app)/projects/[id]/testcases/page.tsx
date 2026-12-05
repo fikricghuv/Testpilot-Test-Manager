@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useParams } from "@/lib/routeParams";
 import dynamic from "next/dynamic";
@@ -134,6 +135,7 @@ const CONTEXT_TYPE_LABEL: Record<ContextEntry["type"], string> = {
   jira_ticket: "Jira",
   linear_ticket: "Linear",
   notion_page: "Notion",
+  manual_requirement: "Requirement",
   testcase: "Test case",
   bug: "Bug",
 };
@@ -229,8 +231,10 @@ interface TestCasesPageData {
   customTags: CustomTag[];
 }
 
+const TESTCASE_ID_PREFIX_OPTIONS = ["SMOKE", "IT", "UAT", "REG", "DT"] as const;
+
 function normalizeTestcaseIdPrefix(value: string): string {
-  return value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
+  return value.toUpperCase().replace(/[^A-Z0-9_-]/g, "");
 }
 
 function parseProjectSettings(raw: unknown): Record<string, unknown> {
@@ -474,6 +478,7 @@ export default function TestCasesPage() {
   const [severity, setSeverity] = useState("");
   const [suiteId, setSuiteId] = useState("");
   const [testcaseIdPrefix, setTestcaseIdPrefix] = useState(defaultTestcaseIdPrefix);
+  const [testcaseIdCategoryPrefix, setTestcaseIdCategoryPrefix] = useState<string>(TESTCASE_ID_PREFIX_OPTIONS[0]);
   const [panelJiraIssueKey, setPanelJiraIssueKey] = useState("");
   const [panelJiraUrl, setPanelJiraUrl] = useState("");
   // Server-confirmed status/suite AT THE MOMENT the panel was last (re)loaded from the server —
@@ -1094,6 +1099,7 @@ export default function TestCasesPage() {
     setSeverity("");
     setSuiteId(defaultSuiteId ?? formSuiteId ?? UNSELECTED_SUITE_ID);
     setTestcaseIdPrefix(defaultTestcaseIdPrefix);
+    setTestcaseIdCategoryPrefix(TESTCASE_ID_PREFIX_OPTIONS[0]);
     setPanelJiraIssueKey("");
     setPanelJiraUrl("");
     setPanelBugs([]);
@@ -1638,6 +1644,7 @@ export default function TestCasesPage() {
           component,
           severity,
           testcaseIdPrefix,
+          testcaseIdCategoryPrefix,
           customFieldValues,
           customTagIds: selectedTagIds,
           manualRequirementIds: selectedManualReqIds,
@@ -1688,6 +1695,18 @@ export default function TestCasesPage() {
         });
         setPanelSuccess("Test case updated successfully.");
         setTimeout(() => setPanelSuccess(null), 4000);
+        setPanelSourceRefs((prev) => {
+          const nonReq = prev.filter((item) => item.type !== "manual_requirement");
+          const reqEntries: ContextEntry[] = panelManualReqIds
+            .map((reqId) => manualRequirements.find((r) => r.id === reqId))
+            .filter((r): r is ManualRequirementItem => Boolean(r))
+            .map((r) => ({
+              type: "manual_requirement",
+              id: r.reqKey || r.id,
+              title: r.title || r.reqKey || r.id,
+            }));
+          return [...reqEntries, ...nonReq];
+        });
         // panelOriginalStatus/SuiteId are the values fillFormFromTestCase last set from a real fetch
         // (i.e. what's actually persisted before this save) — status/suiteId here are the just-
         // submitted new values. customFieldDefinitions is dropped (never changes on a testcase edit).
@@ -2759,20 +2778,32 @@ export default function TestCasesPage() {
                         <FieldLabel>Title <span className="text-[var(--error-foreground)]">*</span></FieldLabel>
                         <Input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Describe what this test case validates" />
                       </Field>
-                      <Field>
-                        <FieldLabel>Test case ID prefix</FieldLabel>
-                        <Input
-                          type="text"
-                          value={testcaseIdPrefix}
-                          maxLength={3}
-                          onChange={(e) => setTestcaseIdPrefix(normalizeTestcaseIdPrefix(e.target.value))}
-                          placeholder="TC"
-                          className="max-w-28 font-mono uppercase"
-                        />
-                        <p className="mt-1 text-xs text-[var(--muted)]">
-                          Max 3 letters or numbers. This can be changed before saving only.
-                        </p>
-                      </Field>
+                      <div className="grid grid-cols-2 gap-3">
+                        <Field>
+                          <FieldLabel>Test case ID prefix</FieldLabel>
+                          <Select
+                            value={testcaseIdCategoryPrefix}
+                            onChange={(e) => setTestcaseIdCategoryPrefix(e.target.value)}
+                          >
+                            {TESTCASE_ID_PREFIX_OPTIONS.map((opt) => (
+                              <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field>
+                          <FieldLabel>Test case ID infix</FieldLabel>
+                          <Input
+                            type="text"
+                            value={testcaseIdPrefix}
+                            onChange={(e) => setTestcaseIdPrefix(normalizeTestcaseIdPrefix(e.target.value))}
+                            placeholder="TC"
+                            className="font-mono uppercase"
+                          />
+                        </Field>
+                      </div>
+                      <p className="-mt-3 text-xs text-[var(--muted)]">
+                        ID format: <span className="font-mono text-[var(--foreground)]">{testcaseIdCategoryPrefix}-{testcaseIdPrefix || defaultTestcaseIdPrefix}-1</span>. Can be changed before saving only.
+                      </p>
                       <Field>
                         <FieldLabel>Description</FieldLabel>
                         <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} placeholder="What does this test case cover?" />
@@ -3150,6 +3181,13 @@ export default function TestCasesPage() {
                                   </>
                                 );
                                 const key = `${ref.type}-${ref.id}-${index}`;
+                                if (ref.type === "manual_requirement") {
+                                  return (
+                                    <Link key={key} href={`/projects/${projectId}/requirements`} className={rowClass}>
+                                      {body}
+                                    </Link>
+                                  );
+                                }
                                 // Linear/Notion rows have no in-app detail view: open the original, or
                                 // render plain when the case carries no URL for it.
                                 if (isLinkedOnlyContext(ref)) {

@@ -21,10 +21,18 @@ import {
   listCycles,
   listActivity,
   getProjectDashboardSummary,
+  updateProject,
   type ProjectDashboardSummary,
+  type ProjectWorkflowStage,
+  type ProjectWorkflowStageMode,
   type TestRunListItem,
   type ActivityLogItem,
 } from "@/lib/api";
+import {
+  PROJECT_WORKFLOW_STAGE_META,
+  PROJECT_WORKFLOW_STAGE_ORDER,
+  ProjectStageBadge,
+} from "@/components/project/ProjectStageBadge";
 import { Card, PageLoader, StatusChip, type StatusChipProps } from "@/components/ui";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -147,8 +155,9 @@ export default function ProjectDashboardPage() {
   const params = useParams();
   const router = useRouter();
   const projectId = params.id as string;
-  const { currentUser } = useAppData();
-  const { project } = useProjectData();
+  const { currentUser, refetchProjects } = useAppData();
+  const { project, refetchProject } = useProjectData();
+  const [updatingStage, setUpdatingStage] = useState(false);
 
   const cacheKey = `dashboard:${projectId}`;
   const cached = getPageCache<DashboardData>(cacheKey);
@@ -241,6 +250,23 @@ export default function ProjectDashboardPage() {
 
   const name = (project.name as string) ?? "";
   const description = (project.description as string) ?? "";
+  const callerRole = String(project.callerRole ?? "").toLowerCase();
+  const canUpdateStage = callerRole !== "qa_engineer";
+  const workflowStage = (project.workflowStage as ProjectWorkflowStage | undefined) ?? "requirements";
+  const workflowStageMode = (project.workflowStageMode as ProjectWorkflowStageMode | undefined) ?? "auto";
+  const workflowStageNote = (project.workflowStageNote as string | undefined) ?? "";
+
+  async function handleQuickStageChange(nextValue: string) {
+    setUpdatingStage(true);
+    try {
+      await updateProject(projectId, {
+        workflowStage: nextValue === "auto" ? null : (nextValue as ProjectWorkflowStage),
+      });
+      await Promise.all([refetchProject(), refetchProjects()]);
+    } finally {
+      setUpdatingStage(false);
+    }
+  }
 
   const bySeverity = summary.openBugs.bySeverity;
   const openBugsTotal = summary.openBugs.total;
@@ -283,6 +309,26 @@ export default function ProjectDashboardPage() {
           }
           actions={
             <>
+              {canUpdateStage ? (
+                <select
+                  aria-label="Project workflow stage"
+                  value={workflowStageMode === "manual" ? workflowStage : "auto"}
+                  disabled={updatingStage}
+                  onChange={(e) => void handleQuickStageChange(e.target.value)}
+                  className="h-9 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] font-medium text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)] disabled:opacity-60"
+                >
+                  <option value="auto">
+                    Stage: Auto ({PROJECT_WORKFLOW_STAGE_META[workflowStage]?.label ?? "Requirements"})
+                  </option>
+                  {PROJECT_WORKFLOW_STAGE_ORDER.map((stage) => (
+                    <option key={stage} value={stage}>
+                      Stage: {PROJECT_WORKFLOW_STAGE_META[stage].label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <ProjectStageBadge stage={workflowStage} mode={workflowStageMode} note={workflowStageNote} />
+              )}
               <Link
                 href={`/projects/${projectId}/cycles?create=1`}
                 className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-[var(--ink-200)] px-4 text-[13px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"

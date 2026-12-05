@@ -84,8 +84,7 @@ export function normalizeTestcaseIdPrefix(value: unknown): string {
   return String(value || "")
     .trim()
     .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "")
-    .slice(0, 3);
+    .replace(/[^A-Z0-9_-]/g, "");
 }
 
 /**
@@ -162,6 +161,10 @@ export interface ProjectOverviewFields {
   status: "setup_required" | "active" | "configured";
   runCounts: { passed: number; failed: number; blocked: number; skipped: number; total: number } | null;
   currentPassRate: number | null;
+  inProgressCyclesCount?: number;
+  hasReleaseReadiness?: boolean;
+  releaseReadinessDecision?: string | null;
+  releaseReadinessSigned?: boolean;
 }
 
 export function parseSettings(raw: unknown): Body {

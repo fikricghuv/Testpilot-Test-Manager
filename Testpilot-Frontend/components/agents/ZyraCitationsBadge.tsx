@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { ZyraSourceRef } from "@/lib/api";
 import { isLinkedOnlyContext, type ContextEntry } from "@/lib/testcase-context";
@@ -50,6 +51,15 @@ export function ZyraCitationsBadge({ refs, projectId }: { refs: ContextEntry[] |
                   </span>
                 </>
               );
+              if (ref.type === "manual_requirement") {
+                return (
+                  <li key={`${ref.type}-${ref.id}-${index}`}>
+                    <Link href={`/projects/${projectId}/requirements`} onClick={close} className={rowClass}>
+                      {body}
+                    </Link>
+                  </li>
+                );
+              }
               // Linear/Notion rows have no in-app detail view: open the original, or plain text.
               if (isLinkedOnlyContext(ref)) {
                 return (

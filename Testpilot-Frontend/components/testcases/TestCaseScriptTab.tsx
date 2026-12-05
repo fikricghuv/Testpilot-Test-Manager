@@ -777,18 +777,8 @@ export function TestCaseScriptTab({
             </div>
           </div>
 
-          {/* Primary Actions: Save & Run */}
+          {/* Primary Actions: Run */}
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handleSave}
-              disabled={saving || !dirty || !scriptContent.trim()}
-            >
-              <IconDeviceFloppy size={14} />
-              {saving ? "Saving..." : "Save Script"}
-            </Button>
             <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
               <select
                 value={runMode}
@@ -935,7 +925,7 @@ export function TestCaseScriptTab({
 
           {/* Code / File Utilities */}
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            {!scriptContent.trim() ? (
+            {!scriptContent.trim() && (
               <Button
                 type="button"
                 variant="secondary"
@@ -947,14 +937,6 @@ export function TestCaseScriptTab({
               >
                 Insert Template
               </Button>
-            ) : (
-              <>
-                <CopyButton value={scriptContent} label="Copy" />
-                <Button type="button" variant="secondary" size="sm" onClick={handleDownload}>
-                  <IconDownload size={13} />
-                  .spec.ts
-                </Button>
-              </>
             )}
           </div>
         </div>
@@ -1312,6 +1294,27 @@ export function TestCaseScriptTab({
           placeholder={`import { test, expect } from "@playwright/test";\n\ntest("...", async ({ page }) => {\n  ...\n});`}
           className="w-full rounded-xl border border-[var(--border)] bg-[var(--background)] p-3.5 font-mono text-xs leading-relaxed text-[var(--foreground)] focus:border-[var(--brand-primary)] focus:outline-none"
         />
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+          {scriptContent.trim() && (
+            <>
+              <CopyButton value={scriptContent} label="Copy" />
+              <Button type="button" variant="secondary" size="sm" onClick={handleDownload}>
+                <IconDownload size={13} />
+                .spec.ts
+              </Button>
+            </>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={handleSave}
+            disabled={saving || !dirty || !scriptContent.trim()}
+          >
+            <IconDeviceFloppy size={14} />
+            {saving ? "Saving..." : "Save Script"}
+          </Button>
+        </div>
       </Field>
 
       <Field>

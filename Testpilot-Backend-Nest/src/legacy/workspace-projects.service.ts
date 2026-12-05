@@ -14,6 +14,7 @@ import { isValidTimezone } from "./due-dates";
 import { notificationLinks, notificationMessages } from "./notification-events";
 import { insertOrganization, InvitationRow, isChatCapableModelId, isUuid, maskSecret, normalizeCountryCode, normalizeJsonArray, normalizeModelsListUrl, parseSettings, parseProjectSettingsInput, PROJECT_KEY_MAX_LENGTH, ProjectIcon, projectKey, ProjectOverviewFields, PROVIDER_CATALOG, providerDefinition, providerFallbackModels, providerWire, resolveProviderBaseUrl, sanitizeKey, toCamel, validateProjectFields, validateProjectIcon, validateProjectKey, validateWorkspaceName, ZYRA_AGENT_NAMES, type Body } from "./legacy.helpers";
 import { LegacyService } from "./legacy.service";
+import { resolveProjectWorkflowStage, validateWorkflowStageInput } from "./project-workflow-stage";
 
 @Injectable()
 export class WorkspaceProjectsService {
@@ -1197,7 +1198,9 @@ export class WorkspaceProjectsService {
     const res = await this.db.query(
       `SELECT p.id, p.key, p.name, COALESCE(p.description, '') AS description,
               COALESCE(p.project_type, 'testpilot') AS project_type,
-              COALESCE(pm.role, 'member') AS role, p.created_at, p.settings
+              COALESCE(pm.role, 'member') AS role, p.created_at, p.settings,
+              p.workflow_stage, COALESCE(p.workflow_stage_note, '') AS workflow_stage_note,
+              p.workflow_stage_updated_at
        FROM projects p
        JOIN project_members pm ON pm.project_id = p.id
        WHERE pm.user_id = $1 AND p.organization_id = $2 AND p.archived_at IS NULL
@@ -1263,7 +1266,16 @@ export class WorkspaceProjectsService {
     return projects.map((project: Record<string, any>) => {
       const id = String(project.id);
       const fields = cached.get(id) ?? computed.get(id);
-      return { ...project, ...fields };
+      const stage = resolveProjectWorkflowStage({
+        manualStage: project.workflowStage as string | null | undefined,
+        manualNote: project.workflowStageNote as string | null | undefined,
+        testCaseCount: fields?.testCaseCount ?? 0,
+        inProgressCyclesCount: fields?.inProgressCyclesCount ?? 0,
+        hasReleaseReadiness: fields?.hasReleaseReadiness ?? false,
+        releaseReadinessDecision: fields?.releaseReadinessDecision ?? null,
+        releaseReadinessSigned: fields?.releaseReadinessSigned ?? false
+      });
+      return { ...project, ...fields, ...stage };
     });
   }
 
@@ -1273,7 +1285,7 @@ export class WorkspaceProjectsService {
    * entirely, and a 100% miss runs it exactly as it always has, for the full id list.
    */
   private async computeProjectOverviewFields(ids: string[]): Promise<Map<string, ProjectOverviewFields>> {
-    const [cases, suites, members, executionTotals, activity] = await Promise.all([
+    const [cases, suites, members, executionTotals, activity, activeCycles, releaseReadinessRows] = await Promise.all([
       // Mirrors listTestCases' default filters: live rows only, and Archived is not part of the
       // working repository (see the comment on listTestCases).
       this.db.query<{ project_id: string; count: number }>(
@@ -1342,12 +1354,34 @@ export class WorkspaceProjectsService {
            UNION ALL SELECT project_id, created_at FROM audit_logs WHERE project_id = ANY($1::uuid[])
          ) events GROUP BY project_id`,
         [ids]
+      ),
+      this.db.query<{ project_id: string; count: number }>(
+        `SELECT project_id, COUNT(*)::int AS count
+           FROM cycles
+          WHERE project_id = ANY($1::uuid[]) AND deleted_at IS NULL AND status = 'In Progress'
+          GROUP BY project_id`,
+        [ids]
+      ),
+      this.db.query<{ project_id: string; decision: string | null; signed: boolean }>(
+        `SELECT rr.project_id,
+                rr.data->>'releaseDecision' AS decision,
+                EXISTS (
+                  SELECT 1 FROM document_signature_workflows dsw
+                  WHERE dsw.project_id = rr.project_id
+                    AND dsw.doc_type = 'release_readiness'
+                    AND dsw.status = 'completed'
+                ) AS signed
+           FROM project_release_readiness rr
+          WHERE rr.project_id = ANY($1::uuid[])`,
+        [ids]
       )
     ]);
 
     const caseCounts = new Map(cases.rows.map((r) => [r.project_id, r.count]));
     const suiteCounts = new Map(suites.rows.map((r) => [r.project_id, r.count]));
     const lastActivity = new Map(activity.rows.map((r) => [r.project_id, r.last_activity_at]));
+    const activeCycleCounts = new Map(activeCycles.rows.map((r) => [r.project_id, r.count]));
+    const releaseReadinessByProject = new Map(releaseReadinessRows.rows.map((r) => [r.project_id, r]));
     const totalsByProject = new Map(executionTotals.rows.map((r) => [r.project_id, r]));
     const membersByProject = new Map<string, { userId: string; name: string }[]>();
     for (const row of members.rows) {
@@ -1383,7 +1417,11 @@ export class WorkspaceProjectsService {
             : null,
         // Passed / (Passed + Failed + Blocked) — see computeExecutionMetrics. A project whose results are nothing
         // but Skipped cases has no settled verdict, so this is null (rendered as "—"), not 0%.
-        currentPassRate: metrics ? metrics.passRate : null
+        currentPassRate: metrics ? metrics.passRate : null,
+        inProgressCyclesCount: activeCycleCounts.get(id) ?? 0,
+        hasReleaseReadiness: releaseReadinessByProject.has(id),
+        releaseReadinessDecision: releaseReadinessByProject.get(id)?.decision ?? null,
+        releaseReadinessSigned: Boolean(releaseReadinessByProject.get(id)?.signed)
       });
     }
     return result;
@@ -1611,15 +1649,35 @@ export class WorkspaceProjectsService {
   }
 
   async getProjectForUser(userId: string | null | undefined, id: string) {
-    return toCamel(await this.requireProjectAccess(userId, id));
+    const row = await this.requireProjectAccess(userId, id);
+    const camel = toCamel(row);
+    const pid = String(row.id);
+    const cached = await this.projectOverviewCache.getMany<ProjectOverviewFields>([pid]);
+    const fields = cached.get(pid) ?? (await this.computeProjectOverviewFields([pid])).get(pid);
+    if (fields && !cached.has(pid)) {
+      await this.projectOverviewCache.setMany(new Map([[pid, fields]]));
+    }
+    const stage = resolveProjectWorkflowStage({
+      manualStage: row.workflow_stage as string | null | undefined,
+      manualNote: row.workflow_stage_note as string | null | undefined,
+      testCaseCount: fields?.testCaseCount ?? 0,
+      inProgressCyclesCount: fields?.inProgressCyclesCount ?? 0,
+      hasReleaseReadiness: fields?.hasReleaseReadiness ?? false,
+      releaseReadinessDecision: fields?.releaseReadinessDecision ?? null,
+      releaseReadinessSigned: fields?.releaseReadinessSigned ?? false
+    });
+    return { ...camel, ...stage };
   }
 
-  async updateProject(id: string, body: Body) {
+  async updateProject(id: string, body: Body, updatedByUserId?: string) {
     const name = body.name !== undefined ? String(body.name).trim() : undefined;
     const description = body.description !== undefined ? String(body.description) : undefined;
     validateProjectFields(name, description);
     const icon = validateProjectIcon(body.icon);
     const settings = parseProjectSettingsInput(body.settings);
+    const { stage, note } = validateWorkflowStageInput(body.workflowStage, body.workflowStageNote);
+    const hasStageUpdate = body.workflowStage !== undefined;
+    const hasNoteUpdate = body.workflowStageNote !== undefined;
     // One statement, so a failing icon write can no longer leave name/settings half-saved while the
     // caller is told the save failed. The icon is a targeted jsonb_set rather than a read-modify-write
     // of the whole blob, so it can't race a concurrent save of testcaseIdPrefix/testRunEnvironments
@@ -1637,6 +1695,10 @@ export class WorkspaceProjectsService {
              WHEN 'string' THEN (settings #>> '{}')::jsonb
              ELSE '{}'::jsonb END),
            '{icon}', $5::jsonb, true) END,
+       workflow_stage = CASE WHEN $6::boolean THEN $7::text ELSE workflow_stage END,
+       workflow_stage_note = CASE WHEN $8::boolean THEN $9::text ELSE workflow_stage_note END,
+       workflow_stage_updated_at = CASE WHEN ($6::boolean OR $8::boolean) THEN now() ELSE workflow_stage_updated_at END,
+       workflow_stage_updated_by = CASE WHEN ($6::boolean OR $8::boolean) THEN COALESCE($10::uuid, workflow_stage_updated_by) ELSE workflow_stage_updated_by END,
        updated_at = now()
        WHERE id = $1`,
       [
@@ -1645,6 +1707,11 @@ export class WorkspaceProjectsService {
         description ?? null,
         settings ? JSON.stringify(settings) : null,
         icon !== undefined ? JSON.stringify(icon) : null,
+        hasStageUpdate,
+        stage ?? null,
+        hasNoteUpdate,
+        note ?? "",
+        updatedByUserId ?? null
       ]
     );
     // This request's own memoized project row (key/settings/organization_id) is now stale — drop it
@@ -1661,7 +1728,7 @@ export class WorkspaceProjectsService {
     const project = await this.requireProjectAccess(userId, id);
     if (this.normalizeRole(project.caller_role) === "qa_engineer")
       throw new ForbiddenException({ error: "QA Engineers cannot change project settings" });
-    await this.updateProject(id, body);
+    await this.updateProject(id, body, this.requireUser(userId));
   }
 
   async deleteProject(id: string) {

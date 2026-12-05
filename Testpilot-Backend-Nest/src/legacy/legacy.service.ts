@@ -11035,25 +11035,34 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
   //
   // Counts soft-deleted rows too: the unique index does not exclude them, so skipping a deleted
   // row's number would hand out an id that still exists and fail the insert.
-  async maxExternalIdSeq(projectId: string, key: string, runner: QueryRunner = this.db): Promise<number> {
+  async maxExternalIdSeq(projectId: string, key: string, runner: QueryRunner = this.db, categoryPrefix?: string): Promise<number> {
+    const pattern = categoryPrefix ? `${categoryPrefix}-${key}-%` : `${key}-TC-%`;
     const maxRes = await runner.query<{ n: string }>(
       "SELECT COALESCE(MAX((regexp_match(external_id, '\\d+$'))[1]::int), 0) AS n FROM testcases WHERE project_id = $1 AND external_id LIKE $2",
-      [projectId, `${key}-TC-%`]
+      [projectId, pattern]
     );
     return Number(maxRes.rows[0]?.n || 0);
   }
 
   /**
-   * The next free `<KEY>-TC-<n>` for a project.
+   * The next free `<PREFIX>-<INFIX>-<n>` (when `requestedCategoryPrefix` is provided) or
+   * `<KEY>-TC-<n>` for a project.
    *
    * `runner` matters: when allocating for an insert, this must read through the SAME transaction that
    * holds the advisory lock and will do the writing (see insertTestCase). Reading on the pool instead
    * would read outside that lock and reintroduce the race it exists to close. QueryRunner is
    * structurally typed so a PoolClient and DatabaseService both satisfy it.
    */
-  async nextExternalId(projectId: string, requestedPrefix?: unknown, runner: QueryRunner = this.db): Promise<string> {
+  async nextExternalId(
+    projectId: string,
+    requestedPrefix?: unknown,
+    runner: QueryRunner = this.db,
+    requestedCategoryPrefix?: unknown
+  ): Promise<string> {
     const key = await this.externalIdPrefix(projectId, requestedPrefix, runner);
-    return `${key}-TC-${(await this.maxExternalIdSeq(projectId, key, runner)) + 1}`;
+    const categoryPrefix = normalizeTestcaseIdPrefix(requestedCategoryPrefix);
+    const nextSeq = (await this.maxExternalIdSeq(projectId, key, runner, categoryPrefix || undefined)) + 1;
+    return categoryPrefix ? `${categoryPrefix}-${key}-${nextSeq}` : `${key}-TC-${nextSeq}`;
   }
 
   // Same shape as maxExternalIdSeq, scoped to bugs and the "-BUG-" infix — every bug gets a

@@ -2,8 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { getWorkspaceAnalytics, type WorkspaceAnalytics } from "@/lib/api";
+import { useEffect, useMemo, useState } from "react";
+import { IconSearch } from "@tabler/icons-react";
+import {
+  getWorkspaceAnalytics,
+  listProjectsOverview,
+  type ProjectOverview,
+  type ProjectWorkflowStage,
+  type WorkspaceAnalytics,
+} from "@/lib/api";
+import {
+  PROJECT_WORKFLOW_STAGE_META,
+  PROJECT_WORKFLOW_STAGE_ORDER,
+  ProjectStageBadge,
+} from "@/components/project/ProjectStageBadge";
 import { formatNumber } from "@/lib/number";
 import { Card, PageLoader } from "@/components/ui";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
@@ -74,16 +86,41 @@ export default function DashboardPage() {
   const router = useRouter();
   const { currentUser, workspace } = useAppData();
   const [analytics, setAnalytics] = useState<WorkspaceAnalytics | null>(null);
+  const [projectOverviews, setProjectOverviews] = useState<ProjectOverview[]>([]);
+  const [stageFilter, setStageFilter] = useState<"all" | ProjectWorkflowStage>("all");
+  const [stageSearch, setStageSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const stageCounts = useMemo(() => {
+    const counts = new Map<ProjectWorkflowStage, number>();
+    for (const proj of projectOverviews) {
+      const stage = proj.workflowStage ?? "requirements";
+      counts.set(stage, (counts.get(stage) ?? 0) + 1);
+    }
+    return counts;
+  }, [projectOverviews]);
+
+  const filteredProjectOverviews = useMemo(() => {
+    const q = stageSearch.trim().toLowerCase();
+    return projectOverviews.filter((proj) => {
+      const stage = proj.workflowStage ?? "requirements";
+      if (stageFilter !== "all" && stage !== stageFilter) return false;
+      if (!q) return true;
+      return [proj.name, proj.key, proj.workflowStageNote ?? ""].some((v) => v.toLowerCase().includes(q));
+    });
+  }, [projectOverviews, stageFilter, stageSearch]);
 
   useEffect(() => {
     if (!currentUser) {
       router.replace("/login");
       return;
     }
-    getWorkspaceAnalytics()
-      .then((data) => setAnalytics(data))
+    Promise.all([getWorkspaceAnalytics(), listProjectsOverview().catch(() => [])])
+      .then(([data, overview]) => {
+        setAnalytics(data);
+        setProjectOverviews(overview);
+      })
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load analytics"))
       .finally(() => setLoading(false));
   }, [router, currentUser]);
@@ -154,6 +191,98 @@ export default function DashboardPage() {
           </Card>
         </div>
       </section>
+
+      {projectOverviews.length > 0 && (
+        <section className="testpilot-section">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-medium text-[var(--muted)]">Project Stages</h2>
+            <Link href="/projects" className="text-xs font-medium text-[var(--accent-light)] hover:underline">
+              View all projects →
+            </Link>
+          </div>
+          <Card className="overflow-hidden p-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-secondary)]/50 px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setStageFilter("all")}
+                  className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                    stageFilter === "all"
+                      ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] text-[var(--brand-primary)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  All ({projectOverviews.length})
+                </button>
+                {PROJECT_WORKFLOW_STAGE_ORDER.map((stage) => {
+                  const count = stageCounts.get(stage) ?? 0;
+                  if (count === 0) return null;
+                  const active = stageFilter === stage;
+                  return (
+                    <button
+                      key={stage}
+                      type="button"
+                      onClick={() => setStageFilter(active ? "all" : stage)}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                        active
+                          ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] text-[var(--brand-primary)]"
+                          : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      <span>{PROJECT_WORKFLOW_STAGE_META[stage].label}</span>
+                      <span className="font-mono text-[10px] opacity-80">({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <label className="flex h-7 w-48 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2 text-xs text-[var(--muted-soft)] focus-within:border-[var(--brand-primary)]">
+                <IconSearch size={13} stroke={1.75} className="shrink-0" />
+                <input
+                  type="text"
+                  value={stageSearch}
+                  onChange={(e) => setStageSearch(e.target.value)}
+                  placeholder="Filter project…"
+                  aria-label="Filter projects by name or note"
+                  className="min-w-0 flex-1 bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--muted-soft)]"
+                />
+              </label>
+            </div>
+            {filteredProjectOverviews.length === 0 ? (
+              <div className="px-4 py-6 text-center text-xs text-[var(--muted)]">
+                No projects match the selected stage or search filter.
+              </div>
+            ) : (
+              <div className="max-h-[320px] overflow-y-auto grid grid-cols-1 divide-y divide-[var(--border-subtle)] md:grid-cols-2 md:divide-x">
+                {filteredProjectOverviews.map((proj) => (
+                  <Link
+                    key={proj.id}
+                    href={`/projects/${proj.id}/dashboard`}
+                    className="flex items-center justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--surface-secondary)]"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-[13px] font-medium text-[var(--foreground)]">{proj.name}</span>
+                        <span className="shrink-0 font-mono text-[10px] uppercase text-[var(--muted-soft)]">{proj.key}</span>
+                      </div>
+                      {proj.workflowStageNote ? (
+                        <p className="mt-0.5 truncate text-[11px] text-[var(--muted)]" title={proj.workflowStageNote}>
+                          {proj.workflowStageNote}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      <span className="font-mono text-[11px] text-[var(--muted)]">
+                        {proj.currentPassRate !== null ? `${proj.currentPassRate}%` : `${proj.testCaseCount} tc`}
+                      </span>
+                      <ProjectStageBadge stage={proj.workflowStage} mode={proj.workflowStageMode} note={proj.workflowStageNote} />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+        </section>
+      )}
 
       <section>
         <h2 className="mb-3 text-sm font-medium text-[var(--muted)]">Execution status</h2>

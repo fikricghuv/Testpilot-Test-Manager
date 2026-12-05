@@ -25,8 +25,13 @@ import {
   type NotionConnection,
   type TelegramIntegrationStatus,
   type ProjectIcon,
+  type ProjectWorkflowStage,
   type TestEnvironmentSetting,
 } from "@/lib/api";
+import {
+  PROJECT_WORKFLOW_STAGE_META,
+  PROJECT_WORKFLOW_STAGE_ORDER,
+} from "@/components/project/ProjectStageBadge";
 import { useTopBarSlots } from "@/components/TopBarSlots";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -132,6 +137,14 @@ export default function ProjectSettingsPage() {
     const val = parseProjectSettings(project.settings).enableAiEval;
     return typeof val === "boolean" ? val : true;
   });
+  const [workflowStageInput, setWorkflowStageInput] = useState<ProjectWorkflowStage | "auto">(() =>
+    project.workflowStageMode === "manual" && project.workflowStage
+      ? (project.workflowStage as ProjectWorkflowStage)
+      : "auto"
+  );
+  const [workflowStageNote, setWorkflowStageNote] = useState<string>(() =>
+    typeof project.workflowStageNote === "string" ? project.workflowStageNote : ""
+  );
   const [testRunEnvironments, setTestRunEnvironments] = useState<TestEnvironmentSetting[]>(() =>
     normalizeTestRunEnvironments(parseProjectSettings(project.settings).testRunEnvironments)
   );
@@ -259,7 +272,7 @@ export default function ProjectSettingsPage() {
   }
 
   function normalizeTestcaseIdPrefix(value: string): string {
-    return value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3);
+    return value.toUpperCase().replace(/[^A-Z0-9_-]/g, "");
   }
 
   const loadWorkspaceMembers = useCallback(async () => {
@@ -341,6 +354,8 @@ export default function ProjectSettingsPage() {
         description,
         settings: JSON.stringify(nextSettings),
         icon: { color: icon.color, glyph: icon.glyph?.trim() || null },
+        workflowStage: workflowStageInput === "auto" ? null : workflowStageInput,
+        workflowStageNote,
       });
       const refreshed = await refetchProject();
       // The workspace-level project list (TopBar's switcher) carries this project's name/icon too —
@@ -642,19 +657,51 @@ export default function ProjectSettingsPage() {
                   disabled={saving}
                 />
                 <Field>
-                  <FieldLabel>Test case ID prefix</FieldLabel>
+                  <FieldLabel>Test case ID infix</FieldLabel>
                   <Input
                     type="text"
                     value={testcaseIdPrefix}
-                    maxLength={3}
                     onChange={(e) => setTestcaseIdPrefix(normalizeTestcaseIdPrefix(e.target.value))}
                     placeholder="TC"
-                    className="max-w-32 font-mono uppercase"
+                    className="max-w-56 font-mono uppercase"
                   />
                   <p className="mt-1 text-xs text-[var(--muted)]">
-                    Max 3 letters or numbers. New test cases use this prefix, for example {testcaseIdPrefix || "TC"}-TC-1.
+                    New test cases use this infix, for example SMOKE-{testcaseIdPrefix || "TC"}-1.
                   </p>
                 </Field>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel>Project Workflow Stage</FieldLabel>
+                    <Select
+                      value={workflowStageInput}
+                      onChange={(e) => setWorkflowStageInput(e.target.value as ProjectWorkflowStage | "auto")}
+                      disabled={saving}
+                    >
+                      <option value="auto">
+                        Auto ({PROJECT_WORKFLOW_STAGE_META[(project.workflowStage as ProjectWorkflowStage) || "requirements"]?.label ?? "Requirements"})
+                      </option>
+                      {PROJECT_WORKFLOW_STAGE_ORDER.map((stage) => (
+                        <option key={stage} value={stage}>
+                          {PROJECT_WORKFLOW_STAGE_META[stage].label}
+                        </option>
+                      ))}
+                    </Select>
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      Auto detects progress from test cases, runs, and release readiness; or pick a manual stage for Lead visibility.
+                    </p>
+                  </Field>
+                  <Field>
+                    <FieldLabel>Stage Note (optional)</FieldLabel>
+                    <Input
+                      type="text"
+                      value={workflowStageNote}
+                      maxLength={160}
+                      onChange={(e) => setWorkflowStageNote(e.target.value)}
+                      placeholder="e.g. Menunggu jadwal UAT 12 Des"
+                      disabled={saving}
+                    />
+                  </Field>
+                </div>
                 <Field>
                   <FieldLabel>Optional Modules</FieldLabel>
                   <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/40 p-3">

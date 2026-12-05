@@ -13,7 +13,12 @@ import {
   IconSearch,
 } from "@tabler/icons-react";
 import { listProjectsOverview, createProject } from "@/lib/api";
-import type { ProjectIcon, ProjectOverview, ProjectSummary, ProjectType } from "@/lib/api";
+import type { ProjectIcon, ProjectOverview, ProjectSummary, ProjectType, ProjectWorkflowStage } from "@/lib/api";
+import {
+  PROJECT_WORKFLOW_STAGE_META,
+  PROJECT_WORKFLOW_STAGE_ORDER,
+  ProjectStageBadge,
+} from "@/components/project/ProjectStageBadge";
 import { getPageCache, setPageCache } from "@/lib/pageDataCache";
 import {
   Button,
@@ -315,6 +320,8 @@ function ProjectsToolbar({
   onViewModeChange,
   searchQuery,
   onSearchChange,
+  stageFilter,
+  onStageFilterChange,
   sortBy,
   onSortChange,
 }: {
@@ -322,6 +329,8 @@ function ProjectsToolbar({
   onViewModeChange: (v: "grid" | "list") => void;
   searchQuery: string;
   onSearchChange: (v: string) => void;
+  stageFilter: "all" | ProjectWorkflowStage;
+  onStageFilterChange: (stage: "all" | ProjectWorkflowStage) => void;
   sortBy: SortOption;
   onSortChange: (v: SortOption) => void;
 }) {
@@ -339,6 +348,19 @@ function ProjectsToolbar({
             className="min-w-0 flex-1 bg-transparent text-[var(--foreground)] outline-none focus-visible:outline-none placeholder:text-[var(--muted-soft)]"
           />
         </label>
+        <select
+          value={stageFilter}
+          onChange={(e) => onStageFilterChange(e.target.value as "all" | ProjectWorkflowStage)}
+          aria-label="Filter projects by workflow stage"
+          className="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
+        >
+          <option value="all">All stages</option>
+          {PROJECT_WORKFLOW_STAGE_ORDER.map((stage) => (
+            <option key={stage} value={stage}>
+              {PROJECT_WORKFLOW_STAGE_META[stage].label}
+            </option>
+          ))}
+        </select>
         <SortMenu sortBy={sortBy} onSortChange={onSortChange} />
       </div>
       <div className="flex items-center gap-0.5 rounded-[6px] bg-[var(--surface-secondary)] p-[3px]">
@@ -375,6 +397,7 @@ function ProjectsPageContent() {
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [searchQuery, setSearchQuery] = useState("");
+  const [stageFilter, setStageFilter] = useState<"all" | ProjectWorkflowStage>("all");
   const [sortBy, setSortBy] = useState<SortOption>("updated");
   const [createOpen, setCreateOpen] = useState(false);
   const [createName, setCreateName] = useState("");
@@ -550,13 +573,17 @@ function ProjectsPageContent() {
 
   const filteredProjects = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
-    const matched = !query
-      ? projects
-      : projects.filter((p) =>
-          [p.name, p.key, p.description ?? ""].some((field) => field.toLowerCase().includes(query))
-        );
+    const matched = projects.filter((p) => {
+      if (stageFilter !== "all" && (p.workflowStage ?? "requirements") !== stageFilter) {
+        return false;
+      }
+      if (!query) return true;
+      return [p.name, p.key, p.description ?? "", p.workflowStageNote ?? ""].some((field) =>
+        field.toLowerCase().includes(query)
+      );
+    });
     return sortProjects(matched, sortBy);
-  }, [projects, searchQuery, sortBy]);
+  }, [projects, searchQuery, stageFilter, sortBy]);
 
   if (loading) {
     return <PageLoader variant="screen" label="Loading projects…" />;
@@ -583,6 +610,8 @@ function ProjectsPageContent() {
             onViewModeChange={handleViewModeChange}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
+            stageFilter={stageFilter}
+            onStageFilterChange={setStageFilter}
             sortBy={sortBy}
             onSortChange={setSortBy}
           />
@@ -772,11 +801,20 @@ function ProjectsPageContent() {
                               {p.key}
                             </span>
                           </div>
-                          <StatusBadge status={p.status} pending={!p.statsLoaded} />
+                          {p.statsLoaded ? (
+                            <ProjectStageBadge stage={p.workflowStage} mode={p.workflowStageMode} note={p.workflowStageNote} />
+                          ) : (
+                            <StatusBadge status={p.status} pending />
+                          )}
                         </div>
                         <p className="line-clamp-2 text-[13px] leading-6 text-[var(--muted)]">
                           {p.description || "Add project context to guide test case planning and execution."}
                         </p>
+                        {p.workflowStageNote ? (
+                          <p className="mt-1 truncate text-xs text-[var(--muted-soft)]" title={p.workflowStageNote}>
+                            Stage note: {p.workflowStageNote}
+                          </p>
+                        ) : null}
                       </div>
 
                       <div className="border-b border-[var(--border-subtle)] p-5">
@@ -847,7 +885,11 @@ function ProjectsPageContent() {
                         </div>
                       </div>
                       <div>
-                        <StatusBadge status={p.status} pending={!p.statsLoaded} />
+                        {p.statsLoaded ? (
+                          <ProjectStageBadge stage={p.workflowStage} mode={p.workflowStageMode} note={p.workflowStageNote} />
+                        ) : (
+                          <StatusBadge status={p.status} pending />
+                        )}
                       </div>
                       <div className="text-center text-[13px] font-medium text-[var(--foreground)]">{p.statsLoaded ? p.testCaseCount : "—"}</div>
                       <div className="text-center text-[13px] font-medium text-[var(--foreground)]">{p.statsLoaded ? p.suiteCount : "—"}</div>

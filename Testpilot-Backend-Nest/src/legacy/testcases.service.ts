@@ -1003,7 +1003,9 @@ export class TestcasesService {
     if (!body.externalId) {
       await client.query("SELECT pg_advisory_xact_lock(hashtext($1)::bigint)", [`testcase-external-id:${projectId}`]);
     }
-    const externalId = body.externalId || (await this.legacy.nextExternalId(projectId, body.testcaseIdPrefix, client));
+    const externalId =
+      body.externalId ||
+      (await this.legacy.nextExternalId(projectId, body.testcaseIdPrefix, client, body.testcaseIdCategoryPrefix));
     const res = await client.query(
       `INSERT INTO testcases
        (project_id, suite_id, external_id, title, description, preconditions, postconditions, steps, test_data,
