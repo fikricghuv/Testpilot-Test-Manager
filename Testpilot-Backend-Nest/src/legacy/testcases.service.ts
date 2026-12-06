@@ -293,17 +293,42 @@ export class TestcasesService {
    * most-recently-updated order, which api/import-export.spec.ts pins — it gained only the id
    * tiebreaker, so a bulk update can no longer make two exports of the same data disagree.
    */
+  private static encodeTestcaseCursor(createdAt: string | Date, id: string): string {
+    const iso = createdAt instanceof Date ? createdAt.toISOString() : new Date(createdAt).toISOString();
+    return Buffer.from(JSON.stringify({ c: iso, id }), "utf8").toString("base64url");
+  }
+
+  private static decodeTestcaseCursor(raw: string): { createdAt: string; id: string } {
+    try {
+      const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+      if (
+        !parsed ||
+        typeof parsed.c !== "string" ||
+        Number.isNaN(Date.parse(parsed.c)) ||
+        typeof parsed.id !== "string" ||
+        !isUuid(parsed.id)
+      ) {
+        throw new Error("bad cursor shape");
+      }
+      return { createdAt: parsed.c, id: parsed.id };
+    } catch {
+      throw new BadRequestException({ error: "Invalid cursor" });
+    }
+  }
+
   async listTestCases(projectId: string, query: Body) {
     const limit = pageNumber(query.limit, 100, 0, 500);
     const offset = pageNumber(query.offset, 0, 0, Number.MAX_SAFE_INTEGER);
-    // Cacheable only when every filter dimension is absent — i.e. plain pagination through the whole
-    // (non-archived) repository, the shape a fresh page load and ordinary "next page" browsing both
-    // send. Checked against the raw query fields listTestCasesUncached itself branches on below, not
-    // a guessed subset — see Phase Set C's C2 for why includeArchived in particular had to be added
-    // here (it's a separate field from `status` that also widens the result set).
-    const cacheable = TestcasesService.isNoFilterTestcasesQuery(query);
+    const hasCursor = typeof query.cursor === "string" && query.cursor.trim().length > 0;
+    // Cacheable only when every filter dimension is absent and cursor is not used — i.e. plain
+    // offset pagination through the whole (non-archived) repository.
+    const cacheable = !hasCursor && TestcasesService.isNoFilterTestcasesQuery(query);
     if (cacheable) {
-      const cached = await this.testcasesListCache.get<{ rows: Body[]; total: number }>(projectId, limit, offset);
+      const cached = await this.testcasesListCache.get<{ rows: Body[]; total: number; hasMore?: boolean; nextCursor?: string | null }>(
+        projectId,
+        limit,
+        offset
+      );
       if (cached !== undefined) return cached;
     }
     const result = await this.listTestCasesUncached(projectId, query, limit, offset);
@@ -569,19 +594,15 @@ export class TestcasesService {
   private async listTestCasesUncached(projectId: string, query: Body, limit: number, offset: number) {
     await this.legacy.ensureTestcaseCommentsTable();
     const { filters, values, suiteSubtreeCteSql, customFieldJoinSql } = await this.buildTestcaseFilterFragments(projectId, query);
-    const where = filters.join(" AND ");
+    const cursorRaw = typeof query.cursor === "string" && query.cursor.trim() ? query.cursor.trim() : null;
+    if (cursorRaw !== null && query.sortBy) {
+      throw new BadRequestException({ error: "cursor pagination is only supported with default sort order" });
+    }
     const orderBySql = this.buildTestcaseOrderBySql(query);
-    values.push(limit, offset);
-    // Total comes back as a window function on the same statement rather than a second
-    // COUNT(*) query. This endpoint backs the repository table, the suite tree and the run
-    // picker, and against a managed Postgres the round trip costs far more than the scan does,
-    // so folding two trips into one roughly halves its latency. COUNT(*) OVER () is evaluated
-    // after WHERE and before LIMIT, so it still reports every matching row.
-    const res = await this.db.query(
-      `${suiteSubtreeCteSql}SELECT testcases.id, testcases.external_id, testcases.title, testcases.priority, testcases.type,
+    const selectCols = `${suiteSubtreeCteSql}SELECT testcases.id, testcases.external_id, testcases.title, testcases.priority, testcases.type,
               testcases.automation_status, testcases.automation_tags, testcases.status,
-              testcases.suite_id, testcases.owner_id, testcases.updated_at, testcases.jira_issue_key,
-              testcases.jira_url, testcases.linear_issue_key, testcases.linear_url,
+              testcases.suite_id, testcases.owner_id, testcases.updated_at, testcases.created_at AS _cursor_created_at,
+              testcases.jira_issue_key, testcases.jira_url, testcases.linear_issue_key, testcases.linear_url,
               testcases.notion_page_id, testcases.notion_url,
               testcases.severity, testcases.component, testcases.scenario_type, testcases.description,
               testcases.preconditions, testcases.test_data, testcases.steps, testcases.source_refs,
@@ -604,7 +625,49 @@ export class TestcasesService {
               ) AS manual_requirements,
               (SELECT COUNT(*)::int FROM testcase_comments tc_c WHERE tc_c.testcase_id = testcases.id AND tc_c.resolved = false) AS unresolved_comment_count,
               (SELECT COUNT(*)::int FROM testcase_comments tc_c WHERE tc_c.testcase_id = testcases.id) AS total_comment_count,
-              COUNT(*) OVER () AS total_count
+              COUNT(*) OVER () AS total_count`;
+
+    if (cursorRaw !== null) {
+      const decoded = TestcasesService.decodeTestcaseCursor(cursorRaw);
+      values.push(decoded.createdAt, decoded.id);
+      filters.push(`(testcases.created_at, testcases.id) > ($${values.length - 1}::timestamptz, $${values.length}::uuid)`);
+      const where = filters.join(" AND ");
+      values.push(limit + 1);
+      const res = await this.db.query(
+        `${selectCols} FROM testcases ${customFieldJoinSql} WHERE ${where}
+         ORDER BY ${orderBySql} LIMIT $${values.length}`,
+        values
+      );
+      const hasMore = res.rows.length > limit;
+      const slice = hasMore ? res.rows.slice(0, limit) : res.rows;
+      const last = slice[slice.length - 1];
+      const nextCursor =
+        hasMore && last && last._cursor_created_at && last.id
+          ? TestcasesService.encodeTestcaseCursor(last._cursor_created_at, last.id)
+          : null;
+      const total = Number(slice[0]?.total_count || 0);
+      return {
+        rows: slice.map((rawRow) => {
+          const row = { ...rawRow };
+          delete row.total_count;
+          delete row._cursor_created_at;
+          return toCamel(row);
+        }),
+        total,
+        hasMore,
+        nextCursor,
+      };
+    }
+
+    const where = filters.join(" AND ");
+    values.push(limit, offset);
+    // Total comes back as a window function on the same statement rather than a second
+    // COUNT(*) query. This endpoint backs the repository table, the suite tree and the run
+    // picker, and against a managed Postgres the round trip costs far more than the scan does,
+    // so folding two trips into one roughly halves its latency. COUNT(*) OVER () is evaluated
+    // after WHERE and before LIMIT, so it still reports every matching row.
+    const res = await this.db.query(
+      `${selectCols}
        FROM testcases ${customFieldJoinSql} WHERE ${where}
        ORDER BY ${orderBySql} LIMIT $${values.length - 1} OFFSET $${values.length}`,
       values
@@ -620,14 +683,23 @@ export class TestcasesService {
       );
       total = Number(counted.rows[0]?.n || 0);
     }
-    // total_count is transport for the header, not part of a test case.
+    const hasMore = offset + res.rows.length < total;
+    const last = res.rows[res.rows.length - 1];
+    const nextCursor =
+      !query.sortBy && hasMore && last && last._cursor_created_at && last.id
+        ? TestcasesService.encodeTestcaseCursor(last._cursor_created_at, last.id)
+        : null;
+    // total_count and _cursor_created_at are transport metadata, not part of a test case.
     return {
       rows: res.rows.map((rawRow) => {
         const row = { ...rawRow };
         delete row.total_count;
+        delete row._cursor_created_at;
         return toCamel(row);
       }),
       total,
+      hasMore,
+      nextCursor,
     };
   }
 

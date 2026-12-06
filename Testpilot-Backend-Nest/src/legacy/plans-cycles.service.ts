@@ -1055,17 +1055,57 @@ export class PlansCyclesService {
     return this.executions(cycleId, query);
   }
 
+  private static encodeExecutionCursor(position: number, createdAt: string | Date, cycleItemId: string): string {
+    const iso = createdAt instanceof Date ? createdAt.toISOString() : new Date(createdAt).toISOString();
+    return Buffer.from(JSON.stringify({ p: position, c: iso, id: cycleItemId }), "utf8").toString("base64url");
+  }
+
+  private static decodeExecutionCursor(raw: string): { position: number; createdAt: string; id: string } {
+    try {
+      const parsed = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+      if (
+        !parsed ||
+        typeof parsed.p !== "number" ||
+        !Number.isInteger(parsed.p) ||
+        typeof parsed.c !== "string" ||
+        Number.isNaN(Date.parse(parsed.c)) ||
+        typeof parsed.id !== "string" ||
+        !isUuid(parsed.id)
+      ) {
+        throw new Error("bad cursor shape");
+      }
+      return { position: parsed.p, createdAt: parsed.c, id: parsed.id };
+    } catch {
+      throw new BadRequestException({ error: "Invalid cursor" });
+    }
+  }
+
+  private static mapExecutionRow(row: Body): Body {
+    const copy = { ...row };
+    delete copy._cursor_position;
+    delete copy._cursor_created_at;
+    return toCamel(copy);
+  }
+
   /**
    * The rows themselves, without a caller check.
    *
-   * When pagination params (`page`, `limit`, `offset`, or `paginated=true`) are supplied, returns
-   * `{ list, total, page, limit, totalPages }` with SQL LIMIT/OFFSET. Otherwise returns the full
-   * `ExecutionItem[]` array for backwards compatibility with exports and existing callers.
+   * Supports keyset pagination via `cursor` (recommended for large runs, O(1) seek with no OFFSET)
+   * and offset pagination via `page`/`limit`/`offset`/`paginated=true`. When none are supplied,
+   * returns the full `ExecutionItem[]` array for backwards compatibility with exports and existing callers.
    */
   async executions(cycleId: string): Promise<Body[]>;
-  async executions(cycleId: string, query: Body): Promise<Body[] | { list: Body[]; total: number; page: number; limit: number; totalPages: number }>;
-  async executions(cycleId: string, query: Body = {}): Promise<Body[] | { list: Body[]; total: number; page: number; limit: number; totalPages: number }> {
+  async executions(
+    cycleId: string,
+    query: Body
+  ): Promise<Body[] | { list: Body[]; total?: number; page?: number; limit: number; totalPages?: number; hasMore: boolean; nextCursor: string | null }>;
+  async executions(
+    cycleId: string,
+    query: Body = {}
+  ): Promise<Body[] | { list: Body[]; total?: number; page?: number; limit: number; totalPages?: number; hasMore: boolean; nextCursor: string | null }> {
+    const cursorRaw = typeof query.cursor === "string" && query.cursor.trim() ? query.cursor.trim() : null;
     const isPaginated =
+      cursorRaw !== null ||
       query.page !== undefined ||
       query.limit !== undefined ||
       query.offset !== undefined ||
@@ -1086,10 +1126,10 @@ export class PlansCyclesService {
       );
     }
 
-    const whereSql = whereParts.join(" AND ");
-    const baseSelect = `SELECT e.id, e.status, e.assignee_id, e.actual_result, e.executed_at, e.defect_key, e.defect_url,
+    const baseSelectCols = `SELECT e.id, e.status, e.assignee_id, e.actual_result, e.executed_at, e.defect_key, e.defect_url,
               e.duration_ms, e.retry_count, e.error_message, e.error_stack, e.reported_by, e.step_results, e.history,
               ci.id AS cycle_item_id, ci.testcase_id, ci.snapshot_title,
+              ci.position AS _cursor_position, ci.created_at AS _cursor_created_at,
               COALESCE(NULLIF(ci.snapshot_title, ''), NULLIF(t.title, ''), 'Untitled test case') AS title,
               COALESCE(ci.snapshot_external_id, t.external_id) AS external_id,
               COALESCE(ci.snapshot_priority, t.priority) AS priority,
@@ -1108,16 +1148,47 @@ export class PlansCyclesService {
        LEFT JOIN LATERAL (
          SELECT COUNT(*) AS count FROM attachments a
           WHERE a.entity_type = 'execution' AND a.entity_id = e.id AND a.deleted_at IS NULL
-       ) ev ON true
-       WHERE ${whereSql}
-       ORDER BY ci.position, ci.created_at`;
+       ) ev ON true`;
 
     if (!isPaginated) {
-      const res = await this.db.query(baseSelect, values);
-      return res.rows.map(toCamel);
+      const res = await this.db.query(
+        `${baseSelectCols} WHERE ${whereParts.join(" AND ")} ORDER BY ci.position ASC, ci.created_at ASC, ci.id ASC`,
+        values
+      );
+      return res.rows.map(PlansCyclesService.mapExecutionRow);
     }
 
     const limit = pageNumber(query.limit, PlansCyclesService.EXECUTIONS_DEFAULT_LIMIT, 1, PlansCyclesService.EXECUTIONS_MAX_LIMIT);
+
+    // Keyset pagination path: O(1) seek using idx_cycle_items_cycle_order_active, no OFFSET, no COUNT(*).
+    if (cursorRaw !== null) {
+      const decoded = PlansCyclesService.decodeExecutionCursor(cursorRaw);
+      const keysetWhere = [...whereParts];
+      values.push(decoded.position, decoded.createdAt, decoded.id);
+      keysetWhere.push(
+        `(ci.position, ci.created_at, ci.id) > ($${values.length - 2}::int, $${values.length - 1}::timestamptz, $${values.length}::uuid)`
+      );
+      values.push(limit + 1);
+      const res = await this.db.query(
+        `${baseSelectCols} WHERE ${keysetWhere.join(" AND ")} ORDER BY ci.position ASC, ci.created_at ASC, ci.id ASC LIMIT $${values.length}`,
+        values
+      );
+      const hasMore = res.rows.length > limit;
+      const slice = hasMore ? res.rows.slice(0, limit) : res.rows;
+      const last = slice[slice.length - 1];
+      const nextCursor =
+        hasMore && last && last._cursor_created_at && last.cycle_item_id
+          ? PlansCyclesService.encodeExecutionCursor(Number(last._cursor_position ?? 0), last._cursor_created_at, last.cycle_item_id)
+          : null;
+      return {
+        list: slice.map(PlansCyclesService.mapExecutionRow),
+        limit,
+        hasMore,
+        nextCursor,
+      };
+    }
+
+    const whereSql = whereParts.join(" AND ");
     const page = pageNumber(query.page, 1, 1, 1_000_000);
     const offset = query.offset !== undefined ? Math.max(0, Math.floor(Number(query.offset) || 0)) : (page - 1) * limit;
 
@@ -1132,16 +1203,24 @@ export class PlansCyclesService {
 
     const pagedValues = [...values, limit, offset];
     const res = await this.db.query(
-      `${baseSelect} LIMIT $${pagedValues.length - 1} OFFSET $${pagedValues.length}`,
+      `${baseSelectCols} WHERE ${whereSql} ORDER BY ci.position ASC, ci.created_at ASC, ci.id ASC LIMIT $${pagedValues.length - 1} OFFSET $${pagedValues.length}`,
       pagedValues
     );
+    const hasMore = offset + res.rows.length < total;
+    const last = res.rows[res.rows.length - 1];
+    const nextCursor =
+      hasMore && last && last._cursor_created_at && last.cycle_item_id
+        ? PlansCyclesService.encodeExecutionCursor(Number(last._cursor_position ?? 0), last._cursor_created_at, last.cycle_item_id)
+        : null;
 
     return {
-      list: res.rows.map(toCamel),
+      list: res.rows.map(PlansCyclesService.mapExecutionRow),
       total,
       page,
       limit,
-      totalPages: Math.max(1, Math.ceil(total / limit))
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      hasMore,
+      nextCursor,
     };
   }
 

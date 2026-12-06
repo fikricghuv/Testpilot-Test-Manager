@@ -406,7 +406,7 @@ function Pagination({
             <button
               key={p}
               onClick={() => onPageChange(p)}
-              className={`min-w-[28px] h-7 rounded text-xs font-medium transition-colors ${
+              className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-[28px] sm:h-7 rounded text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
                 p === page
                   ? "bg-[var(--brand-primary)] text-white"
                   : "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)]"

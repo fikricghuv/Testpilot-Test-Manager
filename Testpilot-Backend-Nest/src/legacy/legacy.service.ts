@@ -1557,7 +1557,10 @@ export class LegacyService implements OnModuleInit {
   }
 
   async executions(cycleId: string): Promise<Body[]>;
-  async executions(cycleId: string, query: Body): Promise<Body[] | { list: Body[]; total: number; page: number; limit: number; totalPages: number }>;
+  async executions(
+    cycleId: string,
+    query: Body
+  ): Promise<Body[] | { list: Body[]; total?: number; page?: number; limit: number; totalPages?: number; hasMore: boolean; nextCursor: string | null }>;
   async executions(cycleId: string, query?: Body) {
     return this.plansCyclesService.executions(cycleId, query ?? {});
   }

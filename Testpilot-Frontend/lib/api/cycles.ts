@@ -246,10 +246,12 @@ const EXECUTIONS_PAGE_SIZE = 500;
 
 export interface ExecutionPage {
   list: ExecutionItem[];
-  total: number;
-  page: number;
+  total?: number;
+  page?: number;
   limit: number;
-  totalPages: number;
+  totalPages?: number;
+  hasMore?: boolean;
+  nextCursor?: string | null;
 }
 
 export async function addTestCasesToRun(
@@ -302,25 +304,64 @@ export async function createCycleFromPlan(projectId: string, data: { planId: str
 
 export async function listCycleExecutionsPage(
   cycleId: string,
-  params: { page?: number; limit?: number; status?: string; search?: string } = {}
+  params: { page?: number; limit?: number; cursor?: string; status?: string; search?: string } = {}
 ): Promise<ExecutionPage> {
   const sp = new URLSearchParams();
-  sp.set("page", String(params.page ?? 1));
+  if (params.cursor) sp.set("cursor", params.cursor);
+  else if (params.page !== undefined) sp.set("page", String(params.page));
   sp.set("limit", String(params.limit ?? EXECUTIONS_PAGE_SIZE));
   if (params.status) sp.set("status", params.status);
   if (params.search) sp.set("search", params.search);
   return api<ExecutionPage>(`/api/cycles/${cycleId}/executions?${sp.toString()}`);
 }
 
-export async function listCycleExecutions(cycleId: string): Promise<ExecutionItem[]> {
-  const first = await listCycleExecutionsPage(cycleId, { page: 1, limit: EXECUTIONS_PAGE_SIZE });
-  if (first.totalPages <= 1) return first.list;
-  const rest = await Promise.all(
-    Array.from({ length: first.totalPages - 1 }, (_, idx) =>
-      listCycleExecutionsPage(cycleId, { page: idx + 2, limit: EXECUTIONS_PAGE_SIZE })
-    )
-  );
-  return [first, ...rest].flatMap((p) => p.list);
+export async function listCycleExecutions(
+  cycleId: string,
+  options?: {
+    onPage?: (accumulated: ExecutionItem[], hasMore: boolean) => void;
+    signal?: AbortSignal;
+  }
+): Promise<ExecutionItem[]> {
+  const all: ExecutionItem[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 200; i++) {
+    if (options?.signal?.aborted) break;
+    const page = await listCycleExecutionsPage(
+      cycleId,
+      cursor ? { cursor, limit: EXECUTIONS_PAGE_SIZE } : { page: 1, limit: EXECUTIONS_PAGE_SIZE }
+    );
+    if (options?.signal?.aborted) break;
+    all.push(...page.list);
+    const more = Boolean(page.hasMore && page.nextCursor);
+    options?.onPage?.([...all], more);
+    if (more && page.nextCursor) {
+      cursor = page.nextCursor;
+      continue;
+    }
+    break;
+  }
+  return all;
+}
+
+export async function findCycleExecution(
+  cycleId: string,
+  executionId: string
+): Promise<ExecutionItem | undefined> {
+  let cursor: string | undefined;
+  for (let i = 0; i < 200; i++) {
+    const page = await listCycleExecutionsPage(
+      cycleId,
+      cursor ? { cursor, limit: EXECUTIONS_PAGE_SIZE } : { page: 1, limit: EXECUTIONS_PAGE_SIZE }
+    );
+    const match = page.list.find((item) => item.id === executionId);
+    if (match) return match;
+    if (page.hasMore && page.nextCursor) {
+      cursor = page.nextCursor;
+      continue;
+    }
+    break;
+  }
+  return undefined;
 }
 
 export async function updateExecution(cycleId: string, executionId: string, data: { status?: string; assigneeId?: string | null; actualResult?: string; defectKey?: string; defectUrl?: string }): Promise<void> {

@@ -1845,7 +1845,7 @@ function KnowledgeBasePageInner() {
                   <select
                     value={pageSize}
                     onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-                    className="h-7 rounded-[5px] border border-[var(--border)] bg-[var(--background)] px-2 text-[12px] text-[var(--ink-600)] outline-none"
+                    className="min-h-[44px] sm:min-h-0 sm:h-7 rounded-[5px] border border-[var(--border)] bg-[var(--background)] px-2 text-[12px] text-[var(--ink-600)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                   >
                     {PAGE_SIZE_OPTIONS.map((n) => (
                       <option key={n} value={n}>{n} / page</option>

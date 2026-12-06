@@ -93,4 +93,36 @@ describe("PlansCyclesService scalability", () => {
     expect(insert?.sql).toContain("t.priority = $");
     expect(insert?.sql).toContain("t.title ILIKE $");
   });
+
+  it("uses keyset pagination without OFFSET or COUNT(*) when cursor is passed to executionsForUser", async () => {
+    const { svc, db, queries } = createHarness();
+    db.query.mockImplementation(async (sql: string, params: unknown[] = []) => {
+      queries.push({ sql, params });
+      if (sql.includes("SELECT c.project_id FROM cycles c")) {
+        return { rows: [{ project_id: PROJECT_ID }] };
+      }
+      return {
+        rows: [
+          { id: "exec-1", cycle_item_id: makeUuid(1), _cursor_position: 1, _cursor_created_at: "2026-01-01T00:00:00.000Z", status: "Passed", title: "A" },
+          { id: "exec-2", cycle_item_id: makeUuid(2), _cursor_position: 2, _cursor_created_at: "2026-01-01T00:01:00.000Z", status: "Failed", title: "B" },
+          { id: "exec-3", cycle_item_id: makeUuid(3), _cursor_position: 3, _cursor_created_at: "2026-01-01T00:02:00.000Z", status: "Untested", title: "C" },
+        ],
+      };
+    });
+    const cursor = Buffer.from(JSON.stringify({ p: 0, c: "2025-12-31T00:00:00.000Z", id: makeUuid(0) }), "utf8").toString("base64url");
+    const res = await svc.executionsForUser(CYCLE_ID, "user-1", { cursor, limit: "2" }) as {
+      list: unknown[];
+      hasMore: boolean;
+      nextCursor: string | null;
+      limit: number;
+    };
+    expect(res.list).toHaveLength(2);
+    expect(res.limit).toBe(2);
+    expect(res.hasMore).toBe(true);
+    expect(typeof res.nextCursor).toBe("string");
+    const dataQuery = queries.find((q) => q.sql.includes("FROM cycle_items ci"));
+    expect(dataQuery?.sql).toContain("(ci.position, ci.created_at, ci.id) >");
+    expect(dataQuery?.sql).not.toContain("OFFSET");
+    expect(queries.some((q) => q.sql.includes("COUNT(*)::int AS total"))).toBe(false);
+  });
 });

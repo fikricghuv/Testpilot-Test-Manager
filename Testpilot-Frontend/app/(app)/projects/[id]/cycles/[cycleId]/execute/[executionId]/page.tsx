@@ -5,7 +5,7 @@ import { useParams } from "@/lib/routeParams";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  listCycleExecutions,
+  findCycleExecution,
   updateExecution,
   listBugs,
   removeBugLink,
@@ -74,6 +74,8 @@ export default function ExecutionDetailPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const draftKey = `tp_exec_draft_${executionId}`;
   /* Bug Key / Bug Title shown for a Failed execution — read from the real bug(s) filed via "Log
      bug" (bugs/bug_links), not the old free-text defectKey/defectUrl columns on the execution row.
      An execution can have more than one bug linked to it, so this is every bug linked to THIS
@@ -146,20 +148,72 @@ export default function ExecutionDetailPage() {
       router.replace("/login");
       return;
     }
-    listCycleExecutions(cycleId)
-      .then((list) => {
-        const e = list.find((x) => x.id === executionId);
+    findCycleExecution(cycleId, executionId)
+      .then((e) => {
         if (e) {
           setExecution(e);
-          setStatus(e.status || "Untested");
-          setActualResult(e.actualResult || "");
-          setAssigneeId(e.assigneeId || "");
+          const serverStatus = e.status || "Untested";
+          const serverActual = e.actualResult || "";
+          const serverAssignee = e.assigneeId || "";
+          try {
+            const rawDraft = sessionStorage.getItem(draftKey);
+            if (rawDraft) {
+              const parsed = JSON.parse(rawDraft) as { status?: string; actualResult?: string; assigneeId?: string };
+              const hasDiff =
+                (parsed.status !== undefined && parsed.status !== serverStatus) ||
+                (parsed.actualResult !== undefined && parsed.actualResult !== serverActual) ||
+                (parsed.assigneeId !== undefined && parsed.assigneeId !== serverAssignee);
+              if (hasDiff) {
+                setStatus(parsed.status ?? serverStatus);
+                setActualResult(parsed.actualResult ?? serverActual);
+                setAssigneeId(parsed.assigneeId ?? serverAssignee);
+                setDraftRestored(true);
+                loadLinkedBugs(e);
+                return;
+              }
+            }
+          } catch {
+            // Ignore malformed storage
+          }
+          setStatus(serverStatus);
+          setActualResult(serverActual);
+          setAssigneeId(serverAssignee);
           loadLinkedBugs(e);
         }
       })
       .catch(() => router.replace("/projects"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cycleId, executionId, projectId, router, currentUser]);
+
+  const isDirty = Boolean(
+    execution &&
+      (status !== (execution.status || "Untested") ||
+        actualResult !== (execution.actualResult || "") ||
+        assigneeId !== (execution.assigneeId || ""))
+  );
+
+  useEffect(() => {
+    if (!execution) return;
+    try {
+      if (isDirty) {
+        sessionStorage.setItem(draftKey, JSON.stringify({ status, actualResult, assigneeId }));
+      } else {
+        sessionStorage.removeItem(draftKey);
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [execution, isDirty, draftKey, status, actualResult, assigneeId]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (ev: BeforeUnloadEvent) => {
+      ev.preventDefault();
+      ev.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
 
   // "Saved" describes the values as stored, so any further edit retires it. Save itself leaves the
   // three values unchanged, so it does not trip this.
@@ -187,6 +241,12 @@ export default function ExecutionDetailPage() {
       setExecution((prev) =>
         prev ? { ...prev, status, actualResult, assigneeId: assigneeId || null } : prev
       );
+      setDraftRestored(false);
+      try {
+        sessionStorage.removeItem(draftKey);
+      } catch {
+        // Ignore
+      }
       setSaved(true);
     } catch (err) {
       setSaveError(err instanceof Error && err.message ? err.message : "Couldn't save this result.");
@@ -325,9 +385,38 @@ export default function ExecutionDetailPage() {
             <Textarea
               value={actualResult}
               onChange={(e) => setActualResult(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !saving) {
+                  e.preventDefault();
+                  void handleSave(e as unknown as React.FormEvent);
+                }
+              }}
               rows={4}
-              placeholder="Describe what actually happened…"
+              placeholder="Describe what actually happened… (Ctrl/Cmd + Enter to save)"
             />
+            {draftRestored && isDirty && (
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-md border border-[var(--warning-border)] bg-[var(--warning-soft)] px-3 py-1.5 text-xs text-[var(--warning-foreground)]">
+                <span>Unsaved draft restored from your previous session.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!execution) return;
+                    setStatus(execution.status || "Untested");
+                    setActualResult(execution.actualResult || "");
+                    setAssigneeId(execution.assigneeId || "");
+                    setDraftRestored(false);
+                    try {
+                      sessionStorage.removeItem(draftKey);
+                    } catch {
+                      // Ignore
+                    }
+                  }}
+                  className="font-semibold underline hover:opacity-80"
+                >
+                  Discard draft
+                </button>
+              </div>
+            )}
           </div>
 
           {/*

@@ -113,7 +113,7 @@ async function bootstrap() {
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "Accept", "Accept-Language", "X-Request-Id"],
-    exposedHeaders: ["X-Total-Count"],
+    exposedHeaders: ["X-Total-Count", "X-Next-Cursor", "X-Has-More"],
     maxAge: 86400
   });
 

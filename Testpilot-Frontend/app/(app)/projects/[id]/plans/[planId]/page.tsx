@@ -799,14 +799,14 @@ export default function PlanDetailPage() {
                               <Link
                                 href={`/projects/${projectId}/cycles/${run.id}`}
                                 title="View run"
-                                className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-colors hover:bg-[var(--ink-100)] hover:text-[var(--foreground)]"
+                                className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-colors hover:bg-[var(--ink-100)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                               >
                                 <IconArrowRight size={15} stroke={1.75} />
                               </Link>
                               <button
                                 onClick={() => handleDissociate(run.id)}
                                 title="Unlink from plan"
-                                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-colors hover:bg-[var(--status-fail-fill)] hover:text-[var(--error-foreground)]"
+                                className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 cursor-pointer items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-colors hover:bg-[var(--status-fail-fill)] hover:text-[var(--error-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                               >
                                 <IconX size={15} stroke={1.75} />
                               </button>

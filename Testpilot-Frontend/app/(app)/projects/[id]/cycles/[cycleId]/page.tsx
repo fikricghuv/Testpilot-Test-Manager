@@ -535,17 +535,27 @@ export default function TestRunDetailPage() {
   const [shareToggling, setShareToggling] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [loadingMoreExecutions, setLoadingMoreExecutions] = useState(false);
+  const [focusedExecId, setFocusedExecId] = useState<string | null>(null);
 
   const load = useCallback(() => {
+    setLoadingMoreExecutions(false);
     Promise.all([
       getTestRun(cycleId),
-      listCycleExecutions(cycleId),
+      listCycleExecutions(cycleId, {
+        onPage: (partial, more) => {
+          setExecutions(partial);
+          setLoadingMoreExecutions(more);
+          setLoading(false);
+        },
+      }),
       getCycleScriptRuns(projectId, cycleId).catch(() => ({ runs: [], runnableTestcaseIds: [] })),
       listBugs(projectId, { cycleId }).catch(() => [] as BugItem[]),
     ])
       .then(([r, e, sr, bugs]) => {
         setRun(r);
         setExecutions(e);
+        setLoadingMoreExecutions(false);
         setScriptRuns(sr.runs ?? []);
         setRunnableTestcaseIds(sr.runnableTestcaseIds ?? []);
         setCycleBugs(bugs);
@@ -553,7 +563,10 @@ export default function TestRunDetailPage() {
         setShareToken(r.shareToken ?? null);
       })
       .catch(() => router.replace(`/projects/${projectId}/cycles`))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        setLoadingMoreExecutions(false);
+        setLoading(false);
+      });
   }, [cycleId, projectId, router]);
 
   // Auto-poll while Playwright script runs in this cycle are queued or running.
@@ -1228,6 +1241,53 @@ export default function TestRunDetailPage() {
   const pageCount = Math.max(1, Math.ceil(filteredExecutions.length / PAGE_SIZE));
   const pagedExecutions = filteredExecutions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
+  useEffect(() => {
+    if (run?.status !== "In Progress" || runViewMode !== "table" || pagedExecutions.length === 0) return;
+    const shortcutStatusMap: Record<string, string> = {
+      p: "Passed",
+      f: "Failed",
+      b: "Blocked",
+      s: "Skipped",
+      r: "Retest",
+    };
+    function onKeyDown(ev: KeyboardEvent) {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const target = ev.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+      if (document.querySelector('[role="dialog"]')) return;
+
+      const key = ev.key.toLowerCase();
+      if (key === "j" || ev.key === "ArrowDown") {
+        ev.preventDefault();
+        const idx = pagedExecutions.findIndex((item) => item.id === focusedExecId);
+        const next = idx < 0 ? pagedExecutions[0] : pagedExecutions[Math.min(pagedExecutions.length - 1, idx + 1)];
+        if (next) setFocusedExecId(next.id);
+        return;
+      }
+      if (key === "k" || ev.key === "ArrowUp") {
+        ev.preventDefault();
+        const idx = pagedExecutions.findIndex((item) => item.id === focusedExecId);
+        const prev = idx <= 0 ? pagedExecutions[0] : pagedExecutions[idx - 1];
+        if (prev) setFocusedExecId(prev.id);
+        return;
+      }
+      const active = pagedExecutions.find((item) => item.id === focusedExecId);
+      if (!active) return;
+      if (key in shortcutStatusMap) {
+        ev.preventDefault();
+        void handleStatusChange(active.id, shortcutStatusMap[key]);
+        return;
+      }
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        openExecutionPanel(active);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
 
   if (loading || !run) {
     return <PageLoader variant="screen" />;
@@ -1284,7 +1344,7 @@ export default function TestRunDetailPage() {
                     value={reportFormat}
                     onChange={(e) => setReportFormat(e.target.value as CycleReportFormat | "csv")}
                     aria-label="Report format"
-                    className="h-8 bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
+                    className="h-8 bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                   >
                     <option value="pdf">PDF Report (.pdf)</option>
                     <option value="html">HTML Report (.html)</option>
@@ -1320,7 +1380,7 @@ export default function TestRunDetailPage() {
                     value={automationBrowser}
                     onChange={(e) => setAutomationBrowser(e.target.value as TestScriptBrowser)}
                     aria-label="Automation browser"
-                    className="h-8 bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
+                    className="h-8 bg-transparent px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                   >
                     <option value="chromium">Chromium</option>
                     <option value="firefox">Firefox</option>
@@ -1748,8 +1808,15 @@ export default function TestRunDetailPage() {
                 <tbody className="divide-y divide-[var(--border-subtle)]">
                   {pagedExecutions.map((e) => {
                     const assigneeName = e.assigneeId ? memberNames[e.assigneeId] : null;
+                    const isRowFocused = isInProgress && focusedExecId === e.id;
                     return (
-                      <tr key={e.id} className="group hover:bg-[var(--surface-secondary)]">
+                      <tr
+                        key={e.id}
+                        onClick={() => setFocusedExecId(e.id)}
+                        className={`group hover:bg-[var(--surface-secondary)] ${
+                          isRowFocused ? "bg-[var(--surface-secondary)]/60 ring-1 ring-inset ring-[var(--brand-primary)]/40" : ""
+                        }`}
+                      >
                         {!isCompleted && (
                           <td className="px-3 py-3">
                             <input
@@ -1787,19 +1854,21 @@ export default function TestRunDetailPage() {
                         </td>
                         <td className="px-5 py-3">
                           <div className="flex items-center justify-end gap-2">
-                            <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                            <div className="flex gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                               <Link
                                 href={`/projects/${projectId}/cycles/${cycleId}/execute/${e.id}`}
                                 title="Open full page"
-                                className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--muted-soft)] hover:bg-[var(--surface-tertiary)] hover:text-[var(--foreground)]"
+                                aria-label="Open full page"
+                                className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-6 sm:w-6 items-center justify-center rounded-[6px] text-[var(--muted-soft)] hover:bg-[var(--surface-tertiary)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                               >
                                 <IconArrowRight size={13} />
                               </Link>
                               <button
                                 type="button"
                                 title="Log bug"
+                                aria-label="Log bug"
                                 onClick={() => openBugDialogFor(e)}
-                                className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--muted-soft)] hover:bg-[var(--error-soft)] hover:text-[var(--error-foreground)]"
+                                className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-6 sm:w-6 items-center justify-center rounded-[6px] text-[var(--muted-soft)] hover:bg-[var(--error-soft)] hover:text-[var(--error-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                               >
                                 <IconBug size={13} />
                               </button>
@@ -1807,8 +1876,9 @@ export default function TestRunDetailPage() {
                                 <button
                                   type="button"
                                   title="Remove from test run"
+                                  aria-label="Remove from test run"
                                   onClick={() => handleRemoveCase(e.testcaseId)}
-                                  className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--muted-soft)] hover:bg-[var(--error-soft)] hover:text-[var(--error-foreground)]"
+                                  className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-6 sm:w-6 items-center justify-center rounded-[6px] text-[var(--muted-soft)] hover:bg-[var(--error-soft)] hover:text-[var(--error-foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                                 >
                                   <IconTrash size={13} />
                                 </button>
@@ -1819,7 +1889,7 @@ export default function TestRunDetailPage() {
                                 <select
                                   value={e.status}
                                   onChange={(ev) => handleStatusChange(e.id, ev.target.value)}
-                                  className={`h-7 cursor-pointer rounded-[6px] border px-2 text-[11.5px] font-medium outline-none ${
+                                  className={`min-h-[44px] sm:min-h-0 sm:h-7 cursor-pointer rounded-[6px] border px-2 text-[11.5px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
                                     statusSaving === e.id ? "opacity-60" : ""
                                   }`}
                                   style={execSelectStyle(e.status)}
@@ -1893,7 +1963,18 @@ export default function TestRunDetailPage() {
               <span className="text-[12px] text-[var(--muted-soft)]">
                 Showing {filteredExecutions.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, filteredExecutions.length)} of{" "}
                 {filteredExecutions.length} cases
+                {loadingMoreExecutions && " (loading more…)"}
               </span>
+              {isInProgress && runViewMode === "table" && pagedExecutions.length > 0 && (
+                <span className="hidden text-[11px] text-[var(--muted)] lg:inline">
+                  Shortcuts: <kbd className="rounded border border-[var(--border)] px-1">J</kbd>/<kbd className="rounded border border-[var(--border)] px-1">K</kbd> navigate ·{" "}
+                  <kbd className="rounded border border-[var(--border)] px-1">P</kbd> Pass ·{" "}
+                  <kbd className="rounded border border-[var(--border)] px-1">F</kbd> Fail ·{" "}
+                  <kbd className="rounded border border-[var(--border)] px-1">B</kbd> Block ·{" "}
+                  <kbd className="rounded border border-[var(--border)] px-1">R</kbd> Retest ·{" "}
+                  <kbd className="rounded border border-[var(--border)] px-1">Enter</kbd> details
+                </span>
+              )}
               {pageCount > 1 && (
                 <div className="flex items-center gap-2">
                   <button
@@ -1901,7 +1982,7 @@ export default function TestRunDetailPage() {
                     aria-label="Previous page"
                     disabled={page <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-secondary)] disabled:opacity-40"
+                    className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] disabled:opacity-40"
                   >
                     <IconChevronLeft size={13} />
                   </button>
@@ -1913,7 +1994,7 @@ export default function TestRunDetailPage() {
                     aria-label="Next page"
                     disabled={page >= pageCount}
                     onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
-                    className="flex h-7 w-7 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-secondary)] disabled:opacity-40"
+                    className="flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] hover:bg-[var(--surface-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] disabled:opacity-40"
                   >
                     <IconChevronRight size={13} />
                   </button>

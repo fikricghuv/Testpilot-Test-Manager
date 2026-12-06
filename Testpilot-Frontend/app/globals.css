@@ -25,9 +25,10 @@
   --brand-surface: #ffffff;
   --brand-border: #e2e8f0;
 
-  /* Signature TestPilot Yellow/Amber accent — high-value highlights */
-  --yellow: #f59e0b;
-  --brand-highlight: #f59e0b;
+  /* Signature TestPilot Yellow/Amber accent — high-value highlights (WCAG AA on light & dark) */
+  --yellow: #b45309;
+  --brand-highlight: #b45309;
+  --brand-highlight-foreground: #ffffff;
   --brand-highlight-soft: #fef3c7;
 
   /* AI Accent tokens — refined neutral ink with amber highlight */
@@ -43,7 +44,7 @@
   --ink-800: #0f172a;
   --ink-600: #334155;
   --ink-400: #64748b;
-  --ink-300: #94a3b8;
+  --ink-300: #64748b;
   --ink-200: #e2e8f0;
   --ink-100: #f1f5f9;
   --ink-50: #f8fafc;
@@ -70,8 +71,8 @@
 
   /* ── Foreground / text ───────────────────────────────────────────── */
   --foreground: #09090b;
-  --muted: #64748b;
-  --muted-soft: #64748b;
+  --muted: #475569;
+  --muted-soft: #475569;
   --border: #e2e8f0;
   --border-subtle: #f1f5f9;
   --border-strong: #cbd5e1;
@@ -217,7 +218,7 @@
   --ink-800: #fafafa;
   --ink-600: #e4e4e7;
   --ink-400: #a1a1aa;
-  --ink-300: #71717a;
+  --ink-300: #9ca3af;
   --ink-200: #27272a;
   --ink-100: #18181b;
   --ink-50: #09090b;

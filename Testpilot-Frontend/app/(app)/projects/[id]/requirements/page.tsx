@@ -809,7 +809,7 @@ export default function RequirementsPage() {
                 value={historicalRemoteId ?? ""}
                 onChange={(e) => { setPage(0); setHistoricalRemoteId(e.target.value || null); }}
                 title="Tickets are never deleted when a mapping changes — switch here to browse a previously linked source."
-                className="h-9 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--foreground)] outline-none"
+                className="h-9 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
               >
                 <option value="">Current source</option>
                 {sourceHistory.map((h) => (
@@ -926,7 +926,7 @@ export default function RequirementsPage() {
             <select
               value={typeFilter}
               onChange={(e) => { setPage(0); setTypeFilter(e.target.value); }}
-              className="h-9 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--foreground)] outline-none"
+              className="h-9 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
             >
               <option value="">All types</option>
               {stats.types.map((t) => (
@@ -936,7 +936,7 @@ export default function RequirementsPage() {
             <select
               value={statusFilter}
               onChange={(e) => { setPage(0); setStatusFilter(e.target.value); }}
-              className="h-9 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--foreground)] outline-none"
+              className="h-9 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
             >
               <option value="">All statuses</option>
               {stats.statuses.map((s) => (
@@ -946,7 +946,7 @@ export default function RequirementsPage() {
             <select
               value={coverageFilter}
               onChange={(e) => { setPage(0); setCoverageFilter(e.target.value as "" | "covered" | "uncovered"); }}
-              className="h-9 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--foreground)] outline-none"
+              className="h-9 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--foreground)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
             >
               <option value="">Coverage: All</option>
               <option value="covered">Covered</option>

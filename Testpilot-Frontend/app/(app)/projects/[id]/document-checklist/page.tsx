@@ -734,7 +734,7 @@ export default function DocumentChecklistPage() {
                           onChange={(e) =>
                             void handleQuickMandatoryChange(item, e.target.value === "mandatory")
                           }
-                          className={`h-7 cursor-pointer rounded border px-2 text-[12px] font-medium outline-none ${item.isMandatory
+                          className={`min-h-[44px] sm:min-h-0 sm:h-7 cursor-pointer rounded border px-2 text-[12px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${item.isMandatory
                               ? "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400"
                               : "border-[var(--border)] bg-[var(--surface-tertiary)] text-[var(--muted)]"
                             }`}
@@ -753,7 +753,7 @@ export default function DocumentChecklistPage() {
                           onChange={(e) =>
                             void handleQuickStatusChange(item, e.target.value as DocumentChecklistStatus)
                           }
-                          className={`h-7 w-full cursor-pointer rounded border px-2 text-[12px] font-medium outline-none ${statusStyle(
+                          className={`min-h-[44px] sm:min-h-0 sm:h-7 w-full cursor-pointer rounded border px-2 text-[12px] font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${statusStyle(
                             item.status
                           )}`}
                         >
@@ -771,7 +771,7 @@ export default function DocumentChecklistPage() {
                             target="_blank"
                             rel="noreferrer"
                             title={item.docUrl}
-                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[var(--border)] text-[var(--accent-light)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)]"
+                            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 items-center justify-center rounded border border-[var(--border)] text-[var(--accent-light)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                           >
                             <IconExternalLink size={14} />
                           </a>
@@ -785,7 +785,7 @@ export default function DocumentChecklistPage() {
                             type="button"
                             onClick={() => openEditModal(item)}
                             title="Edit document item"
-                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-[var(--muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)]"
+                            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 cursor-pointer items-center justify-center rounded text-[var(--muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                           >
                             <IconEdit size={14} />
                           </button>
@@ -793,7 +793,7 @@ export default function DocumentChecklistPage() {
                             type="button"
                             onClick={() => setDeletingItem(item)}
                             title="Delete document item"
-                            className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-[var(--muted)] hover:bg-[var(--error-soft,#FEE2E2)] hover:text-[var(--error-foreground,#B91C1C)]"
+                            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 cursor-pointer items-center justify-center rounded text-[var(--muted)] hover:bg-[var(--error-soft,#FEE2E2)] hover:text-[var(--error-foreground,#B91C1C)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                           >
                             <IconTrash size={14} />
                           </button>

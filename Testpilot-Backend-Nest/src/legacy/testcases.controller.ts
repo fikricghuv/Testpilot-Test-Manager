@@ -119,6 +119,8 @@ export class TestcasesController {
   ) {
     const result = await this.testcases.listTestCasesForUser(req.userId, projectId, query);
     res.setHeader("X-Total-Count", String(result.total));
+    if (result.hasMore !== undefined) res.setHeader("X-Has-More", String(result.hasMore));
+    if (result.nextCursor) res.setHeader("X-Next-Cursor", result.nextCursor);
     res.json(result.rows);
   }
 

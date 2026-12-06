@@ -414,7 +414,7 @@ export default function TestRunsPage() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="h-[28px] rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--ink-600)] outline-none"
+                className="min-h-[44px] sm:min-h-0 sm:h-[28px] rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--ink-600)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
               >
                 <option value="newest">Newest first</option>
                 <option value="oldest">Oldest first</option>
