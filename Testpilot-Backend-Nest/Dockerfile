@@ -29,7 +29,7 @@ RUN --mount=type=cache,target=/root/.npm \
 COPY --from=builder /build/dist ./dist
 COPY migrations ./migrations
 
-RUN mkdir -p /app/uploads && groupadd -r app && useradd -r -g app app && chown -R app:app /app
+RUN mkdir -p /app/uploads && groupadd -r -g 10001 app && useradd -r -u 10001 -g app app && chown -R app:app /app
 USER app
 
 EXPOSE 7000

@@ -1295,16 +1295,12 @@ export class ReportsService {
   async workspaceActivity(userId: string | null | undefined, query: Body) {
     const uid = this.requireUser(userId);
     const workspace = await this.legacy.workspace(uid);
-    if (this.legacy.normalizeRole(workspace.role) !== "owner")
-      throw new ForbiddenException({ error: "Only the workspace owner can view the workspace activity feed" });
     return this.listWorkspaceActivity(workspace.id, query);
   }
 
   async workspaceActivitySummaryForUser(userId: string | null | undefined) {
     const uid = this.requireUser(userId);
     const workspace = await this.legacy.workspace(uid);
-    if (this.legacy.normalizeRole(workspace.role) !== "owner")
-      throw new ForbiddenException({ error: "Only the workspace owner can view the workspace activity feed" });
     return this.workspaceActivitySummary(workspace.id);
   }
 

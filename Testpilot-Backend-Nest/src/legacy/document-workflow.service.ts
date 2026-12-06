@@ -1,5 +1,13 @@
 import { BadRequestException, ForbiddenException, forwardRef, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { renderPdfFromHtml } from "../common/playwright-rpc.util";
 import { DatabaseService } from "../database/database.service";
+import {
+  buildDocumentChecklistPdfHtml,
+  buildQaAssessmentPdfHtml,
+  buildQaTestPlanPdfHtml,
+  buildReleaseReadinessPdfHtml,
+  escHtml
+} from "./document-pdf.templates";
 import { isUuid, toCamel, type Body } from "./legacy.helpers";
 import { LegacyService } from "./legacy.service";
 
@@ -403,8 +411,66 @@ export class DocumentWorkflowService {
     void this.legacy.logProjectActivity(projectId, uid, "updated", "release_readiness", projectId, docTitle, {
       reason: "Updated QA Readiness Release form",
     });
-    if (this.docContentChanged(prevRow?.data, payload)) {
+    if (prevRow?.data && this.docContentChanged(prevRow.data, payload)) {
       await this.resetSignatureWorkflowOnEdit(projectId, "release_readiness", "default");
+    }
+    return {
+      data: res.rows[0]?.data ?? payload,
+      updatedAt: res.rows[0]?.updated_at ?? new Date().toISOString(),
+    };
+  }
+
+  async getQaAssessment(projectId: string, userId: string | null | undefined) {
+    await this.legacy.requireProjectAccess(this.requireUser(userId), projectId);
+    const res = await this.db.query<{ data: Record<string, unknown>; updated_at: string }>(
+      `SELECT data, updated_at FROM project_qa_assessments WHERE project_id = $1 LIMIT 1`,
+      [projectId]
+    );
+    return {
+      data: res.rows[0]?.data ?? null,
+      updatedAt: res.rows[0]?.updated_at ?? null,
+    };
+  }
+
+  async saveQaAssessment(projectId: string, userId: string | null | undefined, body: Body) {
+    const uid = this.requireUser(userId);
+    const project = (await this.legacy.requireProjectAccess(uid, projectId)) as Record<string, unknown>;
+    const role = this.legacy.normalizeRole(String(project.caller_role || ""));
+    if (role !== "owner" && role !== "manager" && role !== "qa_engineer") {
+      throw new ForbiddenException({
+        error: "You do not have permission to edit the QA Assessment for this project.",
+      });
+    }
+    const payload = body?.data && typeof body.data === "object" && !Array.isArray(body.data) ? body.data : body;
+    const serialized = JSON.stringify(payload ?? {});
+    if (serialized.length > 64_000) {
+      throw new BadRequestException({ error: "QA Assessment payload is too large." });
+    }
+    const prevRow = (
+      await this.db.query<{ data: Record<string, unknown> | null }>(
+        `SELECT data FROM project_qa_assessments WHERE project_id = $1`,
+        [projectId]
+      )
+    ).rows[0];
+    const res = await this.db.query<{ data: Record<string, unknown>; updated_at: string }>(
+      `INSERT INTO project_qa_assessments (project_id, data, updated_by)
+       VALUES ($1, $2::jsonb, $3)
+       ON CONFLICT (project_id) DO UPDATE
+         SET data = EXCLUDED.data,
+             updated_by = EXCLUDED.updated_by,
+             updated_at = now()
+       RETURNING data, updated_at`,
+      [projectId, serialized, uid]
+    );
+    const picQa =
+      typeof (payload as Record<string, unknown>)?.picQa === "string" && (payload as Record<string, unknown>).picQa
+        ? String((payload as Record<string, unknown>).picQa)
+        : "QA Assessment";
+    void this.legacy.logProjectActivity(projectId, uid, "updated", "qa_assessment", projectId, picQa, {
+      reason: "Updated QA Assessment form",
+    });
+    if (prevRow?.data && this.docContentChanged(prevRow.data, payload)) {
+      await this.resetSignatureWorkflowOnEdit(projectId, "qa_assessment", "default");
     }
     return {
       data: res.rows[0]?.data ?? payload,
@@ -415,6 +481,9 @@ export class DocumentWorkflowService {
   private signatureNotificationLink(projectId: string, docType: string, docId: string) {
     if (docType === "qa_test_plan") {
       return { linkEntityType: "test_plan", linkEntityId: `${projectId}:${docId}` };
+    }
+    if (docType === "qa_assessment") {
+      return { linkEntityType: "qa_assessment", linkEntityId: projectId };
     }
     return { linkEntityType: "release_readiness", linkEntityId: projectId };
   }
@@ -433,10 +502,33 @@ export class DocumentWorkflowService {
 
   docContentChanged(prev: unknown, next: unknown): boolean {
     if (!prev || typeof prev !== "object" || !next || typeof next !== "object") return true;
+    const IGNORED_SIGNOFF_KEYS = new Set([
+      "signOff",
+      "makerName",
+      "makerRole",
+      "approverName",
+      "approverRole",
+      "cityDateLabel",
+    ]);
+    const canonicalize = (val: unknown): unknown => {
+      if (Array.isArray(val)) return val.map(canonicalize);
+      if (val && typeof val === "object") {
+        const sorted: Record<string, unknown> = {};
+        for (const k of Object.keys(val as Record<string, unknown>).sort()) {
+          sorted[k] = canonicalize((val as Record<string, unknown>)[k]);
+        }
+        return sorted;
+      }
+      return val;
+    };
     const strip = (obj: Record<string, unknown>) => {
-      const copy: Record<string, unknown> = { ...obj };
-      delete copy.signOff;
-      return JSON.stringify(copy);
+      const copy: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(obj)) {
+        if (!IGNORED_SIGNOFF_KEYS.has(k)) {
+          copy[k] = v;
+        }
+      }
+      return JSON.stringify(canonicalize(copy));
     };
     return strip(prev as Record<string, unknown>) !== strip(next as Record<string, unknown>);
   }
@@ -785,5 +877,128 @@ export class DocumentWorkflowService {
     }
 
     return this.loadDocumentSignatureWorkflow(projectId, docType, docId);
+  }
+
+  private safeSlug(raw: string, fallback: string): string {
+    return (
+      String(raw || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 48) || fallback
+    );
+  }
+
+  async exportQaAssessmentPdf(projectId: string, userId: string | null | undefined) {
+    const uid = this.requireUser(userId);
+    const project = (await this.legacy.requireProjectAccess(uid, projectId)) as Record<string, unknown>;
+    const projectName = String(project.name || "Project");
+    const [assessmentRes, wf] = await Promise.all([
+      this.getQaAssessment(projectId, uid),
+      this.loadDocumentSignatureWorkflow(projectId, "qa_assessment", "default"),
+    ]);
+    const html = buildQaAssessmentPdfHtml(
+      (assessmentRes.data ?? {}) as Record<string, unknown>,
+      projectName,
+      wf.steps
+    );
+    const buffer = await renderPdfFromHtml({
+      html,
+      footerTemplate: `<div style="width:100%;font-size:8px;color:#64748b;padding:0 18mm;display:flex;justify-content:space-between;"><span>QA Assessment — ${escHtml(projectName)}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      margin: { top: "16mm", bottom: "16mm", left: "18mm", right: "18mm" },
+    });
+    return {
+      fileName: `qa-assessment-${this.safeSlug(projectName, "project")}.pdf`,
+      buffer,
+    };
+  }
+
+  async exportReleaseReadinessPdf(projectId: string, userId: string | null | undefined) {
+    const uid = this.requireUser(userId);
+    const project = (await this.legacy.requireProjectAccess(uid, projectId)) as Record<string, unknown>;
+    const projectName = String(project.name || "Project");
+    const [rrRes, wf] = await Promise.all([
+      this.getReleaseReadiness(projectId, uid),
+      this.loadDocumentSignatureWorkflow(projectId, "release_readiness", "default"),
+    ]);
+    const html = buildReleaseReadinessPdfHtml(
+      (rrRes.data ?? {}) as Record<string, unknown>,
+      projectName,
+      wf.steps
+    );
+    const buffer = await renderPdfFromHtml({
+      html,
+      landscape: true,
+      footerTemplate: `<div style="width:100%;font-size:8px;color:#64748b;padding:0 11mm;display:flex;justify-content:space-between;"><span>QA Readiness Release — ${escHtml(projectName)}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      margin: { top: "8mm", bottom: "12mm", left: "11mm", right: "11mm" },
+    });
+    return {
+      fileName: `release-readiness-${this.safeSlug(projectName, "project")}.pdf`,
+      buffer,
+    };
+  }
+
+  async exportDocumentChecklistPdf(projectId: string, userId: string | null | undefined) {
+    const uid = this.requireUser(userId);
+    const project = (await this.legacy.requireProjectAccess(uid, projectId)) as Record<string, unknown>;
+    const projectName = String(project.name || "Project");
+    const [{ list }, userRes] = await Promise.all([
+      this.listDocumentChecklist(projectId, uid),
+      this.db.query<{ name: string | null; email: string | null }>(
+        "SELECT name, email FROM users WHERE id = $1 LIMIT 1",
+        [uid]
+      ),
+    ]);
+    const preparedBy = userRes.rows[0]?.name || userRes.rows[0]?.email || "QA Team";
+    const html = buildDocumentChecklistPdfHtml({
+      items: list,
+      projectName,
+      preparedBy,
+    });
+    const buffer = await renderPdfFromHtml({
+      html,
+      footerTemplate: `<div style="width:100%;font-size:8px;color:#64748b;padding:0 12mm;display:flex;justify-content:space-between;"><span>Komite Deploy Checklist — ${escHtml(projectName)}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      margin: { top: "14mm", bottom: "16mm", left: "12mm", right: "12mm" },
+    });
+    return {
+      fileName: `document-checklist-${this.safeSlug(projectName, "project")}.pdf`,
+      buffer,
+    };
+  }
+
+  async exportQaTestPlanPdf(projectId: string, planId: string, userId: string | null | undefined) {
+    const uid = this.requireUser(userId);
+    await this.legacy.requireProjectAccess(uid, projectId);
+    if (!isUuid(planId)) {
+      throw new NotFoundException({ error: "Plan not found." });
+    }
+    const planRes = await this.db.query<{
+      name: string | null;
+      target_release: string | null;
+      qa_plan: Record<string, unknown> | null;
+    }>(
+      `SELECT name, target_release, qa_plan FROM plans WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL LIMIT 1`,
+      [planId, projectId]
+    );
+    const plan = planRes.rows[0];
+    if (!plan) {
+      throw new NotFoundException({ error: "Plan not found." });
+    }
+    const wf = await this.loadDocumentSignatureWorkflow(projectId, "qa_test_plan", planId);
+    const html = buildQaTestPlanPdfHtml(
+      (plan.qa_plan ?? {}) as Record<string, unknown>,
+      String(plan.name || "QA Test Plan"),
+      String(plan.target_release || ""),
+      wf.steps
+    );
+    const buffer = await renderPdfFromHtml({
+      html,
+      footerTemplate: `<div style="width:100%;font-size:8px;color:#64748b;padding:0 14mm;display:flex;justify-content:space-between;"><span>FORM QA TEST PLAN</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      margin: { top: "12mm", bottom: "14mm", left: "14mm", right: "14mm" },
+    });
+    return {
+      fileName: `qa-test-plan-${this.safeSlug(String(plan.name || "plan"), "plan")}.pdf`,
+      buffer,
+    };
   }
 }

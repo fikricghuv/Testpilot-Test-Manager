@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { IconCheck, IconPlus, IconPrinter, IconTrash } from "@tabler/icons-react";
+import { IconCheck, IconLoader2, IconPlus, IconPrinter, IconTrash } from "@tabler/icons-react";
 import { Button, Input, Select, Textarea } from "@/components/ui";
-import type { DocumentSignatureWorkflow } from "@/lib/api";
+import { downloadQaTestPlanPdf, type DocumentSignatureWorkflow } from "@/lib/api";
 import DocumentSignaturePanel, { type SignatureSlotConfig } from "@/components/signatures/DocumentSignaturePanel";
 
 export type QaPlanKind = "Project Baru" | "Adhoc/CR" | "Hotfix";
@@ -596,6 +596,8 @@ export default function QaTestPlanForm({
   onSignatureWorkflowChange?: (wf: DocumentSignatureWorkflow) => void;
 }) {
   const [activeSection, setActiveSection] = useState<"all" | "scope" | "schedule" | "signoff">("all");
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const signatureSlots: SignatureSlotConfig[] = [
     { slotKey: "maker", slotLabel: "Pembuat (Tester)", roleLabel: value.signOff.makerRole },
     { slotKey: "reviewer1", slotLabel: "Mengetahui 1 (QA Lead)", roleLabel: value.signOff.reviewer1Role },
@@ -654,15 +656,38 @@ export default function QaTestPlanForm({
               <IconCheck size={13} /> Saved
             </span>
           )}
-          <Button type="button" variant="secondary" size="sm" onClick={() => exportQaTestPlanPdf(value, signatureWorkflow)}>
-            <IconPrinter size={14} />
-            Export PDF
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={!projectId || !planId || exportingPdf}
+            onClick={async () => {
+              if (!projectId || !planId) return;
+              setExportingPdf(true);
+              setPdfError(null);
+              try {
+                await downloadQaTestPlanPdf(projectId, planId);
+              } catch (err) {
+                setPdfError(err instanceof Error ? err.message : "Gagal mengunduh PDF QA Test Plan.");
+              } finally {
+                setExportingPdf(false);
+              }
+            }}
+          >
+            {exportingPdf ? <IconLoader2 size={14} className="animate-spin" /> : <IconPrinter size={14} />}
+            Download PDF
           </Button>
           <Button type="button" size="sm" onClick={onSave} disabled={saving}>
             {saving ? "Saving…" : "Save QA Test Plan"}
           </Button>
         </div>
       </div>
+
+      {pdfError && (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+          {pdfError}
+        </div>
+      )}
 
       {/* Header metadata */}
       {(activeSection === "all" || activeSection === "scope") && (

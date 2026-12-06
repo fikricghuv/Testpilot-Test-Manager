@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useParams } from "@/lib/routeParams";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { IconPlus } from "@tabler/icons-react";
 import {
   listPlans,
   createPlan,
@@ -308,6 +309,7 @@ export default function PlansPage() {
           actions={
             canManagePlans ? (
               <Button variant="primary" onClick={() => setShowCreate(!showCreate)}>
+                <IconPlus size={15} stroke={2} />
                 New test plan
               </Button>
             ) : undefined

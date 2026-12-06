@@ -150,3 +150,39 @@ async function apiRequest<T = unknown>(path: string, options: RequestInitWithBod
   return JSON.parse(text) as T;
 }
 
+export async function downloadFileFromApi(
+  path: string,
+  fallbackFileName: string,
+  options: { method?: "GET" | "POST"; body?: unknown } = {}
+): Promise<void> {
+  const method = options.method ?? "GET";
+  const headers: Record<string, string> = {};
+  let body: string | undefined;
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(options.body);
+  }
+  const res = await fetchWithNetworkErrorMessage(`${API_BASE}${path}`, {
+    method,
+    credentials: "include",
+    headers,
+    body,
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as ApiErrorBody;
+    throw new Error(formatApiError(res.status, err));
+  }
+  const cd = res.headers.get("content-disposition") || "";
+  const match = /filename="([^"]+)"/.exec(cd);
+  const fileName = match?.[1] || fallbackFileName;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+

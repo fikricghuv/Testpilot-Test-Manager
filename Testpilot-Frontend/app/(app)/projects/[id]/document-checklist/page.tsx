@@ -17,6 +17,7 @@ import { useParams } from "@/lib/routeParams";
 import {
   createDocumentChecklistItem,
   deleteDocumentChecklistItem,
+  downloadDocumentChecklistPdf,
   listDocumentChecklist,
   seedDefaultDocumentChecklist,
   updateDocumentChecklistItem,
@@ -259,6 +260,7 @@ export default function DocumentChecklistPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [selectedScope, setSelectedScope] = useState<DocumentChecklistScope>("new_project");
 
   const [search, setSearch] = useState("");
@@ -486,20 +488,21 @@ export default function DocumentChecklistPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="secondary"
-                disabled={items.length === 0}
-                onClick={() =>
-                  exportChecklistPdf({
-                    items,
-                    projectName,
-                    preparedBy: currentUser?.name || currentUser?.email || "QA Team",
-                    isDeployReady,
-                    mandatoryReadyCount: mandatoryReady.length,
-                    mandatoryTotalCount: mandatoryItems.length,
-                  })
-                }
+                disabled={items.length === 0 || exportingPdf}
+                onClick={async () => {
+                  setExportingPdf(true);
+                  setError(null);
+                  try {
+                    await downloadDocumentChecklistPdf(projectId);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Failed to download PDF.");
+                  } finally {
+                    setExportingPdf(false);
+                  }
+                }}
               >
-                <IconPrinter size={15} stroke={1.75} />
-                Export PDF
+                {exportingPdf ? <IconLoader2 size={15} className="animate-spin" /> : <IconPrinter size={15} stroke={1.75} />}
+                Download PDF
               </Button>
               <Button variant="primary" onClick={openCreateModal}>
                 <IconPlus size={15} stroke={2} />

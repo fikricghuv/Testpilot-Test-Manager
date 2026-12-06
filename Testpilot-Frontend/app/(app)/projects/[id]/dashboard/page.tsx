@@ -16,30 +16,37 @@ import {
   IconTrendingUp,
   IconTrendingDown,
   IconActivity,
+  IconBook,
+  IconPlus,
 } from "@tabler/icons-react";
 import {
   listCycles,
   listActivity,
   getProjectDashboardSummary,
+  getQaAssessment,
+  getDocumentSignatureWorkflow,
   updateProject,
+  type DocumentSignatureWorkflow,
   type ProjectDashboardSummary,
   type ProjectWorkflowStage,
   type ProjectWorkflowStageMode,
   type TestRunListItem,
   type ActivityLogItem,
 } from "@/lib/api";
+import { normalizeQaAssessment, type QaAssessmentData } from "@/components/assessment/QaAssessmentPdf";
 import {
   PROJECT_WORKFLOW_STAGE_META,
   PROJECT_WORKFLOW_STAGE_ORDER,
   ProjectStageBadge,
 } from "@/components/project/ProjectStageBadge";
-import { Card, PageLoader, StatusChip, type StatusChipProps } from "@/components/ui";
+import { Button, Card, PageLoader, StatusChip, type StatusChipProps } from "@/components/ui";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { OwnerAvatar } from "@/components/testplans/PlanCard";
 import { getPageCache, setPageCache } from "@/lib/pageDataCache";
 import { formatRelative } from "@/lib/date";
+import { readStoredValue, writeStoredValue } from "@/lib/storage";
 
 interface DashboardData {
   summary: ProjectDashboardSummary;
@@ -158,6 +165,10 @@ export default function ProjectDashboardPage() {
   const { currentUser, refetchProjects } = useAppData();
   const { project, refetchProject } = useProjectData();
   const [updatingStage, setUpdatingStage] = useState(false);
+  const [dismissedGuideByProject, setDismissedGuideByProject] = useState<Record<string, boolean>>({});
+  const [qaAssessment, setQaAssessment] = useState<QaAssessmentData | null>(null);
+  const [qaAssessmentWf, setQaAssessmentWf] = useState<DocumentSignatureWorkflow | null>(null);
+  const [qaAssessmentLoaded, setQaAssessmentLoaded] = useState(false);
 
   const cacheKey = `dashboard:${projectId}`;
   const cached = getPageCache<DashboardData>(cacheKey);
@@ -213,13 +224,29 @@ export default function ProjectDashboardPage() {
           (value) => value,
           () => null
         );
+        const qaAssessmentRes = getQaAssessment(projectId).then(
+          (value) => value,
+          () => null
+        );
+        const qaAssessmentWfRes = getDocumentSignatureWorkflow(projectId, "qa_assessment", "default").then(
+          (value) => value,
+          () => null
+        );
         const summaryRes = await getProjectDashboardSummary(projectId);
         if (cancelled) return;
         setSummary(summaryRes);
         setLoading(false);
 
-        const [cyclesValue, activityValue] = await Promise.all([runsRes, activityRes]);
+        const [cyclesValue, activityValue, qaAssValue, qaAssWfValue] = await Promise.all([
+          runsRes,
+          activityRes,
+          qaAssessmentRes,
+          qaAssessmentWfRes,
+        ]);
         if (cancelled) return;
+        setQaAssessment(qaAssValue?.data ? normalizeQaAssessment(qaAssValue.data) : null);
+        setQaAssessmentWf(qaAssWfValue);
+        setQaAssessmentLoaded(true);
         const next: DashboardData = {
           summary: summaryRes,
           runs: cyclesValue ? cyclesValue.slice(0, 4) : [],
@@ -255,6 +282,19 @@ export default function ProjectDashboardPage() {
   const workflowStage = (project.workflowStage as ProjectWorkflowStage | undefined) ?? "requirements";
   const workflowStageMode = (project.workflowStageMode as ProjectWorkflowStageMode | undefined) ?? "auto";
   const workflowStageNote = (project.workflowStageNote as string | undefined) ?? "";
+  const guideStorageKey = `testpilot_guide_dismissed:${projectId}`;
+  const isGuideBannerDismissed =
+    Boolean(dismissedGuideByProject[projectId]) || readStoredValue(guideStorageKey) === "1";
+  const showGuideBanner =
+    !panelsLoading &&
+    summary.testCases.total === 0 &&
+    runs.length === 0 &&
+    !isGuideBannerDismissed;
+
+  function handleDismissGuideBanner() {
+    writeStoredValue(guideStorageKey, "1");
+    setDismissedGuideByProject((prev) => ({ ...prev, [projectId]: true }));
+  }
 
   async function handleQuickStageChange(nextValue: string) {
     setUpdatingStage(true);
@@ -340,6 +380,7 @@ export default function ProjectDashboardPage() {
                 href={`/projects/${projectId}/plans?create=1`}
                 className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-[var(--denim)] px-4 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-[var(--denim-400)]"
               >
+                <IconPlus size={15} stroke={2} />
                 New test plan
               </Link>
             </>
@@ -347,6 +388,96 @@ export default function ProjectDashboardPage() {
         />
       }
     >
+      {/* QA Assessment Intake Gate Status */}
+      {qaAssessmentLoaded && (
+        <Card className="p-3.5" data-testid="qa-assessment-status-banner">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-secondary)] text-[var(--foreground)]">
+                <IconClipboardCheck size={16} stroke={1.75} />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-[13px] font-semibold text-[var(--foreground)]">
+                    QA Assessment (Handover Dev → QA)
+                  </h2>
+                  {!qaAssessment ? (
+                    <StatusChip tone="warning">Belum Diisi</StatusChip>
+                  ) : qaAssessmentWf?.status === "completed" ? (
+                    <StatusChip tone="success">Signed-off</StatusChip>
+                  ) : qaAssessmentWf?.status === "pending" ? (
+                    <StatusChip tone="info">Menunggu Tanda Tangan</StatusChip>
+                  ) : qaAssessmentWf?.status === "rejected" ? (
+                    <StatusChip tone="error">Perlu Revisi</StatusChip>
+                  ) : (
+                    <StatusChip tone="neutral">Draft</StatusChip>
+                  )}
+                </div>
+                {!qaAssessment ? (
+                  <p className="text-[12px] text-[var(--ink-600)]">
+                    Lengkapi observasi awal (PIC QA, Risk, Severity, Impact Area) lalu generate PDF untuk tim Dev sebagai penanda pengujian dimulai.
+                  </p>
+                ) : (
+                  <p className="text-[12px] text-[var(--ink-600)]">
+                    PIC QA: <strong className="text-[var(--foreground)]">{qaAssessment.picQa || "—"}</strong> &middot;{" "}
+                    Risk: <strong className="text-[var(--foreground)]">{qaAssessment.finalRiskLevel || "—"}</strong> &middot;{" "}
+                    Impact:{" "}
+                    <strong className="text-[var(--foreground)]">
+                      {qaAssessment.impactAreas.length > 0 ? qaAssessment.impactAreas.join(", ") : "—"}
+                    </strong>
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Link
+                href={`/projects/${projectId}/qa-assessment`}
+                className="inline-flex min-h-[44px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+              >
+                {qaAssessment ? "Buka / Cetak PDF" : "Isi QA Assessment"}
+              </Link>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {showGuideBanner && (
+        <Card className="p-4" data-testid="empty-project-guide-banner">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-secondary)] text-[var(--foreground)]">
+                <IconBook size={16} stroke={1.75} />
+              </div>
+              <div className="space-y-0.5">
+                <h2 className="text-[14px] font-semibold text-[var(--foreground)]">
+                  Baru memulai project ini?
+                </h2>
+                <p className="text-[13px] leading-relaxed text-[var(--ink-600)]">
+                  Siapkan Test Environment terlebih dahulu, lalu ikuti panduan langkah demi langkah untuk alur Manual Scenario, Automation Playwright, atau Performance k6.
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                className="min-h-[44px] sm:min-h-8"
+                onClick={() => router.push(`/guide?projectId=${encodeURIComponent(projectId)}`)}
+              >
+                Buka User Manual
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                className="min-h-[44px] sm:min-h-8"
+                onClick={handleDismissGuideBanner}
+              >
+                Tutup
+              </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* Primary stats */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
         <StatCard

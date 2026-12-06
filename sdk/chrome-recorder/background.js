@@ -17,15 +17,51 @@ async function broadcastToTab(tabId, session) {
   }
 }
 
+function resolveRootSession(sessions, tabId) {
+  if (!tabId) return null;
+  const entry = sessions[tabId];
+  if (!entry) return null;
+  if (entry.aliasOf) {
+    const root = sessions[entry.aliasOf];
+    return root ? { rootTabId: entry.aliasOf, session: root } : null;
+  }
+  return { rootTabId: tabId, session: entry };
+}
+
+async function broadcastSession(rootTabId, session, tabIdsHint) {
+  const ids = new Set([Number(rootTabId)]);
+  if (session?.tabPageVars) {
+    for (const id of Object.keys(session.tabPageVars)) ids.add(Number(id));
+  }
+  if (Array.isArray(tabIdsHint)) {
+    for (const id of tabIdsHint) ids.add(Number(id));
+  }
+  await Promise.all(
+    Array.from(ids)
+      .filter((id) => Number.isFinite(id) && id > 0)
+      .map((id) => broadcastToTab(id, session))
+  );
+}
+
+function rewriteStepCodeForPageVar(code, pageVar) {
+  if (!code || !pageVar || pageVar === "page") return code;
+  return String(code)
+    .replace(/\bpage\./g, `${pageVar}.`)
+    .replace(/\bexpect\(\s*page\b/g, `expect(${pageVar}`);
+}
+
 function compilePlaywrightScript(session) {
   const title = session.testcaseExternalId
     ? `[${session.testcaseExternalId}] ${session.testcaseTitle || "Recorded test"}`
     : session.testcaseTitle || "Recorded test";
-  const lines = (session.steps || []).map((s) => `  ${s.code}`);
+  const steps = session.steps || [];
+  const usesContext = steps.some((s) => typeof s.code === "string" && /\bcontext\./.test(s.code));
+  const fixtureArg = usesContext ? "{ page, context }" : "{ page }";
+  const lines = steps.map((s) => `  ${s.code}`);
   return [
     `import { test, expect } from "@playwright/test";`,
     ``,
-    `test(${JSON.stringify(title)}, async ({ page }) => {`,
+    `test(${JSON.stringify(title)}, async (${fixtureArg}) => {`,
     ...(lines.length ? lines : [`  await page.goto(${JSON.stringify(session.targetUrl || "https://example.com")});`]),
     `});`,
     ``
@@ -308,6 +344,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         testcaseExternalId: p.testcaseExternalId || null,
         targetUrl: p.targetUrl,
         sourceTabId: senderTabId || null,
+        rootTabId: tabId,
+        tabPageVars: { [tabId]: "page" },
+        nextPageIndex: 1,
         paused: false,
         assertMode: false,
         maskPasswords: false,
@@ -316,6 +355,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             kind: "GOTO",
             locator: null,
             label: p.targetUrl,
+            tabId,
+            pageVar: "page",
             code: `await page.goto(${JSON.stringify(p.targetUrl)});`
           }
         ]
@@ -334,7 +375,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   (async () => {
     const sessions = await getSessions();
-    const session = sessions[senderTabId];
+    const resolved = resolveRootSession(sessions, senderTabId);
+    const rootTabId = resolved?.rootTabId ?? senderTabId;
+    const session = resolved?.session ?? null;
 
     if (msg?.type === "GET_SESSION") {
       sendResponse({ session: session || null });
@@ -347,20 +390,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
 
     if (msg?.type === "RECORD_STEP" && msg.step) {
+      const pageVar = session.tabPageVars?.[senderTabId] || "page";
+      const normalizedStep = {
+        ...msg.step,
+        tabId: senderTabId,
+        pageVar,
+        code: rewriteStepCodeForPageVar(msg.step.code, pageVar)
+      };
       const last = session.steps[session.steps.length - 1];
       if (
         last &&
         last.kind === "FILL" &&
-        msg.step.kind === "FILL" &&
-        last.locator === msg.step.locator &&
-        (last.frameSelector || null) === (msg.step.frameSelector || null)
+        normalizedStep.kind === "FILL" &&
+        last.locator === normalizedStep.locator &&
+        (last.pageVar || "page") === pageVar &&
+        (last.frameSelector || null) === (normalizedStep.frameSelector || null)
       ) {
-        session.steps[session.steps.length - 1] = msg.step;
+        session.steps[session.steps.length - 1] = normalizedStep;
       } else {
-        session.steps.push(msg.step);
+        session.steps.push(normalizedStep);
       }
       await setSessions(sessions);
-      await broadcastToTab(senderTabId, session);
+      await broadcastSession(rootTabId, session);
       sendResponse({ ok: true });
       return;
     }
@@ -368,7 +419,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg?.type === "REMOVE_STEP") {
       session.steps.splice(msg.index, 1);
       await setSessions(sessions);
-      await broadcastToTab(senderTabId, session);
+      await broadcastSession(rootTabId, session);
       sendResponse({ ok: true });
       return;
     }
@@ -376,7 +427,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg?.type === "CLEAR_STEPS") {
       session.steps = [];
       await setSessions(sessions);
-      await broadcastToTab(senderTabId, session);
+      await broadcastSession(rootTabId, session);
       sendResponse({ ok: true });
       return;
     }
@@ -384,7 +435,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg?.type === "TOGGLE_PAUSE") {
       session.paused = !session.paused;
       await setSessions(sessions);
-      await broadcastToTab(senderTabId, session);
+      await broadcastSession(rootTabId, session);
       sendResponse({ ok: true });
       return;
     }
@@ -392,7 +443,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg?.type === "TOGGLE_ASSERT") {
       session.assertMode = !session.assertMode;
       await setSessions(sessions);
-      await broadcastToTab(senderTabId, session);
+      await broadcastSession(rootTabId, session);
       sendResponse({ ok: true });
       return;
     }
@@ -508,15 +559,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg?.type === "TOGGLE_MASK_PASSWORDS") {
       session.maskPasswords = !session.maskPasswords;
       await setSessions(sessions);
-      await broadcastToTab(senderTabId, session);
+      await broadcastSession(rootTabId, session);
       sendResponse({ ok: true });
       return;
     }
 
     if (msg?.type === "STOP_SESSION") {
-      delete sessions[senderTabId];
+      const tabIds = Object.keys(session.tabPageVars || {}).map(Number);
+      for (const id of tabIds) {
+        delete sessions[id];
+      }
+      delete sessions[rootTabId];
       await setSessions(sessions);
-      await broadcastToTab(senderTabId, null);
+      await broadcastSession(rootTabId, null, tabIds);
       sendResponse({ ok: true });
       return;
     }
@@ -583,10 +638,86 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return true;
 });
 
+chrome.tabs.onCreated.addListener(async (newTab) => {
+  if (!newTab?.id || !newTab.openerTabId) return;
+  const sessions = await getSessions();
+  const resolved = resolveRootSession(sessions, newTab.openerTabId);
+  if (!resolved) return;
+  const { rootTabId, session } = resolved;
+  if (session.mode === "debug" || session.paused) return;
+
+  if (!session.tabPageVars) session.tabPageVars = { [rootTabId]: "page" };
+  if (session.tabPageVars[newTab.id]) return;
+
+  const pageIdx = session.nextPageIndex || 1;
+  const pageVar = `page${pageIdx}`;
+  session.nextPageIndex = pageIdx + 1;
+  session.tabPageVars[newTab.id] = pageVar;
+  sessions[newTab.id] = { aliasOf: rootTabId };
+
+  const last = session.steps[session.steps.length - 1];
+  const waitStep = {
+    kind: "NEW_TAB",
+    locator: null,
+    tabId: newTab.openerTabId,
+    pageVar,
+    label: `Wait for new tab (${pageVar})`,
+    code: `const ${pageVar}Promise = context.waitForEvent("page");`
+  };
+  const resolveStep = {
+    kind: "NEW_TAB",
+    locator: null,
+    tabId: newTab.id,
+    pageVar,
+    label: `Switch to ${pageVar}`,
+    code: `const ${pageVar} = await ${pageVar}Promise;\n  await ${pageVar}.waitForLoadState();`
+  };
+
+  if (last && (last.kind === "CLICK" || last.kind === "PRESS") && (!last.tabId || last.tabId === newTab.openerTabId)) {
+    session.steps.splice(session.steps.length - 1, 0, waitStep);
+    session.steps.push(resolveStep);
+  } else {
+    session.steps.push({
+      kind: "NEW_TAB",
+      locator: null,
+      tabId: newTab.id,
+      pageVar,
+      label: `Switch to ${pageVar}`,
+      code: `const ${pageVar} = await context.waitForEvent("page");\n  await ${pageVar}.waitForLoadState();`
+    });
+  }
+
+  await setSessions(sessions);
+  await broadcastSession(rootTabId, session);
+});
+
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
+  if (changeInfo.status !== "complete") return;
+  const sessions = await getSessions();
+  const resolved = resolveRootSession(sessions, tabId);
+  if (resolved && resolved.session.mode !== "debug") {
+    await broadcastToTab(tabId, resolved.session);
+  }
+});
+
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   const sessions = await getSessions();
-  if (sessions[tabId]) {
+  const entry = sessions[tabId];
+  if (!entry) return;
+  if (entry.aliasOf) {
+    const root = sessions[entry.aliasOf];
+    if (root?.tabPageVars) {
+      delete root.tabPageVars[tabId];
+    }
     delete sessions[tabId];
     await setSessions(sessions);
+    if (root) await broadcastSession(entry.aliasOf, root);
+    return;
   }
+  const childIds = Object.keys(entry.tabPageVars || {}).map(Number);
+  for (const id of childIds) {
+    delete sessions[id];
+  }
+  delete sessions[tabId];
+  await setSessions(sessions);
 });

@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, downloadFileFromApi } from "./client";
 
 export type DocumentChecklistStatus = "Pending" | "In Progress" | "Ready" | "Not Applicable";
 
@@ -101,6 +101,51 @@ export async function saveReleaseReadiness(
     method: "PUT",
     body: { data },
   });
+}
+
+// ── QA Assessment (Intake & Dev Handover) ──
+export async function getQaAssessment(
+  projectId: string
+): Promise<{ data: Record<string, unknown> | null; updatedAt: string | null }> {
+  return api(`/api/projects/${encodeURIComponent(projectId)}/qa-assessment`);
+}
+
+export async function saveQaAssessment(
+  projectId: string,
+  data: Record<string, unknown>
+): Promise<{ data: Record<string, unknown>; updatedAt: string }> {
+  return api(`/api/projects/${encodeURIComponent(projectId)}/qa-assessment`, {
+    method: "PUT",
+    body: { data },
+  });
+}
+
+export async function downloadQaAssessmentPdf(projectId: string): Promise<void> {
+  return downloadFileFromApi(
+    `/api/projects/${encodeURIComponent(projectId)}/qa-assessment/export/pdf`,
+    "qa-assessment.pdf"
+  );
+}
+
+export async function downloadReleaseReadinessPdf(projectId: string): Promise<void> {
+  return downloadFileFromApi(
+    `/api/projects/${encodeURIComponent(projectId)}/release-readiness/export/pdf`,
+    "release-readiness.pdf"
+  );
+}
+
+export async function downloadDocumentChecklistPdf(projectId: string): Promise<void> {
+  return downloadFileFromApi(
+    `/api/projects/${encodeURIComponent(projectId)}/document-checklist/export/pdf`,
+    "document-checklist.pdf"
+  );
+}
+
+export async function downloadQaTestPlanPdf(projectId: string, planId: string): Promise<void> {
+  return downloadFileFromApi(
+    `/api/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}/export/pdf`,
+    "qa-test-plan.pdf"
+  );
 }
 
 // ── Document Signature Workflows (Berjenjang) ──

@@ -11,13 +11,16 @@ import {
 } from "@tabler/icons-react";
 import { useParams } from "@/lib/routeParams";
 import {
+  downloadReleaseReadinessPdf,
   getDocumentSignatureWorkflow,
+  getQaAssessment,
   getReleaseReadiness,
   listBugs,
   saveReleaseReadiness,
   type BugItem,
   type DocumentSignatureWorkflow,
 } from "@/lib/api";
+import { normalizeQaAssessment } from "@/components/assessment/QaAssessmentPdf";
 import DocumentSignaturePanel, { type SignatureSlotConfig } from "@/components/signatures/DocumentSignaturePanel";
 import {
   Button,
@@ -33,7 +36,6 @@ import { Breadcrumbs, PageHeader, StandardPageLayout } from "@/components/workfl
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import {
   createDefaultReleaseReadiness,
-  exportReleaseReadinessPdf,
   getSubtitleForReleaseType,
   normalizeReleaseReadiness,
   type ChecklistStatus,
@@ -82,7 +84,9 @@ export default function ReleaseReadinessPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [syncingBugs, setSyncingBugs] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -91,12 +95,25 @@ export default function ReleaseReadinessPage() {
       getReleaseReadiness(projectId),
       listBugs(projectId).catch(() => null),
       getDocumentSignatureWorkflow(projectId, "release_readiness", "default").catch(() => null),
+      getQaAssessment(projectId).catch(() => null),
     ])
-      .then(([res, bugs, wf]) => {
+      .then(([res, bugs, wf, qaAssRes]) => {
         if (!cancelled) {
           const normalized = normalizeReleaseReadiness(res.data, projectName);
           if (!res.updatedAt && Array.isArray(bugs)) {
             normalized.defectSummary = buildDefectSummaryFromBugs(bugs);
+          }
+          if (qaAssRes?.data) {
+            const qaAss = normalizeQaAssessment(qaAssRes.data);
+            if (!normalized.qaPic && qaAss.picQa) {
+              normalized.qaPic = qaAss.picQa;
+            }
+            if (!normalized.signOff.pelaksanaName && qaAss.picQa) {
+              normalized.signOff.pelaksanaName = qaAss.picQa;
+            }
+            if (!normalized.signOff.menyetujuiName && qaAss.qaLeadReviewer) {
+              normalized.signOff.menyetujuiName = qaAss.qaLeadReviewer;
+            }
           }
           setData(normalized);
           setSignatureWorkflow(wf);
@@ -194,11 +211,14 @@ export default function ReleaseReadinessPage() {
   const handleSave = async () => {
     setSaving(true);
     setError(null);
+    setSavedNotice(null);
     try {
       const res = await saveReleaseReadiness(projectId, data as unknown as Record<string, unknown>);
       setSavedAt(res.updatedAt);
       const wf = await getDocumentSignatureWorkflow(projectId, "release_readiness", "default").catch(() => null);
       if (wf) setSignatureWorkflow(wf);
+      setSavedNotice("QA Readiness Release berhasil disimpan.");
+      setTimeout(() => setSavedNotice(null), 3500);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save release readiness.");
     } finally {
@@ -227,9 +247,23 @@ export default function ReleaseReadinessPage() {
           }
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" onClick={() => exportReleaseReadinessPdf(data, signatureWorkflow)}>
-                <IconPrinter size={15} stroke={1.75} />
-                Generate PDF
+              <Button
+                variant="secondary"
+                disabled={exportingPdf}
+                onClick={async () => {
+                  setExportingPdf(true);
+                  setError(null);
+                  try {
+                    await downloadReleaseReadinessPdf(projectId);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Failed to download Release Readiness PDF.");
+                  } finally {
+                    setExportingPdf(false);
+                  }
+                }}
+              >
+                {exportingPdf ? <IconLoader2 size={15} className="animate-spin" /> : <IconPrinter size={15} stroke={1.75} />}
+                Download PDF
               </Button>
               <Button variant="primary" onClick={() => void handleSave()} disabled={saving}>
                 {saving ? <IconLoader2 size={15} className="animate-spin" /> : <IconDeviceFloppy size={15} />}
@@ -270,6 +304,13 @@ export default function ReleaseReadinessPage() {
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
           {error}
+        </div>
+      )}
+
+      {savedNotice && (
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+          <IconCheck size={16} />
+          {savedNotice}
         </div>
       )}
 

@@ -28,7 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 
 COPY --from=builder /build/dist ./dist
 
-RUN groupadd -r app && useradd -r -g app app && chown -R app:app /app
+RUN groupadd -r -g 10001 app && useradd -r -u 10001 -g app app && chown -R app:app /app
 USER app
 
 EXPOSE 7002

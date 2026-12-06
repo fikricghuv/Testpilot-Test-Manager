@@ -27,6 +27,8 @@ import {
   IconUserCircle,
   IconChecklist,
   IconShieldCheck,
+  IconColumns3,
+  IconClipboardCheck,
 } from "@tabler/icons-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import WorkspaceSwitcher from "@/components/WorkspaceSwitcher";
@@ -54,6 +56,7 @@ const projectNavSections: Array<{ section: string; items: NavItemConfig[] }> = [
   {
     section: "Test management",
     items: [
+      { href: "qa-assessment", label: "QA Assessment", icon: "clipboardCheck" },
       { href: "requirements", label: "Requirements", icon: "list" },
       { href: "testcases", label: "Test cases", icon: "fileText" },
       { href: "plans", label: "Test plans", icon: "clipboard" },
@@ -64,6 +67,7 @@ const projectNavSections: Array<{ section: string; items: NavItemConfig[] }> = [
     items: [
       { href: "cycles", label: "Runs", icon: "play" },
       { href: "performance", label: "Performance", icon: "activity" },
+      { href: "data-validation", label: "Data Validation", icon: "tableCompare" },
       { href: "ai-eval", label: "AI Eval", icon: "sparkles" },
       { href: "bugs", label: "Bugs", icon: "bug" },
       { href: "document-checklist", label: "Doc Checklist", icon: "checklist" },
@@ -93,7 +97,7 @@ type MenuIconName =
   | "home" | "sparkles" | "book" | "list" | "fileText" | "clipboard"
   | "play" | "bug" | "chart" | "activity" | "settings" | "users" | "plug"
   | "logout" | "chevronLeft" | "sidebarCollapse" | "sidebarExpand" | "key"
-  | "dashboard" | "folders" | "account" | "checklist" | "shieldCheck";
+  | "dashboard" | "folders" | "account" | "checklist" | "shieldCheck" | "tableCompare" | "clipboardCheck";
 
 function MenuIcon({ name, className = "h-[20px] w-[20px]" }: { name: MenuIconName; className?: string }) {
   const props = { className, size: 20, stroke: 1.75 } as const;
@@ -121,6 +125,8 @@ function MenuIcon({ name, className = "h-[20px] w-[20px]" }: { name: MenuIconNam
     case "account":      return <IconUserCircle {...props} />;
     case "checklist":    return <IconChecklist {...props} />;
     case "shieldCheck":  return <IconShieldCheck {...props} />;
+    case "tableCompare": return <IconColumns3 {...props} />;
+    case "clipboardCheck": return <IconClipboardCheck {...props} />;
     default:             return null;
   }
 }
@@ -192,7 +198,6 @@ function SidebarContent() {
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { workspace, currentUser, projects } = useAppData();
-  const isWorkspaceOwner = (workspace?.role ?? "").trim().toLowerCase() === "owner";
   const isPlatformAdmin = Boolean(currentUser?.isPlatformAdmin);
   const activeProject = projectId ? projects.find((p) => p.id === projectId) : undefined;
   const showPerformanceMenu = activeProject?.enablePerformance !== false;
@@ -295,9 +300,7 @@ function SidebarContent() {
               <div className="space-y-0.5">
                 <NavLink href="/dashboard" label="Dashboard" icon="dashboard" active={pathname === "/dashboard"} collapsed={isCollapsed} />
                 <NavLink href="/projects" label="Projects" icon="folders" active={pathname === "/projects"} collapsed={isCollapsed} />
-                {isWorkspaceOwner && (
-                  <NavLink href="/activity" label="Activity" icon="activity" active={pathname === "/activity"} collapsed={isCollapsed} />
-                )}
+                <NavLink href="/activity" label="Activity" icon="activity" active={pathname === "/activity"} collapsed={isCollapsed} />
                 {isPlatformAdmin && (
                   <NavLink href="/admin/ai-eval" label="AI Evaluation" icon="dashboard" active={isPathActive("/admin/ai-eval")} collapsed={isCollapsed} />
                 )}

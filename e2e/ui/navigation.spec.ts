@@ -1506,3 +1506,161 @@ test.describe("breadcrumbs", () => {
     }
   });
 });
+
+test.describe("top bar user manual and /guide screen", () => {
+  test.skip(!!skipReason, skipReason ?? "");
+
+  let api: APIRequestContext;
+  test.beforeAll(async () => {
+    api = await screensApi();
+  });
+  test.afterAll(async () => {
+    await api?.dispose();
+  });
+
+  test("GDE-U-01/02 TopBar User manual button opens /guide from workspace and preserves project context from a project screen", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    const project = await createProject(api);
+    try {
+      await page.goto("/projects");
+      const manualBtn = page.getByRole("button", { name: "User manual" });
+      await expect(manualBtn).toBeVisible();
+      await manualBtn.click();
+
+      await page.waitForURL("**/guide");
+      await expect(page.getByRole("heading", { name: "Panduan Penggunaan & Alur Kerja QA" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: "0. Pondasi Awal" })).toHaveAttribute("aria-selected", "true");
+
+      // Opening from inside a project carries ?projectId= and lets the user return in one click.
+      await page.goto(`/projects/${project.id}/dashboard`);
+      await page.getByRole("button", { name: "User manual" }).click();
+      await page.waitForURL(new RegExp(`/guide\\?projectId=${project.id}$`));
+      await expect(page.locator("#guide-project-select")).toHaveValue(project.id);
+
+      await page.getByRole("button", { name: `Kembali ke ${project.key}` }).click();
+      await page.waitForURL(`**/projects/${project.id}/dashboard`);
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await deleteProjects(api, [project.id]);
+    }
+  });
+
+  test("GDE-U-03/04 tabs, Chrome recorder download link, and project shortcuts adapt to module settings", async ({
+    page,
+  }) => {
+    const perfEnabled = await createProject(api);
+    const perfDisabledRes = await api.post("/api/projects", {
+      data: {
+        name: `E2E Perf Off ${Date.now()}`,
+        projectType: "testpilot",
+        enablePerformance: false,
+      },
+    });
+    expect(perfDisabledRes.ok()).toBe(true);
+    const perfDisabled = await perfDisabledRes.json();
+
+    try {
+      await page.goto(`/guide?projectId=${perfEnabled.id}`);
+
+      // Track 1: Manual Scenario shortcut navigates to create plan.
+      await page.getByRole("tab", { name: "1. Manage Test Scenario" }).click();
+      await expect(page).toHaveURL(/tab=manual/);
+      await page.getByRole("button", { name: `Buat Test Plan (${perfEnabled.key})` }).click();
+      await page.waitForURL(`**/projects/${perfEnabled.id}/plans?create=1`);
+
+      // Track 2: Automation exposes real Chrome recorder .zip download.
+      await page.goto(`/guide?projectId=${perfEnabled.id}&tab=automation`);
+      const downloadLink = page.getByRole("link", { name: "Unduh Chrome Extension (.zip)" });
+      await expect(downloadLink).toBeVisible();
+      await expect(downloadLink).toHaveAttribute("href", "/downloads/testpilot-web-recorder.zip");
+      const zipRes = await api.get(`${new URL(page.url()).origin}/downloads/testpilot-web-recorder.zip`);
+      expect(zipRes.status()).toBe(200);
+
+      // Track 3 with Performance enabled navigates directly to /performance.
+      await page.getByRole("tab", { name: "3. Manage Performance Test" }).click();
+      await page.getByRole("button", { name: `Buka Menu Performance (${perfEnabled.key})` }).click();
+      await page.waitForURL(`**/projects/${perfEnabled.id}/performance`);
+
+      // Track 3 with Performance disabled directs the user to Project Settings instead of a locked menu.
+      await page.goto(`/guide?projectId=${perfDisabled.id}&tab=performance`);
+      await expect(page.getByText("Modul Performance: Nonaktif")).toBeVisible();
+      await page
+        .getByRole("button", { name: "Aktifkan Performance di Project Settings" })
+        .first()
+        .click();
+      await page.waitForURL(`**/projects/${perfDisabled.id}/settings`);
+    } finally {
+      await deleteProjects(api, [perfEnabled.id, perfDisabled.id]);
+    }
+  });
+
+  test("GDE-U-05/07 invalid query params fall back cleanly, empty project list shows create CTA, and keyboard/mobile/themes hold up", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    // Unknown tab and unknown/foreign projectId fall back without errors.
+    await page.goto("/guide?tab=nonexistent&projectId=00000000-0000-0000-0000-000000000000");
+    const firstTab = page.getByRole("tab", { name: "0. Pondasi Awal" });
+    await expect(firstTab).toHaveAttribute("aria-selected", "true");
+
+    // Keyboard arrow navigation across the tablist.
+    await firstTab.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab", { name: "1. Manage Test Scenario" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await page.keyboard.press("End");
+    await expect(page.getByRole("tab", { name: "Kendala Umum" })).toHaveAttribute("aria-selected", "true");
+
+    // Toggle theme to verify dark/light rendering without layout break or runtime error.
+    const themeToggle = page.getByRole("button", { name: /switch to (dark|light) mode/i });
+    if ((await themeToggle.count()) > 0) {
+      await themeToggle.first().click();
+    }
+
+    // Responsive check across mobile, tablet, and desktop widths: zero horizontal overflow.
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 840 });
+      const overflows = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflows, `/guide overflows horizontally at ${width}px`).toBe(false);
+    }
+
+    // Empty workspace project list state on /guide.
+    await page.setViewportSize({ width: 1280, height: 840 });
+    await page.route(/\/api\/projects(\?|$)/, async (route) => {
+      if (route.request().method() === "GET") {
+        return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+      }
+      return route.continue();
+    });
+    await page.goto("/guide");
+    const emptyCard = page.getByTestId("guide-empty-projects");
+    await expect(emptyCard).toBeVisible();
+    await emptyCard.getByRole("button", { name: "Buat Project Pertama" }).click();
+    await page.waitForURL("**/projects?create=1");
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("GDE-U-06 an unauthenticated caller visiting /guide is redirected to /login", async ({ browser }) => {
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    try {
+      const anonPage = await context.newPage();
+      await anonPage.goto("/guide");
+      await anonPage.waitForURL(/\/login(\?|$)/);
+      await expect(anonPage.locator("aside")).toHaveCount(0);
+      await expect(anonPage.getByRole("heading", { name: "Panduan Penggunaan & Alur Kerja QA" })).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
+});

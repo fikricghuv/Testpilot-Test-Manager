@@ -18,3 +18,21 @@ In accordance with Section 4(b) of the Apache License, Version 2.0, this documen
 
 4. **Repository Hygiene (`.gitignore`)**
    - Excluded local IDE configs, AI agent tooling files, local E2E run logs, and non-code reference PDFs from version control.
+
+
+## Modified Areas (2026-12-04 – 2026-12-05)
+
+5. **Execution Plane Separation (`Testpilot-Backend-Nest/`, `docker-compose.yml`, `docker.env.example`)**
+   - Separated Playwright (`Dockerfile.playwright`) and Grafana k6 (`Dockerfile.k6`) runners into standalone worker containers using `WORKER_ROLE` (`api`, `playwright`, `k6`, `all`) and `worker.main.ts`.
+   - Added internal HTTP RPC (`InternalPlaywrightController` and `playwright-rpc.util.ts`) to delegate synchronous PDF rendering and k6 recorder browser sessions from `backend` to `playwright-runner`.
+
+6. **Project Workflow Stages (`Testpilot-Backend-Nest/`, `Testpilot-Frontend/`)**
+   - Added `V175_project_workflow_stage.sql` and `project-workflow-stage.ts` supporting hybrid automatic and manual workflow stages (`requirements`, `test_design`, `testing`, `waiting_uat`, `uat`, `tabletop`, `komite_deployment`, `release_readiness`, `released`, `on_hold`).
+   - Surfaced stage badges, filters, and compact 20+ project summaries in `/projects`, `/dashboard`, `/projects/[id]/dashboard`, and `/projects/[id]/settings`.
+
+7. **Test Case ID Convention & UI Enhancements (`Testpilot-Backend-Nest/`, `Testpilot-Frontend/`)**
+   - Updated test case ID generation to support `<PREFIX>-<INFIX>-<n>` (`SMOKE`, `IT`, `UAT`, `REG`, `DT` prefixes) and removed the 3-character limit on project ID infix.
+   - Added linked Manual Requirements to the Test Case `Context` tab (`testcase-context.ts`, `ZyraCitationsBadge.tsx`, `testcases/page.tsx`) and moved `Save Script`, `Copy`, and `.spec.ts` buttons below the code editor in `TestCaseScriptTab.tsx`.
+
+8. **Chrome Web Recorder Multi-Tab Support (`sdk/chrome-recorder/`, `Testpilot-Frontend/public/downloads/`)**
+   - Added `chrome.tabs.onCreated` / `onUpdated` tracking in `sdk/chrome-recorder/background.js` and `{ page, context }` fixture compilation in `background.js` and `content/modal.js` to record `context.waitForEvent("page")` across newly opened tabs.

@@ -6,6 +6,8 @@ import { DatabaseService } from "../database/database.service";
 import { StorageService } from "../storage/storage.service";
 import { PlanLimitsService } from "../plan-limits/plan-limits.service";
 import { resolveFileDelivery, safeContentType, withDelivery } from "../common/file-delivery";
+import { renderPdfFromHtml } from "../common/playwright-rpc.util";
+import { escHtml } from "./document-pdf.templates";
 import { notificationLinks, notificationMessages, type NotificationLink } from "./notification-events";
 import {
   BUG_EXTERNAL_URL_MAX_LENGTH,
@@ -1293,5 +1295,294 @@ export class BugsService {
       });
     }
     return { ok: true };
+  }
+
+  async exportBugsPdf(
+    userId: string | null | undefined,
+    projectId: string,
+    body: {
+      bugIds?: string[];
+      includeDetails?: boolean;
+      includeEvidence?: boolean;
+      filterSummary?: string;
+    } = {}
+  ): Promise<{ fileName: string; buffer: Buffer }> {
+    const uid = this.requireUser(userId);
+    const project = (await this.legacy.requireProjectAccess(uid, projectId)) as Record<string, unknown>;
+    const projectName = String(project.name || "Project");
+    const userRes = await this.db.query<{ name: string | null; email: string | null }>(
+      "SELECT name, email FROM users WHERE id = $1 LIMIT 1",
+      [uid]
+    );
+    const generatedBy = userRes.rows[0]?.name || userRes.rows[0]?.email || "QA Team";
+
+    const allBugs = (await this.listBugs(projectId, {})) as Array<Record<string, any>>;
+    const requestedIds = Array.isArray(body.bugIds)
+      ? new Set(body.bugIds.map((id) => String(id)))
+      : null;
+    const bugs = requestedIds
+      ? allBugs.filter((b) => requestedIds.has(String(b.id)))
+      : allBugs;
+
+    const includeDetails = body.includeDetails !== false;
+    const includeEvidence = body.includeEvidence !== false;
+    const filterSummary =
+      String(body.filterSummary || "").trim() || `All findings (${bugs.length} bugs)`;
+
+    const total = bugs.length;
+    const openCount = bugs.filter((b) => b.status === "Open").length;
+    const inProgressCount = bugs.filter((b) => b.status === "In Progress").length;
+    const reopenedCount = bugs.filter((b) => b.status === "Reopened").length;
+    const closedCount = bugs.filter((b) => b.status === "Closed").length;
+    const criticalCount = bugs.filter((b) => b.severity === "Critical").length;
+    const highCount = bugs.filter((b) => b.severity === "High").length;
+    const mediumCount = bugs.filter((b) => b.severity === "Medium").length;
+    const lowCount = bugs.filter((b) => b.severity === "Low").length;
+
+    const pillStyle = (kind: "status" | "severity" | "priority", value: string) => {
+      const v = value.toLowerCase();
+      if (kind === "status") {
+        if (v === "open" || v === "reopened") return "background:#fee2e2;color:#b91c1c;border-color:#fca5a5;";
+        if (v === "in progress") return "background:#dbeafe;color:#1d4ed8;border-color:#93c5fd;";
+        if (v === "closed") return "background:#dcfce7;color:#15803d;border-color:#86efac;";
+        return "background:#f1f5f9;color:#475569;border-color:#cbd5e1;";
+      }
+      if (kind === "severity") {
+        if (v === "critical") return "background:#fef2f2;color:#991b1b;border-color:#f87171;";
+        if (v === "high") return "background:#ffedd5;color:#c2410c;border-color:#fdba74;";
+        if (v === "medium") return "background:#fef9c3;color:#a16207;border-color:#fde047;";
+        if (v === "low") return "background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;";
+        return "background:#f1f5f9;color:#475569;border-color:#cbd5e1;";
+      }
+      if (v === "urgent") return "background:#fef2f2;color:#991b1b;border-color:#f87171;";
+      if (v === "high") return "background:#ffedd5;color:#c2410c;border-color:#fdba74;";
+      if (v === "medium") return "background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;";
+      return "background:#f1f5f9;color:#475569;border-color:#cbd5e1;";
+    };
+    const renderPill = (kind: "status" | "severity" | "priority", value: string) =>
+      `<span class="pill" style="${pillStyle(kind, value)}">${escHtml(value)}</span>`;
+
+    const fmtDate = (v: unknown) => (v ? new Date(String(v)).toISOString().slice(0, 10) : "—");
+    const generatedAt = new Date().toLocaleString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+
+    const summaryRows = bugs
+      .map((b, idx) => {
+        const links = Array.isArray(b.links) ? b.links : [];
+        const attachments = Array.isArray(b.attachments) ? b.attachments : [];
+        const linkedCases = links
+          .filter((l: any) => l.testcaseExternalId || l.testcaseTitle)
+          .map((l: any) => [l.testcaseExternalId, l.testcaseTitle].filter(Boolean).join(" "))
+          .join(", ");
+        const evidenceTotal = attachments.length + (b.betterbugsUrl ? 1 : 0);
+        return `<tr>
+          <td class="center">${idx + 1}</td>
+          <td class="mono">${escHtml(b.externalId || "—")}</td>
+          <td>${escHtml(b.title)}</td>
+          <td>${renderPill("status", String(b.status || "Open"))}</td>
+          <td>${renderPill("severity", String(b.severity ?? "Unspecified"))}</td>
+          <td>${renderPill("priority", String(b.priority ?? "—"))}</td>
+          <td>${escHtml(b.assigneeName ?? "Unassigned")}</td>
+          <td>${escHtml(linkedCases || "—")}</td>
+          <td class="center">${evidenceTotal}</td>
+          <td>${escHtml(fmtDate(b.createdAt))}</td>
+        </tr>`;
+      })
+      .join("");
+
+    let detailCards = "";
+    if (includeDetails) {
+      const renderedCards: string[] = [];
+      for (let idx = 0; idx < bugs.length; idx++) {
+        const b = bugs[idx];
+        const links = Array.isArray(b.links) ? b.links : [];
+        const attachments = Array.isArray(b.attachments) ? b.attachments : [];
+        const descText = String(b.description || "").trim();
+        const linkedList = links
+          .map((l: any) => {
+            const tc = [l.testcaseExternalId, l.testcaseTitle].filter(Boolean).join(" — ");
+            const run = l.cycleName ? `Run: ${l.cycleName}` : "";
+            return [tc, run].filter(Boolean).join(" | ");
+          })
+          .filter(Boolean);
+
+        const imageAttachments = includeEvidence
+          ? attachments.filter((a: any) => String(a.contentType || "").startsWith("image/"))
+          : [];
+        const otherAttachments = includeEvidence
+          ? attachments.filter((a: any) => !String(a.contentType || "").startsWith("image/"))
+          : [];
+
+        const imgCards: string[] = [];
+        for (const att of imageAttachments.slice(0, 6)) {
+          let imgTag = "";
+          if (att.storagePath && Number(att.fileSize || 0) <= 1_500_000) {
+            try {
+              const buf = await this.storage.getBuffer(String(att.storagePath));
+              const mime = safeContentType(String(att.contentType || "image/png"));
+              imgTag = `<img src="data:${mime};base64,${buf.toString("base64")}" alt="${escHtml(att.fileName)}" />`;
+            } catch {
+              imgTag = "";
+            }
+          }
+          if (imgTag) {
+            imgCards.push(
+              `<div class="evidence-item">${imgTag}<div class="evidence-caption">${escHtml(att.fileName)}</div></div>`
+            );
+          }
+        }
+
+        const evidenceHtml = includeEvidence
+          ? `<div class="evidence-section">
+              <div class="sub-label">Evidence / Attachments (${attachments.length})</div>
+              ${b.betterbugsUrl ? `<div class="meta-line">BetterBugs: <span class="mono">${escHtml(b.betterbugsUrl)}</span></div>` : ""}
+              ${imgCards.length > 0 ? `<div class="evidence-grid">${imgCards.join("")}</div>` : ""}
+              ${otherAttachments.length > 0 ? `<ul class="file-list">${otherAttachments.map((att: any) => `<li>${escHtml(att.fileName)} (${Math.max(1, Math.round(Number(att.fileSize || 0) / 1024))} KB)</li>`).join("")}</ul>` : ""}
+              ${attachments.length === 0 && !b.betterbugsUrl ? `<div class="muted-note">No evidence attached.</div>` : ""}
+            </div>`
+          : "";
+
+        renderedCards.push(`
+          <div class="bug-card">
+            <div class="bug-card-header">
+              <div>
+                <span class="bug-index">#${idx + 1}</span>
+                <span class="bug-key">${escHtml(b.externalId || "BUG")}</span>
+                <span class="bug-title">${escHtml(b.title)}</span>
+              </div>
+              <div class="bug-pills">
+                ${renderPill("status", String(b.status || "Open"))}
+                ${renderPill("severity", String(b.severity ?? "Unspecified"))}
+                ${b.priority ? renderPill("priority", String(b.priority)) : ""}
+              </div>
+            </div>
+            <table class="meta-table">
+              <tr>
+                <th>Reporter</th><td>${escHtml(b.reporterName || b.reporterEmail || "—")}</td>
+                <th>Assignee</th><td>${escHtml(b.assigneeName ?? "Unassigned")}</td>
+              </tr>
+              <tr>
+                <th>Created Date</th><td>${escHtml(fmtDate(b.createdAt))}</td>
+                <th>Due Date</th><td>${escHtml(b.dueDate || "—")}</td>
+              </tr>
+              ${b.integrationIssueKey || b.externalUrl ? `<tr><th>External Tracker</th><td colspan="3">${escHtml([b.integrationIssueKey, b.externalUrl].filter(Boolean).join(" — "))}</td></tr>` : ""}
+              ${linkedList.length > 0 ? `<tr><th>Linked Test Cases / Runs</th><td colspan="3">${linkedList.map(escHtml).join("<br/>")}</td></tr>` : ""}
+            </table>
+            <div class="desc-box">
+              <div class="sub-label">Description / Steps &amp; Findings</div>
+              <div class="desc-text">${descText ? escHtml(descText).replaceAll("\n", "<br/>") : '<span class="muted-note">No description provided.</span>'}</div>
+            </div>
+            ${evidenceHtml}
+          </div>`);
+      }
+      detailCards = renderedCards.join("");
+    }
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Bug Findings Report - ${escHtml(projectName)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; line-height: 1.4; color: #1e293b; margin: 0; }
+    .doc-header { border-bottom: 2.5px solid #2b4c7e; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    .doc-title { font-size: 14pt; font-weight: 700; color: #1e3a5f; margin: 0 0 3px 0; }
+    .doc-subtitle { font-size: 9pt; color: #475569; margin: 0; }
+    .doc-meta { text-align: right; font-size: 8pt; color: #475569; }
+    .stats-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 10px; }
+    .stat-box { border: 1px solid #cbd5e1; border-radius: 4px; padding: 6px 8px; background: #f8fafc; text-align: center; }
+    .stat-label { font-size: 7.5pt; color: #64748b; text-transform: uppercase; font-weight: 700; }
+    .stat-val { font-size: 12pt; font-weight: 700; color: #0f172a; margin-top: 2px; }
+    .severity-bar { font-size: 8pt; color: #334155; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 5px 10px; margin-bottom: 14px; }
+    .section-heading { font-size: 10.5pt; font-weight: 700; color: #1e3a5f; margin: 14px 0 6px 0; border-left: 3.5px solid #3b6998; padding-left: 8px; }
+    table.summary-table { width: 100%; border-collapse: collapse; font-size: 8pt; margin-bottom: 16px; }
+    table.summary-table th, table.summary-table td { border: 1px solid #cbd5e1; padding: 4px 5px; vertical-align: top; text-align: left; }
+    table.summary-table th { background: #3b6998; color: #ffffff; font-weight: 700; }
+    table.summary-table tr:nth-child(even) td { background: #f8fafc; }
+    .center { text-align: center !important; }
+    .mono { font-family: "Courier New", Courier, monospace; font-size: 8pt; }
+    .pill { display: inline-block; padding: 1px 6px; border-radius: 999px; border: 1px solid transparent; font-size: 7pt; font-weight: 700; white-space: nowrap; }
+    .bug-card { border: 1px solid #cbd5e1; border-radius: 5px; margin-bottom: 12px; break-inside: avoid; page-break-inside: avoid; overflow: hidden; }
+    .bug-card-header { background: #f1f5f9; border-bottom: 1px solid #cbd5e1; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .bug-index { font-size: 8pt; color: #64748b; font-weight: 700; margin-right: 5px; }
+    .bug-key { font-family: "Courier New", Courier, monospace; font-size: 8.5pt; font-weight: 700; color: #1e3a5f; margin-right: 6px; }
+    .bug-title { font-weight: 700; font-size: 9pt; color: #0f172a; }
+    .bug-pills { display: flex; gap: 4px; flex-shrink: 0; }
+    table.meta-table { width: 100%; border-collapse: collapse; font-size: 8pt; }
+    table.meta-table th, table.meta-table td { border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; padding: 4px 8px; text-align: left; }
+    table.meta-table th { width: 15%; background: #f8fafc; color: #475569; font-weight: 700; }
+    table.meta-table td { width: 35%; }
+    .desc-box { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; }
+    .sub-label { font-size: 7.5pt; font-weight: 700; text-transform: uppercase; color: #475569; margin-bottom: 4px; }
+    .desc-text { font-size: 8.5pt; color: #1e293b; word-break: break-word; }
+    .evidence-section { padding: 8px 10px; background: #fcfcfd; }
+    .evidence-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px; }
+    .evidence-item { border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px; background: #ffffff; text-align: center; }
+    .evidence-item img { max-width: 100%; max-height: 220px; object-fit: contain; display: block; margin: 0 auto 4px auto; }
+    .evidence-caption { font-size: 7.5pt; color: #475569; word-break: break-all; }
+    .file-list { margin: 4px 0 0 18px; padding: 0; font-size: 8pt; color: #334155; }
+    .muted-note { font-size: 8pt; color: #94a3b8; font-style: italic; }
+  </style>
+</head>
+<body>
+  <div class="doc-header">
+    <div>
+      <h1 class="doc-title">BUG FINDINGS &amp; EVIDENCE REPORT</h1>
+      <p class="doc-subtitle">Project: <strong>${escHtml(projectName)}</strong> &bull; Scope: ${escHtml(filterSummary)}</p>
+    </div>
+    <div class="doc-meta">
+      <div><strong>Generated by:</strong> ${escHtml(generatedBy)}</div>
+      <div><strong>Generated at:</strong> ${escHtml(generatedAt)}</div>
+    </div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-box"><div class="stat-label">Total Bugs</div><div class="stat-val">${total}</div></div>
+    <div class="stat-box"><div class="stat-label">Open</div><div class="stat-val" style="color:#b91c1c;">${openCount}</div></div>
+    <div class="stat-box"><div class="stat-label">In Progress</div><div class="stat-val" style="color:#1d4ed8;">${inProgressCount}</div></div>
+    <div class="stat-box"><div class="stat-label">Reopened</div><div class="stat-val" style="color:#c2410c;">${reopenedCount}</div></div>
+    <div class="stat-box"><div class="stat-label">Closed</div><div class="stat-val" style="color:#15803d;">${closedCount}</div></div>
+  </div>
+  <div class="severity-bar">
+    <strong>Severity Breakdown:</strong> &nbsp;
+    Critical: <strong>${criticalCount}</strong> &nbsp;&bull;&nbsp;
+    High: <strong>${highCount}</strong> &nbsp;&bull;&nbsp;
+    Medium: <strong>${mediumCount}</strong> &nbsp;&bull;&nbsp;
+    Low: <strong>${lowCount}</strong>
+  </div>
+  <div class="section-heading">1. Summary Matrix</div>
+  <table class="summary-table">
+    <thead>
+      <tr>
+        <th class="center" style="width:26px;">No</th>
+        <th style="width:74px;">Bug ID</th>
+        <th>Title</th>
+        <th style="width:72px;">Status</th>
+        <th style="width:66px;">Severity</th>
+        <th style="width:62px;">Priority</th>
+        <th style="width:88px;">Assignee</th>
+        <th style="width:105px;">Linked Cases</th>
+        <th class="center" style="width:52px;">Evidence</th>
+        <th style="width:68px;">Created</th>
+      </tr>
+    </thead>
+    <tbody>${summaryRows || `<tr><td colspan="10" class="center">No bugs in current scope.</td></tr>`}</tbody>
+  </table>
+  ${includeDetails ? `<div class="section-heading">2. Detailed Findings &amp; Evidence</div>${detailCards}` : ""}
+</body>
+</html>`;
+
+    const buffer = await renderPdfFromHtml({
+      html,
+      footerTemplate: `<div style="width:100%;font-size:8px;color:#64748b;padding:0 12mm;display:flex;justify-content:space-between;"><span>Bug Findings Report — ${escHtml(projectName)}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      margin: { top: "14mm", bottom: "14mm", left: "12mm", right: "12mm" }
+    });
+    const slug = projectName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "project";
+    return { fileName: `bug-report-${slug}.pdf`, buffer };
   }
 }

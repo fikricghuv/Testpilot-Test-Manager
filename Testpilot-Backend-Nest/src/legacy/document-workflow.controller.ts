@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Req } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Req, Res } from "@nestjs/common";
+import type { Response } from "express";
 import { AuthenticatedRequest } from "../common/request.types";
 import { DocumentWorkflowService } from "./document-workflow.service";
 
@@ -60,6 +61,69 @@ export class DocumentWorkflowController {
     @Body() body: Record<string, any>
   ) {
     return this.documentWorkflow.saveReleaseReadiness(projectId, req.userId, body);
+  }
+
+  @Get("/api/projects/:projectId/qa-assessment")
+  getQaAssessment(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
+    return this.documentWorkflow.getQaAssessment(projectId, req.userId);
+  }
+
+  @Put("/api/projects/:projectId/qa-assessment")
+  saveQaAssessment(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Body() body: Record<string, any>
+  ) {
+    return this.documentWorkflow.saveQaAssessment(projectId, req.userId, body);
+  }
+
+  @Get("/api/projects/:projectId/qa-assessment/export/pdf")
+  async exportQaAssessmentPdf(
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+    @Param("projectId") projectId: string
+  ) {
+    const file = await this.documentWorkflow.exportQaAssessmentPdf(projectId, req.userId);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
+    return res.send(file.buffer);
+  }
+
+  @Get("/api/projects/:projectId/release-readiness/export/pdf")
+  async exportReleaseReadinessPdf(
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+    @Param("projectId") projectId: string
+  ) {
+    const file = await this.documentWorkflow.exportReleaseReadinessPdf(projectId, req.userId);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
+    return res.send(file.buffer);
+  }
+
+  @Get("/api/projects/:projectId/document-checklist/export/pdf")
+  async exportDocumentChecklistPdf(
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+    @Param("projectId") projectId: string
+  ) {
+    const file = await this.documentWorkflow.exportDocumentChecklistPdf(projectId, req.userId);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
+    return res.send(file.buffer);
+  }
+
+  @Get("/api/projects/:projectId/plans/:planId/export/pdf")
+  async exportQaTestPlanPdf(
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+    @Param("projectId") projectId: string,
+    @Param("planId") planId: string
+  ) {
+    const file = await this.documentWorkflow.exportQaTestPlanPdf(projectId, planId, req.userId);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
+    return res.send(file.buffer);
   }
 
   @Get("/api/projects/:projectId/signatures/:docType/:docId")

@@ -1001,4 +1001,55 @@ test.describe("project dashboard — loading, errors and navigation", () => {
       await deleteProjects(api, [project.id]);
     }
   });
+
+  test("DSH-U-17 an empty project shows the user manual banner and links straight to /guide for that project", async ({
+    page,
+  }) => {
+    const project = await createProject(api);
+    try {
+      await page.goto(`/projects/${project.id}/dashboard`);
+      const banner = page.getByTestId("empty-project-guide-banner");
+      await expect(banner).toBeVisible();
+      await expect(banner.getByText("Baru memulai project ini?")).toBeVisible();
+
+      await banner.getByRole("button", { name: "Buka User Manual" }).click();
+      await page.waitForURL(new RegExp(`/guide\\?projectId=${project.id}$`));
+      await expect(page.getByRole("heading", { name: "Panduan Penggunaan & Alur Kerja QA" })).toBeVisible();
+      await expect(page.locator("#guide-project-select")).toHaveValue(project.id);
+    } finally {
+      await deleteProjects(api, [project.id]);
+    }
+  });
+
+  test("DSH-U-18/19 dismissing the guide banner persists per project, and non-empty projects hide it automatically", async ({
+    page,
+  }) => {
+    const emptyA = await createProject(api);
+    const emptyB = await createProject(api);
+    const populated = await createProject(api);
+    try {
+      await createTestCase(api, populated.id);
+
+      await page.goto(`/projects/${emptyA.id}/dashboard`);
+      const bannerA = page.getByTestId("empty-project-guide-banner");
+      await expect(bannerA).toBeVisible();
+      await bannerA.getByRole("button", { name: "Tutup" }).click();
+      await expect(bannerA).toHaveCount(0);
+
+      await page.reload();
+      await expect(page.getByRole("heading", { name: emptyA.name })).toBeVisible();
+      await expect(page.getByTestId("empty-project-guide-banner")).toHaveCount(0);
+
+      // Dismissal is scoped to emptyA — emptyB still shows its banner.
+      await page.goto(`/projects/${emptyB.id}/dashboard`);
+      await expect(page.getByTestId("empty-project-guide-banner")).toBeVisible();
+
+      // A project that already has test cases does not show the empty-project banner.
+      await page.goto(`/projects/${populated.id}/dashboard`);
+      await expect(page.getByRole("heading", { name: populated.name })).toBeVisible();
+      await expect(page.getByTestId("empty-project-guide-banner")).toHaveCount(0);
+    } finally {
+      await deleteProjects(api, [emptyA.id, emptyB.id, populated.id]);
+    }
+  });
 });

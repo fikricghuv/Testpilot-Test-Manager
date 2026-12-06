@@ -105,9 +105,9 @@ export default function WorkspaceActivityPage() {
     }
     // workspace/projects are already resolved by AppDataProvider by the time this page mounts — only
     // the owner-only member list and activity summary still need their own fetch here.
-    const isOwner = normalizeRole(workspace?.role) === "owner";
-    setAllowed(isOwner);
-    if (isOwner) {
+    const hasWorkspace = Boolean(workspace?.id);
+    setAllowed(hasWorkspace);
+    if (hasWorkspace) {
       listWorkspaceMembers()
         .then((list) => setMembers(list))
         .catch(() => setMembers([]));

@@ -12,6 +12,8 @@ export interface PdfRenderOptions {
   html: string;
   footerTemplate: string;
   margin?: PdfRenderMargin;
+  landscape?: boolean;
+  preferCSSPageSize?: boolean;
 }
 
 export function getPlaywrightRunnerUrl(): string | null {
@@ -31,6 +33,8 @@ export async function renderPdfLocally(options: PdfRenderOptions): Promise<Buffe
     await page.setContent(options.html, { waitUntil: "load" });
     const pdfBuffer = await page.pdf({
       format: "A4",
+      landscape: Boolean(options.landscape),
+      preferCSSPageSize: Boolean(options.preferCSSPageSize),
       printBackground: true,
       displayHeaderFooter: true,
       headerTemplate: `<div></div>`,

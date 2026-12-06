@@ -49,11 +49,14 @@
     const title = session.testcaseExternalId
       ? `[${session.testcaseExternalId}] ${session.testcaseTitle || "Recorded test"}`
       : session.testcaseTitle || "Recorded test";
-    const lines = (session.steps || []).map((s) => `  ${s.code}`);
+    const steps = session.steps || [];
+    const usesContext = steps.some((s) => typeof s.code === "string" && /\bcontext\./.test(s.code));
+    const fixtureArg = usesContext ? "{ page, context }" : "{ page }";
+    const lines = steps.map((s) => `  ${s.code}`);
     return [
       `import { test, expect } from "@playwright/test";`,
       ``,
-      `test(${JSON.stringify(title)}, async ({ page }) => {`,
+      `test(${JSON.stringify(title)}, async (${fixtureArg}) => {`,
       ...(lines.length ? lines : [`  // Interact with the page to record steps`]),
       `});`,
       ``

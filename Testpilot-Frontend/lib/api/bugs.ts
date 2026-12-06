@@ -1,4 +1,4 @@
-import { API_BASE, api, formatApiError, fetchWithNetworkErrorMessage, type ApiErrorBody } from "./client";
+import { API_BASE, api, downloadFileFromApi, formatApiError, fetchWithNetworkErrorMessage, type ApiErrorBody } from "./client";
 import { EVIDENCE_MAX_FILES_PER_REQUEST } from "../validation";
 
 export interface BugLink {
@@ -270,6 +270,22 @@ export async function deleteBugAttachment(attachmentId: string): Promise<void> {
 
 export function getBugAttachmentDownloadUrl(projectId: string, attachmentId: string): string {
   return `${API_BASE}/api/projects/${projectId}/bugs/attachments/${attachmentId}/download`;
+}
+
+export async function downloadBugsPdfReport(
+  projectId: string,
+  payload: {
+    bugIds?: string[];
+    includeDetails?: boolean;
+    includeEvidence?: boolean;
+    filterSummary?: string;
+  }
+): Promise<void> {
+  return downloadFileFromApi(
+    `/api/projects/${encodeURIComponent(projectId)}/bugs/export/pdf`,
+    "bug-report.pdf",
+    { method: "POST", body: payload }
+  );
 }
 
 // Workspace analytics (dashboard – all projects in workspace)

@@ -45,7 +45,9 @@ export class InternalPlaywrightController {
     const pdf = await renderPdfLocally({
       html: body.html,
       footerTemplate: body.footerTemplate,
-      margin: body.margin
+      margin: body.margin,
+      landscape: Boolean(body.landscape),
+      preferCSSPageSize: Boolean(body.preferCSSPageSize)
     });
     res.setHeader("Content-Type", "application/pdf");
     return res.send(pdf);

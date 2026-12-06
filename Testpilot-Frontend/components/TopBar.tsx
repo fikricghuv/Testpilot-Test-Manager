@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { IconBell, IconLogout, IconSearch, IconSparkles, IconUserCircle, IconX } from "@tabler/icons-react";
+import { usePathname, useRouter } from "next/navigation";
+import { IconBell, IconBook, IconLogout, IconSearch, IconSparkles, IconUserCircle, IconX } from "@tabler/icons-react";
 import type { AppNotification, ProjectSummary } from "@/lib/api";
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/lib/api";
 import { useTopBarSlots } from "@/components/TopBarSlots";
@@ -76,6 +76,8 @@ function resolveNotificationHref(n: AppNotification): string | null {
       return projectId && entityId ? `/projects/${projectId}/bugs/${entityId}` : null;
     case "release_readiness":
       return `/projects/${id}/release-readiness`;
+    case "qa_assessment":
+      return `/projects/${id}/qa-assessment`;
     default:
       return null;
   }
@@ -87,7 +89,7 @@ function resolveNotificationHref(n: AppNotification): string | null {
  * alone. Workspace-level types (members, integrations, projects list, invitations) belong to no
  * project and yield null.
  */
-const PROJECT_ID_ONLY_TYPES = new Set(["project", "project_members", "knowledge_base", "requirements", "zyra_chat", "zyra_task_board", "release_readiness"]);
+const PROJECT_ID_ONLY_TYPES = new Set(["project", "project_members", "knowledge_base", "requirements", "zyra_chat", "zyra_task_board", "release_readiness", "qa_assessment"]);
 const PROJECT_PREFIXED_TYPES = new Set(["test_run", "test_plan", "project_integration", "testcase", "zyra_task", "knowledge_document", "bug"]);
 function notificationProjectId(n: AppNotification): string | null {
   const id = n.link_entity_id;
@@ -106,8 +108,13 @@ function getInitials(name: string): string {
 
 export default function TopBar() {
   const router = useRouter();
+  const pathname = usePathname();
   const { currentUser: user, projects } = useAppData();
   const { bindStart, bindEnd, filled } = useTopBarSlots();
+  const activeProjectMatch = pathname?.match(/^\/projects\/([^/]+)/);
+  const activeProjectId = activeProjectMatch?.[1] ?? null;
+  const isOnGuide = pathname === "/guide" || Boolean(pathname?.startsWith("/guide/"));
+  const guideHref = activeProjectId ? `/guide?projectId=${encodeURIComponent(activeProjectId)}` : "/guide";
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -403,6 +410,25 @@ export default function TopBar() {
           {/* Page-provided end slot (e.g. page actions). Fills via a portal from the page. */}
           <div ref={bindEnd} className="flex items-center gap-2 empty:hidden" />
           <ThemeToggle />
+          <button
+            type="button"
+            aria-label="User manual"
+            title="User manual"
+            aria-current={isOnGuide ? "page" : undefined}
+            onClick={() => {
+              setNotifOpen(false);
+              setUserMenuOpen(false);
+              setCopilotOpen(false);
+              router.push(guideHref);
+            }}
+            className={`flex h-8 w-8 items-center justify-center rounded-[6px] border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
+              isOnGuide
+                ? "border-[var(--brand-primary)] bg-[var(--surface-secondary)] text-[var(--foreground)]"
+                : "border-[var(--border)] text-[var(--muted-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            <IconBook size={16} stroke={1.75} />
+          </button>
           <button
             type="button"
             aria-label="Open Zyra Copilot"

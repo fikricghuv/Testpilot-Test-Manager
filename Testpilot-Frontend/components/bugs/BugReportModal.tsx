@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { IconFileSpreadsheet, IconPrinter } from "@tabler/icons-react";
-import { getBugAttachmentDownloadUrl, type BugItem } from "@/lib/api";
+import { IconFileSpreadsheet, IconLoader2, IconPrinter } from "@tabler/icons-react";
+import { downloadBugsPdfReport, getBugAttachmentDownloadUrl, type BugItem } from "@/lib/api";
 import { markdownToPlainText } from "@/lib/markdown";
 import { formatDate } from "@/lib/date";
 import { Button, Modal } from "@/components/ui";
@@ -598,6 +598,8 @@ export default function BugReportModal({
   const [scope, setScope] = useState<"filtered" | "all">(hasActiveFilters ? "filtered" : "all");
   const [includeDetails, setIncludeDetails] = useState(true);
   const [includeEvidence, setIncludeEvidence] = useState(true);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   const selectedBugs = scope === "filtered" ? filteredBugs : allBugs;
   const filterSummary =
@@ -664,13 +666,19 @@ export default function BugReportModal({
           </label>
         </div>
 
+        {pdfError ? (
+          <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+            {pdfError}
+          </div>
+        ) : null}
+
         <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" disabled={exportingPdf} onClick={onClose}>
             Cancel
           </Button>
           <Button
             variant="secondary"
-            disabled={selectedBugs.length === 0}
+            disabled={selectedBugs.length === 0 || exportingPdf}
             onClick={() => {
               exportBugsCsv(selectedBugs, projectName);
               onClose();
@@ -681,22 +689,27 @@ export default function BugReportModal({
           </Button>
           <Button
             variant="primary"
-            disabled={selectedBugs.length === 0}
-            onClick={() => {
-              exportBugsPdfReport({
-                bugs: selectedBugs,
-                projectId,
-                projectName,
-                generatedBy,
-                filterSummary,
-                includeEvidence: includeDetails && includeEvidence,
-                includeDetails,
-              });
-              onClose();
+            disabled={selectedBugs.length === 0 || exportingPdf}
+            onClick={async () => {
+              setExportingPdf(true);
+              setPdfError(null);
+              try {
+                await downloadBugsPdfReport(projectId, {
+                  bugIds: selectedBugs.map((b) => b.id),
+                  includeDetails,
+                  includeEvidence: includeDetails && includeEvidence,
+                  filterSummary,
+                });
+                onClose();
+              } catch (err) {
+                setPdfError(err instanceof Error ? err.message : "Failed to download Bug Report PDF.");
+              } finally {
+                setExportingPdf(false);
+              }
             }}
           >
-            <IconPrinter size={15} stroke={1.75} />
-            Print / Save PDF
+            {exportingPdf ? <IconLoader2 size={15} className="animate-spin" /> : <IconPrinter size={15} stroke={1.75} />}
+            Download PDF
           </Button>
         </div>
       </div>

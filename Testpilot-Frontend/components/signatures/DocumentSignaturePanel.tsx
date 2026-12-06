@@ -79,6 +79,8 @@ export default function DocumentSignaturePanel({
   );
   const isMyTurn = Boolean(activePendingStep && currentUser?.userId && activePendingStep.assignedUserId === currentUser.userId);
   const canRequest = !workflow || workflow.status === "draft" || workflow.status === "rejected";
+  const firstSlotKey = slots[0]?.slotKey;
+  const isFirstSlotSelf = Boolean(firstSlotKey && currentUser?.userId && assignments[firstSlotKey] === currentUser.userId);
 
   async function handleRequestSign() {
     setError(null);
@@ -86,11 +88,11 @@ export default function DocumentSignaturePanel({
       setError("Anda belum mengupload tanda tangan (TTD) di halaman My Account.");
       return;
     }
-    const stepsPayload = slots.map((slot, idx) => ({
+    const stepsPayload = slots.map((slot) => ({
       slotKey: slot.slotKey,
       slotLabel: slot.slotLabel,
       roleLabel: slot.roleLabel,
-      assignedUserId: idx === 0 && currentUser?.userId ? currentUser.userId : assignments[slot.slotKey] || "",
+      assignedUserId: assignments[slot.slotKey] || "",
     }));
     const missing = stepsPayload.find((s) => !s.assignedUserId);
     if (missing) {
@@ -221,6 +223,8 @@ export default function DocumentSignaturePanel({
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {slots.map((slot, idx) => {
               const isTester = idx === 0;
+              const assignedId = assignments[slot.slotKey] || "";
+              const showMySigPreview = isTester && assignedId === currentUser?.userId && currentUser?.signatureDataUrl;
               return (
                 <div key={slot.slotKey} className="rounded-lg border border-[var(--border)] p-3 space-y-2">
                   <div className="flex items-center justify-between text-xs">
@@ -229,34 +233,48 @@ export default function DocumentSignaturePanel({
                     </span>
                   </div>
                   <div className="text-[11px] text-[var(--muted)]">{slot.roleLabel}</div>
-                  {isTester ? (
-                    <div className="rounded border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)]">
-                      {currentUser?.name || currentUser?.email || "Tester (Anda)"} (Auto-sign saat Request)
+                  <Select
+                    value={assignedId}
+                    onChange={(e) => setUserOverrides((prev) => ({ ...prev, [slot.slotKey]: e.target.value }))}
+                    className="text-xs"
+                  >
+                    <option value="">-- Pilih Penandatangan --</option>
+                    {projectMembers.map((m) => (
+                      <option key={m.userId} value={m.userId}>
+                        {m.name || m.email} ({m.role})
+                      </option>
+                    ))}
+                  </Select>
+                  {showMySigPreview && (
+                    <div className="rounded border border-[var(--border)] bg-white p-1.5 text-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={currentUser.signatureDataUrl!}
+                        alt={`TTD ${currentUser?.name || "Pembuat"}`}
+                        className="mx-auto h-12 object-contain"
+                      />
+                      <div className="mt-1 text-[10px] text-gray-500">
+                        TTD dari My Account siap dipakai (Auto-sign saat Request)
+                      </div>
                     </div>
-                  ) : (
-                    <Select
-                      value={assignments[slot.slotKey] || ""}
-                      onChange={(e) => setUserOverrides((prev) => ({ ...prev, [slot.slotKey]: e.target.value }))}
-                      className="text-xs"
-                    >
-                      <option value="">-- Pilih Penandatangan --</option>
-                      {projectMembers.map((m) => (
-                        <option key={m.userId} value={m.userId}>
-                          {m.name || m.email} ({m.role})
-                        </option>
-                      ))}
-                    </Select>
                   )}
                 </div>
               );
             })}
           </div>
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {!isFirstSlotSelf ? (
+              <span className="text-xs text-[var(--muted)]">
+                Hanya penandatangan <strong>Tahap 1</strong> yang dapat menekan tombol Sign &amp; Request Sign.
+              </span>
+            ) : (
+              <span />
+            )}
             <Button
               type="button"
               variant="primary"
               onClick={() => void handleRequestSign()}
-              disabled={submitting || !hasSignature}
+              disabled={submitting || !hasSignature || !isFirstSlotSelf}
             >
               {submitting ? <IconLoader2 size={15} className="animate-spin" /> : <IconSend size={15} />}
               {submitting ? "Mengajukan…" : "Sign & Request Sign"}

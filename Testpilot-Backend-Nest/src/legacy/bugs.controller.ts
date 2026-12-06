@@ -20,6 +20,19 @@ export class BugsController {
     return this.bugs.createBug(projectId, req.userId, body);
   }
 
+  @Post("/api/projects/:projectId/bugs/export/pdf")
+  async exportBugsPdf(
+    @Req() req: AuthenticatedRequest,
+    @Res() res: Response,
+    @Param("projectId") projectId: string,
+    @Body() body: { bugIds?: string[]; includeDetails?: boolean; includeEvidence?: boolean; filterSummary?: string }
+  ) {
+    const file = await this.bugs.exportBugsPdf(req.userId, projectId, body || {});
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
+    return res.send(file.buffer);
+  }
+
   @Get("/api/bugs/:bugId")
   getBug(@Req() req: AuthenticatedRequest, @Param("bugId") bugId: string) {
     return this.bugs.getBugForUser(req.userId, bugId);

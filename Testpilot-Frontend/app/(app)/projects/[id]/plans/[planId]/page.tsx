@@ -24,13 +24,16 @@ import {
   IconServer,
   IconX,
   IconPrinter,
+  IconLoader2,
 } from "@tabler/icons-react";
 import {
+  downloadQaTestPlanPdf,
   getPlan,
   updatePlan,
   deletePlan,
   listPlanRuns,
   getPlanProgress,
+  getQaAssessment,
   getDocumentSignatureWorkflow,
   listTestRuns,
   type DocumentSignatureWorkflow,
@@ -57,9 +60,9 @@ import { todayInZone } from "@/lib/date";
 import { statusTone, formatDate, RunAvatar, RunProgressBar } from "@/components/testruns/runDisplay";
 import QaTestPlanForm, {
   normalizeQaTestPlan,
-  exportQaTestPlanPdf,
   type QaTestPlanData,
 } from "@/components/plans/QaTestPlanForm";
+import { normalizeQaAssessment } from "@/components/assessment/QaAssessmentPdf";
 
 /* ───── Helpers ───── */
 
@@ -187,6 +190,7 @@ export default function PlanDetailPage() {
   const [qaSignatureWorkflow, setQaSignatureWorkflow] = useState<DocumentSignatureWorkflow | null>(null);
   const [savingQaPlan, setSavingQaPlan] = useState(false);
   const [savedQaPlan, setSavedQaPlan] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const environmentOptions = useMemo(() => getTestRunEnvironments(project.settings), [project]);
   const ownerNames = useMemo(
@@ -205,25 +209,40 @@ export default function PlanDetailPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [p, r, pg, plansList, sigWf] = await Promise.all([
+      const [p, r, pg, plansList, sigWf, qaAssRes] = await Promise.all([
         getPlan(planId),
         listPlanRuns(planId),
         getPlanProgress(planId),
         listPlans(projectId),
         getDocumentSignatureWorkflow(projectId, "qa_test_plan", planId).catch(() => null),
+        getQaAssessment(projectId).catch(() => null),
       ]);
       setPlan(p);
       setRuns(r);
       setProgress(pg);
       setAllPlans(plansList);
       setQaSignatureWorkflow(sigWf);
-      setQaPlan(
-        normalizeQaTestPlan(
-          p.qaPlan,
-          typeof p.name === "string" ? p.name : "",
-          typeof p.targetRelease === "string" ? p.targetRelease : "",
-        ),
+      const normalizedPlan = normalizeQaTestPlan(
+        p.qaPlan,
+        typeof p.name === "string" ? p.name : "",
+        typeof p.targetRelease === "string" ? p.targetRelease : "",
       );
+      if (qaAssRes?.data) {
+        const qaAss = normalizeQaAssessment(qaAssRes.data);
+        if (!normalizedPlan.picQa && qaAss.picQa) {
+          normalizedPlan.picQa = qaAss.picQa;
+        }
+        if (!normalizedPlan.signOff.makerName && qaAss.picQa) {
+          normalizedPlan.signOff.makerName = qaAss.picQa;
+        }
+        if (!normalizedPlan.signOff.reviewer1Name && qaAss.qaLeadReviewer) {
+          normalizedPlan.signOff.reviewer1Name = qaAss.qaLeadReviewer;
+        }
+        if (!normalizedPlan.signOff.approver1Name && qaAss.qaLeadReviewer) {
+          normalizedPlan.signOff.approver1Name = qaAss.qaLeadReviewer;
+        }
+      }
+      setQaPlan(normalizedPlan);
     } catch {
       router.replace("/projects");
     }
@@ -417,12 +436,20 @@ export default function PlanDetailPage() {
                 <>
                   <button
                     type="button"
-                    onClick={() => qaPlan && exportQaTestPlanPdf(qaPlan)}
-                    disabled={!qaPlan}
+                    onClick={async () => {
+                      if (!qaPlan || exportingPdf) return;
+                      setExportingPdf(true);
+                      try {
+                        await downloadQaTestPlanPdf(projectId, planId);
+                      } finally {
+                        setExportingPdf(false);
+                      }
+                    }}
+                    disabled={!qaPlan || exportingPdf}
                     className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)] disabled:opacity-50"
                   >
-                    <IconPrinter size={13} stroke={1.75} />
-                    Export PDF
+                    {exportingPdf ? <IconLoader2 size={13} className="animate-spin" /> : <IconPrinter size={13} stroke={1.75} />}
+                    Download PDF
                   </button>
                   <button
                     type="button"
