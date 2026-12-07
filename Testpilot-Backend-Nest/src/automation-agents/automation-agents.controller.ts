@@ -25,7 +25,7 @@ export class AutomationAgentsController {
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
     @Param("testcaseId") testcaseId: string,
-    @Body() body: { targetUrl: string; instructions?: string | null }
+    @Body() body: { targetUrl: string; instructions?: string | null; scriptKind?: "auto" | "ui" | "api" }
   ) {
     return this.agents.startSingleGenerate(req.userId, projectId, testcaseId, body || ({} as { targetUrl: string }));
   }

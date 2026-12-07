@@ -1,4 +1,6 @@
 export type AgentJobMode = "single" | "heal" | "explore";
+export type AutomationScriptKind = "ui" | "api";
+export type RequestedScriptKind = "auto" | AutomationScriptKind;
 export type AgentJobStage =
   | "queued"
   | "planning"

@@ -20,6 +20,7 @@ import { promisify } from "node:util";
 import * as zlib from "node:zlib";
 import { chromium } from "playwright";
 import { ApiTokenService } from "../auth/api-token.service";
+import { isPureApiPlaywrightScript } from "../automation-agents/api-script-builder.util";
 import { assertVerificationEligibleForApproval } from "../automation-agents/differential-verifier.util";
 import { sha256Script } from "../automation-agents/healing-patch.util";
 import { buildSafeChildEnv, redactSensitiveOutput } from "../common/child-env.util";
@@ -1935,7 +1936,8 @@ export class ScriptRunnerService {
       const specPath = path.join(tempDir, "test.spec.ts");
       const configPath = path.join(tempDir, "playwright.config.ts");
 
-      const browser = normalizeBrowser(rawBrowser);
+      const isPureApi = isPureApiPlaywrightScript(jobData.script_content);
+      const browser = isPureApi && normalizeBrowser(rawBrowser) === "all" ? "chromium" : normalizeBrowser(rawBrowser);
       const selectedProjects: string[] = [];
       if (browser === "chromium" || browser === "all") {
         selectedProjects.push(`{ name: "chromium", use: { ...devices["Desktop Chrome"] } }`);
@@ -1949,6 +1951,9 @@ export class ScriptRunnerService {
 
       const retries = typeof options?.retries === "number" && options.retries >= 0 ? Math.min(3, options.retries) : 0;
       const baseUrlLine = jobData.target_url ? `baseURL: ${JSON.stringify(jobData.target_url)},` : "";
+      const mediaCapture = isPureApi
+        ? `screenshot: "off", trace: "on", video: "off"`
+        : `screenshot: "on", trace: "on", video: "on"`;
       const configContent = [
         `import { defineConfig, devices } from "@playwright/test";`,
         `export default defineConfig({`,
@@ -1957,7 +1962,7 @@ export class ScriptRunnerService {
         `  timeout: ${SCRIPT_EXECUTION_TIMEOUT_MS},`,
         `  retries: ${retries},`,
         `  reporter: [["list"], ["json", { outputFile: ${JSON.stringify(jsonReportPath)} }]],`,
-        `  use: { headless: true, ignoreHTTPSErrors: ${allowInsecureAutomationTls()}, proxy: { server: ${JSON.stringify(proxy.serverUrl)} }, ${baseUrlLine} screenshot: "on", trace: "on", video: "on" },`,
+        `  use: { headless: true, ignoreHTTPSErrors: ${allowInsecureAutomationTls()}, proxy: { server: ${JSON.stringify(proxy.serverUrl)} }, ${baseUrlLine} ${mediaCapture} },`,
         `  projects: [${selectedProjects.join(", ")}]`,
         `});`
       ].join("\n");
@@ -2221,6 +2226,26 @@ export class ScriptRunnerService {
         await this.storeAttachment(projectId, executionId, uploadedBy, fileName, "webm", "video/webm", "video", buffer);
       }
 
+      const jsonPaths = await this.findFilesByExt(resultsDir, ".json");
+      let apiExchangeIdx = 0;
+      for (const jsonPath of jsonPaths) {
+        const baseName = path.basename(jsonPath).toLowerCase();
+        if (!baseName.includes("api-exchange")) continue;
+        apiExchangeIdx++;
+        const buf = await fs.readFile(jsonPath);
+        const apiFileName = apiExchangeIdx === 1 ? "api-exchange.json" : `api-exchange-${apiExchangeIdx}.json`;
+        await this.storeAttachment(
+          projectId,
+          executionId,
+          uploadedBy,
+          apiFileName,
+          "json",
+          "application/json",
+          "api",
+          buf
+        );
+      }
+
       const tracePaths = await this.findFilesByExt(resultsDir, ".zip");
       for (let i = 0; i < tracePaths.length; i++) {
         const zipBuffer = await fs.readFile(tracePaths[i]);
@@ -2236,8 +2261,8 @@ export class ScriptRunnerService {
           zipBuffer
         );
 
-        // API-only runs (no browser screenshots): also store compact response-only JSON evidence.
-        if (pngPaths.length === 0) {
+        // API-only runs (no browser screenshots & no explicit api-exchange attachment): also store compact response-only JSON evidence.
+        if (pngPaths.length === 0 && apiExchangeIdx === 0) {
           const apiEvidence = this.extractApiResponseEvidence(zipBuffer);
           if (apiEvidence) {
             const apiFileName = tracePaths.length === 1 ? "api-response.json" : `api-response-${i + 1}.json`;

@@ -897,10 +897,13 @@ export interface AutomationAuthConfigSummary {
   updatedAt: string | null;
 }
 
+export type AutomationScriptKind = "ui" | "api";
+export type RequestedScriptKind = "auto" | AutomationScriptKind;
+
 export async function startTestCaseAiGenerate(
   projectId: string,
   testcaseId: string,
-  data: { targetUrl: string; instructions?: string | null }
+  data: { targetUrl: string; instructions?: string | null; scriptKind?: RequestedScriptKind }
 ): Promise<{ job: TestAgentJobRecord }> {
   return api<{ job: TestAgentJobRecord }>(
     `/api/projects/${projectId}/testcases/${testcaseId}/script/ai-generate`,

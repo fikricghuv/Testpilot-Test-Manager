@@ -35,8 +35,10 @@ import {
   startTestCaseAiHeal,
   zyraGenerateTestData,
   zyraTriageFailure,
+  type AutomationScriptKind,
   type BugPriority,
   type BugSeverity,
+  type RequestedScriptKind,
   type TestAgentJobRecord,
   type TestScriptBrowser,
   type TestScriptRunRecord,
@@ -54,11 +56,73 @@ interface TestCaseScriptTabProps {
   testcaseId: string;
   testcaseTitle: string;
   testcaseExternalId?: string | null;
+  testcaseType?: string | null;
+  testcaseTestLayer?: string | null;
+  testcaseScenarioType?: string | null;
+  testcaseComponent?: string | null;
 }
 
-function buildStarterTemplate(title: string, externalId?: string | null, targetUrl?: string): string {
+function detectAutoScriptKind(
+  testcaseType?: string | null,
+  testcaseComponent?: string | null,
+  testcaseTitle?: string | null,
+  testcaseTestLayer?: string | null
+): AutomationScriptKind {
+  const normalizedLayer = (testcaseTestLayer || "").trim().toUpperCase();
+  if (normalizedLayer === "API") return "api";
+  if (normalizedLayer === "UI" || normalizedLayer === "E2E" || normalizedLayer === "MOBILE") return "ui";
+  const normalizedType = (testcaseType || "").trim().toUpperCase();
+  if (normalizedType === "API") return "api";
+  if (normalizedType === "UI") return "ui";
+  const httpPrefixRe = /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\s+(\/\S*|https?:\/\/\S+)/i;
+  if (
+    httpPrefixRe.test((testcaseComponent || "").trim()) ||
+    httpPrefixRe.test((testcaseTitle || "").trim())
+  ) {
+    return "api";
+  }
+  return "ui";
+}
+
+function extractTargetUrlFromComponent(testcaseComponent?: string | null): string {
+  const raw = (testcaseComponent || "").trim();
+  if (!raw) return "";
+  const match = raw.match(/https?:\/\/[^\s"'`]+/i);
+  if (!match) return "";
+  try {
+    return new URL(match[0]).toString();
+  } catch {
+    return "";
+  }
+}
+
+function buildStarterTemplate(
+  title: string,
+  externalId?: string | null,
+  targetUrl?: string,
+  scriptKind: AutomationScriptKind = "ui"
+): string {
   const label = externalId ? `[${externalId}] ${title}` : title || "Automated test";
   const url = targetUrl?.trim() || "https://example.com";
+  if (scriptKind === "api") {
+    return [
+      `import { test, expect } from "@playwright/test";`,
+      ``,
+      `test(${JSON.stringify(label)}, async ({ request }, testInfo) => {`,
+      `  const response = await request.fetch(${JSON.stringify(url)}, {`,
+      `    method: "GET",`,
+      `    failOnStatusCode: false,`,
+      `  });`,
+      `  const bodyText = await response.text();`,
+      `  await testInfo.attach("api-exchange", {`,
+      `    body: JSON.stringify({ request: { method: "GET", url: ${JSON.stringify(url)} }, response: { status: response.status(), body: bodyText } }, null, 2),`,
+      `    contentType: "application/json",`,
+      `  });`,
+      `  expect(response.status()).toBe(200);`,
+      `});`,
+      ``,
+    ].join("\n");
+  }
   return [
     `import { test, expect } from "@playwright/test";`,
     ``,
@@ -90,7 +154,15 @@ export function TestCaseScriptTab({
   testcaseId,
   testcaseTitle,
   testcaseExternalId,
+  testcaseType,
+  testcaseTestLayer,
+  testcaseScenarioType,
+  testcaseComponent,
 }: TestCaseScriptTabProps) {
+  const autoScriptKind = detectAutoScriptKind(testcaseType, testcaseComponent, testcaseTitle, testcaseTestLayer);
+  const [scriptKindOverride, setScriptKindOverride] = useState<RequestedScriptKind>("auto");
+  const effectiveScriptKind: AutomationScriptKind =
+    scriptKindOverride === "auto" ? autoScriptKind : scriptKindOverride;
   const [state, setState] = useState<TestScriptStateResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -201,7 +273,8 @@ export function TestCaseScriptTab({
   const applyLoadedState = useCallback((data: TestScriptStateResponse) => {
     setState(data);
     setScriptContent(data.script?.scriptContent ?? "");
-    setTargetUrl(data.script?.targetUrl ?? "");
+    const componentUrl = extractTargetUrlFromComponent(testcaseComponent);
+    setTargetUrl(data.script?.targetUrl || componentUrl);
     setStatus(data.script?.status ?? "draft");
     setNotes("");
     setDirty(false);
@@ -210,7 +283,7 @@ export function TestCaseScriptTab({
     } else {
       setActiveRun(null);
     }
-  }, []);
+  }, [testcaseComponent]);
 
   const loadScript = useCallback(async () => {
     setError(null);
@@ -500,16 +573,29 @@ export function TestCaseScriptTab({
   }
 
   async function handleAiGenerate() {
-    const trimmedUrl = targetUrl.trim();
+    const trimmedUrl = targetUrl.trim() || extractTargetUrlFromComponent(testcaseComponent);
     if (!trimmedUrl) {
-      setError("Enter a Target URL below before running the 3-Agent generator.");
+      const comp = (testcaseComponent || "").trim();
+      if (effectiveScriptKind === "api" && comp) {
+        setError(
+          `Endpoint "${comp}" found in Component, but a Base API URL (e.g. https://api.staging.example.com) is required in Target Base API URL below.`
+        );
+      } else {
+        setError("Enter a Target URL below before running the 3-Agent generator.");
+      }
       return;
+    }
+    if (!targetUrl.trim()) {
+      setTargetUrl(trimmedUrl);
     }
     setStartingAgent(true);
     setError(null);
     setSuccess(null);
     try {
-      const res = await startTestCaseAiGenerate(projectId, testcaseId, { targetUrl: trimmedUrl });
+      const res = await startTestCaseAiGenerate(projectId, testcaseId, {
+        targetUrl: trimmedUrl,
+        scriptKind: scriptKindOverride,
+      });
       setAgentJob(res.job);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to start 3-Agent pipeline.");
@@ -758,6 +844,12 @@ export function TestCaseScriptTab({
                 {state?.script?.source && (
                   <StatusChip tone="neutral">{state.script.source}</StatusChip>
                 )}
+                <StatusChip tone={effectiveScriptKind === "api" ? "brand" : "neutral"}>
+                  {effectiveScriptKind === "api" ? "API ({ request })" : "UI ({ page })"}
+                </StatusChip>
+                {testcaseScenarioType && (
+                  <StatusChip tone="neutral">{testcaseScenarioType}</StatusChip>
+                )}
                 {extensionReady ? (
                   <StatusChip tone="success">Extension Connected</StatusChip>
                 ) : (
@@ -834,13 +926,28 @@ export function TestCaseScriptTab({
             <span className="mr-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--muted-soft)]">
               AI
             </span>
+            <select
+              value={scriptKindOverride}
+              onChange={(e) => setScriptKindOverride(e.target.value as RequestedScriptKind)}
+              aria-label="Automation generation mode"
+              title="Choose Auto (detect from test case type), API Request ({ request }), or UI Browser ({ page })"
+              className="h-7 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
+            >
+              <option value="auto">Auto ({autoScriptKind === "api" ? "API" : "UI"})</option>
+              <option value="api">API Request</option>
+              <option value="ui">UI Browser</option>
+            </select>
             <Button
               type="button"
               variant="secondary"
               size="sm"
               onClick={handleAiGenerate}
               disabled={startingAgent || Boolean(agentJob && agentJob.stage !== "completed" && agentJob.stage !== "failed")}
-              title="Planner inspects live DOM/ARIA, Generator writes grounded spec, Healer verifies"
+              title={
+                effectiveScriptKind === "api"
+                  ? "API Mode: Parse endpoint/payload from test case and generate Playwright APIRequestContext ({ request }) spec"
+                  : "UI Mode: Planner inspects live DOM/ARIA, Generator writes grounded spec, Healer verifies"
+              }
             >
               {startingAgent || (agentJob && agentJob.stage !== "completed" && agentJob.stage !== "failed") ? (
                 <IconLoader2 size={13} className="animate-spin" />
@@ -888,40 +995,44 @@ export function TestCaseScriptTab({
             )}
           </div>
 
-          <div className="hidden h-4 w-px bg-[var(--border)] sm:block" />
+          {/* Browser Extension group (hidden in API mode) */}
+          {effectiveScriptKind !== "api" && (
+            <>
+              <div className="hidden h-4 w-px bg-[var(--border)] sm:block" />
 
-          {/* Browser Extension group */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--muted-soft)]">
-              Extension
-            </span>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={handleLaunchRecorder}
-              disabled={launchingRecorder}
-              title={extensionReady ? "Chrome extension connected" : "Requires sdk/chrome-recorder Chrome extension"}
-            >
-              {launchingRecorder ? (
-                <IconLoader2 size={13} className="animate-spin" />
-              ) : (
-                <IconPlayerRecord size={13} className={extensionReady ? "text-[var(--error)]" : undefined} />
-              )}
-              {launchingRecorder ? "Launching..." : "Record"}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => handleDebugInExtension(false)}
-              disabled={launchingRecorder || !scriptContent.trim()}
-              title="Step through each Playwright line in Chrome"
-            >
-              <IconBug size={13} />
-              Debug
-            </Button>
-          </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="mr-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--muted-soft)]">
+                  Extension
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleLaunchRecorder}
+                  disabled={launchingRecorder}
+                  title={extensionReady ? "Chrome extension connected" : "Requires sdk/chrome-recorder Chrome extension"}
+                >
+                  {launchingRecorder ? (
+                    <IconLoader2 size={13} className="animate-spin" />
+                  ) : (
+                    <IconPlayerRecord size={13} className={extensionReady ? "text-[var(--error)]" : undefined} />
+                  )}
+                  {launchingRecorder ? "Launching..." : "Record"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => handleDebugInExtension(false)}
+                  disabled={launchingRecorder || !scriptContent.trim()}
+                  title="Step through each Playwright line in Chrome"
+                >
+                  <IconBug size={13} />
+                  Debug
+                </Button>
+              </div>
+            </>
+          )}
 
           {/* Code / File Utilities */}
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -931,7 +1042,7 @@ export function TestCaseScriptTab({
                 variant="secondary"
                 size="sm"
                 onClick={() => {
-                  setScriptContent(buildStarterTemplate(testcaseTitle, testcaseExternalId, targetUrl));
+                  setScriptContent(buildStarterTemplate(testcaseTitle, testcaseExternalId, targetUrl, effectiveScriptKind));
                   setDirty(true);
                 }}
               >
@@ -1032,7 +1143,9 @@ export function TestCaseScriptTab({
       {/* Metadata fields */}
       <div className="grid gap-4 sm:grid-cols-3">
         <Field className="sm:col-span-2">
-          <FieldLabel>Target Base URL (optional)</FieldLabel>
+          <FieldLabel>
+            {effectiveScriptKind === "api" ? "Target Base API URL" : "Target Base URL (optional)"}
+          </FieldLabel>
           <Input
             type="url"
             value={targetUrl}
@@ -1040,7 +1153,7 @@ export function TestCaseScriptTab({
               setTargetUrl(e.target.value);
               setDirty(true);
             }}
-            placeholder="https://staging.example.com"
+            placeholder={effectiveScriptKind === "api" ? "https://api.staging.example.com" : "https://staging.example.com"}
           />
         </Field>
         <Field>

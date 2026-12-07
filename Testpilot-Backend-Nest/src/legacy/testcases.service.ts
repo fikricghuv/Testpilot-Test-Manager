@@ -169,10 +169,11 @@ export class TestcasesService {
     const description = this.normalizeSuiteText(body.description, "Suite description");
     const preconditions = this.normalizeSuiteText(body.preconditions, "Suite preconditions");
     const parentId = body.parentId ?? null;
+    const clearsParentId = body.parentId === null || body.parentId === "";
     if (parentId) await this.requireLiveSuiteInProject(projectId, parentId);
     await this.db.query(
-      "UPDATE suites SET name = COALESCE($2, name), parent_id = $3, position = COALESCE($4, position), description = COALESCE($5, description), preconditions = COALESCE($6, preconditions), updated_at = now() WHERE id = $1",
-      [suiteId, body.name ?? null, parentId, body.position ?? null, description, preconditions]
+      "UPDATE suites SET name = COALESCE($2, name), parent_id = CASE WHEN $7::boolean THEN NULL ELSE COALESCE($3::uuid, parent_id) END, position = COALESCE($4, position), description = COALESCE($5, description), preconditions = COALESCE($6, preconditions), updated_at = now() WHERE id = $1",
+      [suiteId, body.name ?? null, parentId, body.position ?? null, description, preconditions, clearsParentId]
     );
     await this.suitesCache.invalidate(projectId);
     await this.testcasesListCache.invalidate(projectId);
@@ -463,6 +464,7 @@ export class TestcasesService {
       ["status", "status"],
       ["priority", "priority"],
       ["type", "type"],
+      ["testLayer", "test_layer"],
       ["automationStatus", "automation_status"],
       ["jiraIssueKey", "jira_issue_key"],
       ["linearIssueKey", "linear_issue_key"],
@@ -476,7 +478,7 @@ export class TestcasesService {
         // match case-insensitively so filtering by type still finds it instead of silently
         // returning zero rows.
         filters.push(
-          param === "type"
+          param === "type" || param === "testLayer"
             ? `lower(testcases.${column}) = lower($${values.length})`
             : `testcases.${column} = $${values.length}`
         );
@@ -604,7 +606,7 @@ export class TestcasesService {
               testcases.suite_id, testcases.owner_id, testcases.updated_at, testcases.created_at AS _cursor_created_at,
               testcases.jira_issue_key, testcases.jira_url, testcases.linear_issue_key, testcases.linear_url,
               testcases.notion_page_id, testcases.notion_url,
-              testcases.severity, testcases.component, testcases.scenario_type, testcases.description,
+              testcases.severity, testcases.component, testcases.scenario_type, testcases.test_layer, testcases.description,
               testcases.preconditions, testcases.test_data, testcases.steps, testcases.source_refs,
               COALESCE(
                 (SELECT jsonb_object_agg(v.definition_id, v.value) FROM custom_field_values v WHERE v.testcase_id = testcases.id),
@@ -1084,8 +1086,8 @@ export class TestcasesService {
         priority, severity, type, automation_status, automation_repo, automation_path, automation_test_name,
         automation_framework, automation_tags, owner_id, component, status, jira_issue_key, jira_url,
         linear_issue_key, linear_url, attachments, created_by, updated_by, estimated_duration, source_refs,
-        notion_page_id, notion_url, scenario_type)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$27,$28,$29::jsonb,$30,$31,$32)
+        notion_page_id, notion_url, scenario_type, test_layer)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$27,$28,$29::jsonb,$30,$31,$32,$33)
        RETURNING *`,
       [
         projectId,
@@ -1128,7 +1130,8 @@ export class TestcasesService {
         JSON.stringify(LegacyService.sanitizeSourceRefsInput(body.sourceRefs)),
         body.notionPageId || null,
         body.notionUrl || null,
-        body.scenarioType || null
+        body.scenarioType || null,
+        body.testLayer || null
       ]
     );
     const row = res.rows[0];
@@ -1231,6 +1234,7 @@ export class TestcasesService {
         owner_id: row.ownerId || null,
         component: row.component || null,
         scenario_type: row.scenarioType || null,
+        test_layer: row.testLayer || null,
         status: row.status || "Draft",
         jira_issue_key: row.jiraIssueKey || null,
         jira_url: row.jiraUrl || null,
@@ -1249,19 +1253,19 @@ export class TestcasesService {
         `INSERT INTO testcases
            (project_id, suite_id, external_id, title, description, preconditions, postconditions, steps, test_data,
             priority, severity, type, automation_status, automation_repo, automation_path, automation_test_name,
-            automation_framework, automation_tags, owner_id, component, scenario_type, status, jira_issue_key, jira_url,
+            automation_framework, automation_tags, owner_id, component, scenario_type, test_layer, status, jira_issue_key, jira_url,
             linear_issue_key, linear_url, notion_page_id, notion_url, attachments, created_by, updated_by, created_at)
          SELECT $1::uuid, r.suite_id, r.external_id, r.title, r.description, r.preconditions, r.postconditions,
                 r.steps, r.test_data, r.priority, r.severity, r.type, r.automation_status, r.automation_repo,
                 r.automation_path, r.automation_test_name, r.automation_framework, r.automation_tags, r.owner_id,
-                r.component, r.scenario_type, r.status, r.jira_issue_key, r.jira_url, r.linear_issue_key, r.linear_url,
+                r.component, r.scenario_type, r.test_layer, r.status, r.jira_issue_key, r.jira_url, r.linear_issue_key, r.linear_url,
                 r.notion_page_id, r.notion_url, r.attachments, $2::uuid, $2::uuid,
                 now() + (r.ord * interval '1 millisecond')
          FROM jsonb_to_recordset($3::jsonb) AS r(
            ord int, suite_id uuid, external_id text, title text, description text, preconditions text,
            postconditions text, steps jsonb, test_data text, priority text, severity text, type text,
            automation_status text, automation_repo text, automation_path text, automation_test_name text,
-           automation_framework text, automation_tags text, owner_id uuid, component text, scenario_type text, status text,
+           automation_framework text, automation_tags text, owner_id uuid, component text, scenario_type text, test_layer text, status text,
            jira_issue_key text, jira_url text, linear_issue_key text, linear_url text, notion_page_id text, notion_url text, attachments text
          )
          ORDER BY r.ord
@@ -1870,15 +1874,21 @@ export class TestcasesService {
     const clearsLinear = body.linearIssueKey === null || body.linearIssueKey === "";
     const clearsNotion = body.notionPageId === null || body.notionPageId === "";
     const clearsScenarioType = body.scenarioType === null || body.scenarioType === "";
+    const clearsTestLayer = body.testLayer === null || body.testLayer === "";
+    const clearsSuiteId = body.suiteId === null || body.suiteId === "";
+    const clearsOwnerId = body.ownerId === null || body.ownerId === "";
     const res = await client.query(
       `UPDATE testcases SET
-       suite_id=$2, title=COALESCE($3,title), description=COALESCE($4,description),
+       suite_id=CASE WHEN $37::boolean THEN NULL ELSE COALESCE($2::uuid,suite_id) END,
+       title=COALESCE($3,title), description=COALESCE($4,description),
        preconditions=COALESCE($5,preconditions), postconditions=COALESCE($6,postconditions),
        steps=COALESCE($7::jsonb,steps), test_data=COALESCE($8,test_data), priority=COALESCE($9,priority),
        severity=COALESCE($10,severity), type=COALESCE($11,type), automation_status=COALESCE($12,automation_status),
        automation_repo=COALESCE($13,automation_repo), automation_path=COALESCE($14,automation_path),
        automation_test_name=COALESCE($15,automation_test_name), automation_framework=COALESCE($16,automation_framework),
-       automation_tags=COALESCE($17,automation_tags), owner_id=$18, component=COALESCE($19,component),
+       automation_tags=COALESCE($17,automation_tags),
+       owner_id=CASE WHEN $38::boolean THEN NULL ELSE COALESCE($18::uuid,owner_id) END,
+       component=COALESCE($19,component),
        status=COALESCE($20,status),
        jira_issue_key=CASE WHEN $29::boolean THEN NULL ELSE COALESCE($21,jira_issue_key) END,
        jira_url=CASE WHEN $29::boolean THEN NULL ELSE COALESCE($22,jira_url) END,
@@ -1889,7 +1899,9 @@ export class TestcasesService {
        attachments=COALESCE($25,attachments), updated_by=$26,
        estimated_duration=COALESCE($27,estimated_duration),
        source_refs=COALESCE($28::jsonb,source_refs), external_id=COALESCE($34,external_id),
-       scenario_type=CASE WHEN $36::boolean THEN NULL ELSE COALESCE($35,scenario_type) END, updated_at=now()
+       scenario_type=CASE WHEN $36::boolean THEN NULL ELSE COALESCE($35,scenario_type) END,
+       test_layer=CASE WHEN $40::boolean THEN NULL ELSE COALESCE($39,test_layer) END,
+       updated_at=now()
        WHERE id=$1 AND deleted_at IS NULL
        RETURNING *`,
       [
@@ -1932,7 +1944,11 @@ export class TestcasesService {
         clearsNotion,
         newExternalId,
         body.scenarioType ?? null,
-        clearsScenarioType
+        clearsScenarioType,
+        clearsSuiteId,
+        clearsOwnerId,
+        body.testLayer ?? null,
+        clearsTestLayer
       ]
     );
     const row = res.rows[0];
@@ -2054,8 +2070,8 @@ export class TestcasesService {
          (project_id, suite_id, external_id, title, description, preconditions, postconditions, steps, test_data,
           priority, severity, type, automation_status, automation_repo, automation_path, automation_test_name,
           automation_framework, automation_tags, owner_id, component, status, jira_issue_key, jira_url,
-          linear_issue_key, linear_url, attachments, created_by, updated_by, notion_page_id, notion_url, scenario_type)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$27,$28,$29,$30)
+          linear_issue_key, linear_url, attachments, created_by, updated_by, notion_page_id, notion_url, scenario_type, test_layer)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$27,$28,$29,$30,$31)
          RETURNING *`,
         [
           src.project_id,
@@ -2087,7 +2103,8 @@ export class TestcasesService {
           uid,
           src.notion_page_id,
           src.notion_url,
-          src.scenario_type
+          src.scenario_type,
+          src.test_layer
         ]
       );
       const row = res.rows[0];
@@ -2140,11 +2157,13 @@ export class TestcasesService {
      * to unfiled cases is also the value that makes a case unfiled.
      */
     const clearSuite = String(body.suiteId ?? "").toLowerCase() === "none";
+    const clearTestLayer = String(body.testLayer ?? "").toLowerCase() === "none";
     await this.db.query(
       `UPDATE testcases SET priority=COALESCE($2,priority),
        suite_id = CASE WHEN $8::boolean THEN NULL ELSE COALESCE($3::uuid, suite_id) END,
        status=COALESCE($4,status), owner_id=COALESCE($5,owner_id), automation_status=COALESCE($6,automation_status),
        severity=COALESCE($9,severity),
+       test_layer = CASE WHEN $11::boolean THEN NULL ELSE COALESCE($10, test_layer) END,
        updated_by=$7, updated_at=now()
        WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`,
       [
@@ -2156,12 +2175,14 @@ export class TestcasesService {
         body.automationStatus || null,
         uid,
         clearSuite,
-        body.severity || null
+        body.severity || null,
+        clearTestLayer ? null : body.testLayer || null,
+        clearTestLayer
       ]
     );
     await this.legacy.logProjectActivity(projectId, uid, "testcase_bulk_updated", "testcase", null, null, {
       testcaseIds: ids,
-      fields: { priority: body.priority || null, suiteId: body.suiteId || null, status: body.status || null, ownerId: body.ownerId || null, automationStatus: body.automationStatus || null, severity: body.severity || null }
+      fields: { priority: body.priority || null, suiteId: body.suiteId || null, status: body.status || null, ownerId: body.ownerId || null, automationStatus: body.automationStatus || null, severity: body.severity || null, testLayer: body.testLayer || null }
     });
     await this.suitesCache.invalidate(projectId);
     await this.testcasesListCache.invalidate(projectId);

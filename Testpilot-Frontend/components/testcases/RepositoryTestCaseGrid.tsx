@@ -43,8 +43,6 @@ const GRID_TYPES = [
   "Smoke",
   "Sanity",
   "Integration",
-  "API",
-  "UI",
   "Performance",
   "Security",
   "Acceptance",
@@ -53,6 +51,7 @@ const GRID_TYPES = [
   "Exploratory",
   "Other",
 ];
+const GRID_TEST_LAYERS = ["UI", "API", "E2E", "Mobile", "DB"];
 const GRID_AUTOMATION = ["Automated", "Not Automated", "To Be Automated", "Can't Automate"];
 const GRID_SCENARIO_TYPES = ["Positive", "Negative", "Edge Case"];
 const ID_PREFIX_OPTIONS = ["Auto", "SMOKE", "IT", "UAT", "REG", "DT"] as const;
@@ -71,6 +70,7 @@ type GridColKey =
   | EditableTextField
   | "manualRequirements"
   | "suiteId"
+  | "testLayer"
   | "type"
   | "scenarioType"
   | "priority"
@@ -90,6 +90,7 @@ const COMPACT_COLUMNS: GridColumnDef[] = [
   { key: "component", label: "Module / Menu / Endpoint", isText: true, minWidth: 140 },
   { key: "title", label: "Scenario / Test Case", isText: true, multiline: true, minWidth: 180 },
   { key: "suiteId", label: "Suite", isText: false, minWidth: 110 },
+  { key: "testLayer", label: "Type Layer", isText: false, minWidth: 95 },
   { key: "type", label: "Type", isText: false, minWidth: 100 },
   { key: "priority", label: "Priority", isText: false, minWidth: 80 },
   { key: "status", label: "Status", isText: false, minWidth: 95 },
@@ -109,6 +110,7 @@ const FULLSCREEN_COLUMNS: GridColumnDef[] = [
   { key: "manualRequirements", label: "Requirements", isText: false, minWidth: 165 },
   { key: "suiteId", label: "Suite", isText: false, minWidth: 120 },
   { key: "priority", label: "Priority", isText: false, minWidth: 85 },
+  { key: "testLayer", label: "Type Layer", isText: false, minWidth: 100 },
   { key: "type", label: "Test Type", isText: false, minWidth: 110 },
   { key: "status", label: "Status", isText: false, minWidth: 100 },
   { key: "automationStatus", label: "Automation", isText: false, minWidth: 120 },
@@ -125,6 +127,7 @@ const DEFAULT_COL_WIDTHS: Record<GridColKey, number> = {
   description: 220,
   manualRequirements: 175,
   suiteId: 145,
+  testLayer: 105,
   type: 120,
   scenarioType: 125,
   priority: 90,
@@ -273,6 +276,7 @@ export function RepositoryTestCaseGrid({
   const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null);
   const [deletingRows, setDeletingRows] = useState(false);
   const [bulkUpdatingStatus, setBulkUpdatingStatus] = useState(false);
+  const [fillingDown, setFillingDown] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -286,6 +290,7 @@ export function RepositoryTestCaseGrid({
   const [newSteps, setNewSteps] = useState("");
   const [newExpectedResult, setNewExpectedResult] = useState("");
   const [newNotes, setNewNotes] = useState("");
+  const [newTestLayer, setNewTestLayer] = useState("");
   const [newType, setNewType] = useState("Functional");
   const [newScenarioType, setNewScenarioType] = useState("");
   const [newPriority, setNewPriority] = useState("P2");
@@ -551,6 +556,154 @@ export function RepositoryTestCaseGrid({
     [bulkUpdatingStatus, markSaved, onCasesChanged, onPatchCaseLocal, projectId, selectedCaseIdSet]
   );
 
+  const handleFillDown = useCallback(
+    async (rowIdx: number, colIdx: number) => {
+      if (fillingDown || rowIdx < 0 || rowIdx >= cases.length - 1) return;
+      const sourceTc = cases[rowIdx];
+      const col = visibleColumns[colIdx];
+      if (!sourceTc || !col) return;
+      if (col.key === "manualRequirements" || col.key === "externalId") return;
+
+      const targetRows = cases.slice(rowIdx + 1);
+      if (targetRows.length === 0) return;
+
+      type RowUpdate = {
+        tc: TestCaseListItem;
+        patch: Partial<TestCaseListItem> & Record<string, unknown>;
+      };
+      const updates: RowUpdate[] = [];
+
+      if (col.isText) {
+        const field = col.key as EditableTextField;
+        const sourceText = getFieldTextValue(sourceTc, field);
+        const trimmedSource = sourceText.trim();
+        if (!trimmedSource) return;
+
+        for (const targetTc of targetRows) {
+          if (field === "steps") {
+            if (formatStepsOnly(targetTc.steps) === trimmedSource) continue;
+            const nextSteps = buildStepsWithActionsAndExpected(
+              sourceText,
+              formatExpectedResult(targetTc.steps)
+            );
+            updates.push({ tc: targetTc, patch: { steps: JSON.stringify(nextSteps) } });
+          } else if (field === "expectedResult") {
+            if (formatExpectedResult(targetTc.steps) === trimmedSource) continue;
+            const nextSteps = buildStepsWithActionsAndExpected(
+              formatStepsOnly(targetTc.steps),
+              sourceText
+            );
+            updates.push({ tc: targetTc, patch: { steps: JSON.stringify(nextSteps) } });
+          } else {
+            if (getFieldTextValue(targetTc, field) === trimmedSource) continue;
+            updates.push({ tc: targetTc, patch: { [field]: trimmedSource } });
+          }
+        }
+      } else {
+        const selectKey = col.key as
+          | "suiteId"
+          | "testLayer"
+          | "type"
+          | "scenarioType"
+          | "priority"
+          | "status"
+          | "automationStatus";
+        const sourceVal =
+          selectKey === "suiteId"
+            ? (sourceTc.suiteId ?? null)
+            : selectKey === "testLayer"
+              ? (sourceTc.testLayer ?? null)
+              : selectKey === "scenarioType"
+                ? (sourceTc.scenarioType ?? null)
+                : sourceTc[selectKey];
+
+        for (const targetTc of targetRows) {
+          const targetVal =
+            selectKey === "suiteId"
+              ? (targetTc.suiteId ?? null)
+              : selectKey === "testLayer"
+                ? (targetTc.testLayer ?? null)
+                : selectKey === "scenarioType"
+                  ? (targetTc.scenarioType ?? null)
+                  : targetTc[selectKey];
+          if (targetVal === sourceVal) continue;
+          updates.push({ tc: targetTc, patch: { [selectKey]: sourceVal } });
+        }
+      }
+
+      if (updates.length === 0) return;
+
+      setFillingDown(true);
+      setSaveState("saving");
+      setSaveError(null);
+      for (const { tc, patch } of updates) {
+        onPatchCaseLocal(tc.id, patch);
+      }
+
+      try {
+        const bulkSupported =
+          col.key === "priority" ||
+          col.key === "status" ||
+          col.key === "automationStatus" ||
+          col.key === "suiteId" ||
+          col.key === "testLayer";
+
+        if (bulkSupported) {
+          const ids = updates.map((u) => u.tc.id);
+          const bulkPayload: {
+            testcaseIds: string[];
+            priority?: string;
+            suiteId?: string;
+            status?: string;
+            automationStatus?: string;
+            testLayer?: string;
+          } = { testcaseIds: ids };
+
+          if (col.key === "suiteId") {
+            bulkPayload.suiteId = sourceTc.suiteId ?? "none";
+          } else if (col.key === "testLayer") {
+            bulkPayload.testLayer = sourceTc.testLayer || "none";
+          } else if (col.key === "priority") {
+            bulkPayload.priority = sourceTc.priority;
+          } else if (col.key === "status") {
+            bulkPayload.status = sourceTc.status;
+          } else if (col.key === "automationStatus") {
+            bulkPayload.automationStatus = sourceTc.automationStatus;
+          }
+
+          await bulkUpdateTestCases(projectId, bulkPayload);
+        } else {
+          const CONCURRENCY = 5;
+          for (let i = 0; i < updates.length; i += CONCURRENCY) {
+            const batch = updates.slice(i, i + CONCURRENCY);
+            await Promise.all(batch.map(({ tc, patch }) => updateTestCase(projectId, tc.id, patch)));
+          }
+        }
+
+        markSaved();
+        if (col.key === "suiteId") {
+          await onCasesChanged();
+        }
+      } catch (err) {
+        setSaveState("error");
+        setSaveError(err instanceof Error ? err.message : "Failed to fill down cells");
+        await onCasesChanged();
+      } finally {
+        setFillingDown(false);
+      }
+    },
+    [
+      cases,
+      fillingDown,
+      getFieldTextValue,
+      markSaved,
+      onCasesChanged,
+      onPatchCaseLocal,
+      projectId,
+      visibleColumns,
+    ]
+  );
+
   const getCellDisplayValue = useCallback(
     (tc: TestCaseListItem, colKey: GridColKey): string => {
       switch (colKey) {
@@ -558,6 +711,8 @@ export function RepositoryTestCaseGrid({
           return (tc.manualRequirements ?? []).map((r) => r.reqKey).join(", ");
         case "suiteId":
           return suites.find((s) => s.id === tc.suiteId)?.name ?? "Unassigned";
+        case "testLayer":
+          return tc.testLayer ?? "";
         case "type":
           return tc.type;
         case "scenarioType":
@@ -588,6 +743,7 @@ export function RepositoryTestCaseGrid({
           description: tc.description || undefined,
           preconditions: tc.preconditions || undefined,
           testData: tc.testData || undefined,
+          testLayer: tc.testLayer || undefined,
           type: tc.type,
           scenarioType: tc.scenarioType || undefined,
           priority: tc.priority,
@@ -743,6 +899,7 @@ export function RepositoryTestCaseGrid({
         description: newNotes.trim() || undefined,
         preconditions: newPreconditions.trim() || undefined,
         testData: newTestData.trim() || undefined,
+        testLayer: newTestLayer || undefined,
         type: newType,
         scenarioType: newScenarioType || undefined,
         priority: newPriority,
@@ -764,7 +921,7 @@ export function RepositoryTestCaseGrid({
     } finally {
       setCreatingRow(false);
     }
-  }, [activeSuiteId, cases, creatingRow, markSaved, newAutomation, newExpectedResult, newModule, newNotes, newPreconditions, newPrefix, newPriority, newScenarioType, newStatus, newSteps, newTestData, newTitle, newType, onCasesChanged, projectId]);
+  }, [activeSuiteId, cases, creatingRow, markSaved, newAutomation, newExpectedResult, newModule, newNotes, newPreconditions, newPrefix, newPriority, newScenarioType, newStatus, newSteps, newTestData, newTestLayer, newTitle, newType, onCasesChanged, projectId]);
 
   const handleGridPaste = useCallback((e: React.ClipboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement | null;
@@ -932,6 +1089,33 @@ export function RepositoryTestCaseGrid({
   const selectedCellValue =
     selectedRow && selectedCol ? getCellDisplayValue(selectedRow, selectedCol.key) : "";
 
+  const renderFillHandle = (rowIdx: number, colIdx: number) => (
+    <span
+      role="button"
+      tabIndex={-1}
+      aria-label="Fill down"
+      title={
+        rowIdx < cases.length - 1
+          ? "Double-click to fill down to all rows below"
+          : "No rows below to fill"
+      }
+      onMouseDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      onDoubleClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void handleFillDown(rowIdx, colIdx);
+      }}
+      className="absolute -bottom-[4px] -right-[4px] z-20 h-2.5 w-2.5 cursor-crosshair rounded-[1px] border border-[var(--background)] bg-[var(--brand-primary)] shadow-sm transition-transform hover:scale-125"
+    />
+  );
+
   return (
     <div
       ref={gridContainerRef}
@@ -974,7 +1158,8 @@ export function RepositoryTestCaseGrid({
             <kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">Enter</kbd> /{" "}
             <kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">F2</kbd> edit &middot;{" "}
             <kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">Ctrl+C</kbd> copy &middot;{" "}
-            <kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">Shift+Click</kbd> range
+            <kbd className="rounded border border-[var(--border)] bg-[var(--background)] px-1 py-0.5 text-[10px]">Shift+Click</kbd> range &middot;{" "}
+            <span>Double-click corner to fill down</span>
           </span>
           {saveState === "saving" && (
             <span className="inline-flex items-center gap-1 text-[var(--brand-primary)]">
@@ -1274,40 +1459,45 @@ export function RepositoryTestCaseGrid({
                       const selectVal =
                         col.key === "suiteId"
                           ? (tc.suiteId ?? "")
-                          : col.key === "type"
-                            ? tc.type
-                            : col.key === "scenarioType"
-                              ? (tc.scenarioType ?? "")
-                              : col.key === "priority"
-                                ? tc.priority
-                                : col.key === "status"
-                                  ? tc.status
-                                  : tc.automationStatus;
+                          : col.key === "testLayer"
+                            ? (tc.testLayer ?? "")
+                            : col.key === "type"
+                              ? tc.type
+                              : col.key === "scenarioType"
+                                ? (tc.scenarioType ?? "")
+                                : col.key === "priority"
+                                  ? tc.priority
+                                  : col.key === "status"
+                                    ? tc.status
+                                    : tc.automationStatus;
                       const options =
                         col.key === "suiteId"
                           ? null
-                          : col.key === "type"
-                            ? GRID_TYPES
-                            : col.key === "scenarioType"
-                              ? GRID_SCENARIO_TYPES
-                              : col.key === "priority"
-                                ? GRID_PRIORITIES
-                                : col.key === "status"
-                                  ? GRID_STATUSES
-                                  : GRID_AUTOMATION;
+                          : col.key === "testLayer"
+                            ? GRID_TEST_LAYERS
+                            : col.key === "type"
+                              ? (tc.type && !GRID_TYPES.includes(tc.type) ? [tc.type, ...GRID_TYPES] : GRID_TYPES)
+                              : col.key === "scenarioType"
+                                ? GRID_SCENARIO_TYPES
+                                : col.key === "priority"
+                                  ? GRID_PRIORITIES
+                                  : col.key === "status"
+                                    ? GRID_STATUSES
+                                    : GRID_AUTOMATION;
 
                       return (
                         <td
                           key={col.key}
                           data-grid-cell={`${idx}-${colIdx}`}
                           onClick={() => setActiveCell({ rowIdx: idx, colIdx })}
-                          className={`border-r border-[var(--border)] px-1.5 py-1 align-top ${frozenCls} ${cellRingClass(colIdx)}`}
+                          className={`relative border-r border-[var(--border)] px-1.5 py-1 align-top ${frozenCls} ${cellRingClass(colIdx)}`}
                         >
                           <select
                             value={selectVal}
                             onChange={(e) => {
                               const v = e.target.value;
                               if (col.key === "suiteId") void persistField(tc, { suiteId: v || null });
+                              else if (col.key === "testLayer") void persistField(tc, { testLayer: v || null });
                               else if (col.key === "scenarioType") void persistField(tc, { scenarioType: v || null });
                               else void persistField(tc, { [col.key]: v });
                             }}
@@ -1326,7 +1516,7 @@ export function RepositoryTestCaseGrid({
                               </>
                             ) : (
                               <>
-                                {col.key === "scenarioType" && <option value="">—</option>}
+                                {(col.key === "scenarioType" || col.key === "testLayer") && <option value="">—</option>}
                                 {options!.map((opt) => (
                                   <option key={opt} value={opt}>
                                     {opt}
@@ -1335,6 +1525,7 @@ export function RepositoryTestCaseGrid({
                               </>
                             )}
                           </select>
+                          {isCellActive(colIdx) && renderFillHandle(idx, colIdx)}
                         </td>
                       );
                     }
@@ -1349,6 +1540,8 @@ export function RepositoryTestCaseGrid({
                       (field === "steps" || field === "expectedResult") && displayVal.length > 260;
                     const previewVal = isLongStepOrExpected ? `${displayVal.slice(0, 260)}…` : displayVal;
 
+                    const isFillableTextCol = field !== "externalId";
+
                     return (
                       <td
                         key={col.key}
@@ -1359,7 +1552,7 @@ export function RepositoryTestCaseGrid({
                           else setActiveCell({ rowIdx: idx, colIdx });
                         }}
                         onDoubleClick={() => !isEditingThis && startEditing(tc, field)}
-                        className={`cursor-cell border-r border-[var(--border)] px-2 py-1 align-top ${frozenCls} ${
+                        className={`relative cursor-cell border-r border-[var(--border)] px-2 py-1 align-top ${frozenCls} ${
                           isMono
                             ? "font-mono text-[11.5px] text-[var(--foreground)]"
                             : isTitle
@@ -1434,6 +1627,7 @@ export function RepositoryTestCaseGrid({
                             {previewVal || <span className="opacity-30">—</span>}
                           </span>
                         )}
+                        {isCellActive(colIdx) && !isEditingThis && isFillableTextCol && renderFillHandle(idx, colIdx)}
                       </td>
                     );
                   })}
@@ -1634,6 +1828,23 @@ export function RepositoryTestCaseGrid({
                     return (
                       <td key={col.key} className="border-r border-[var(--border)] px-2 py-1 text-[11.5px] text-[var(--muted)]">
                         {activeSuiteId ? "Current suite" : "Unassigned"}
+                      </td>
+                    );
+                  case "testLayer":
+                    return (
+                      <td key={col.key} className="border-r border-[var(--border)] px-1.5 py-1">
+                        <select
+                          value={newTestLayer}
+                          onChange={(e) => setNewTestLayer(e.target.value)}
+                          className="w-full rounded border border-[var(--border)] bg-[var(--background)] px-1 py-1 text-[12px] outline-none"
+                        >
+                          <option value="">—</option>
+                          {GRID_TEST_LAYERS.map((layer) => (
+                            <option key={layer} value={layer}>
+                              {layer}
+                            </option>
+                          ))}
+                        </select>
                       </td>
                     );
                   case "type":

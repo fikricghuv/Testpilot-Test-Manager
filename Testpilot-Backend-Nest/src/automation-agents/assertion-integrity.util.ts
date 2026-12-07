@@ -67,6 +67,10 @@ const STRONG_MATCHERS = new Set([
   "toStrictEqual",
   "toBe",
   "toMatch",
+  "toMatchObject",
+  "toHaveProperty",
+  "toContainEqual",
+  "toHaveLength",
   "toMatchAriaSnapshot",
   "toHaveScreenshot"
 ]);
@@ -76,7 +80,8 @@ const WEAK_MATCHERS = new Set([
   "toBeAttached",
   "toBeTruthy",
   "toBeDefined",
-  "toBeEnabled"
+  "toBeEnabled",
+  "toBeOK"
 ]);
 
 const MATCHER_STRENGTH: Record<string, number> = {
@@ -91,10 +96,18 @@ const MATCHER_STRENGTH: Record<string, number> = {
   toHaveCount: 4,
   toContainText: 4,
   toMatch: 4,
+  toMatchObject: 4,
+  toHaveProperty: 4,
+  toContainEqual: 4,
+  toHaveLength: 4,
   toMatchAriaSnapshot: 4,
   toHaveScreenshot: 4,
+  toContain: 3,
   toBeVisible: 3,
   toBeEnabled: 2,
+  toBeOK: 2,
+  toBeGreaterThanOrEqual: 2,
+  toBeLessThan: 2,
   toBeAttached: 1,
   toBeTruthy: 1,
   toBeDefined: 1

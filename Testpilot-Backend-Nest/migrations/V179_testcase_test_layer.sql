@@ -1,0 +1,1 @@
+ALTER TABLE testcases ADD COLUMN IF NOT EXISTS test_layer VARCHAR(32);

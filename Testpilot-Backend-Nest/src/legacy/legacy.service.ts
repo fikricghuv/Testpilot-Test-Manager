@@ -5338,7 +5338,7 @@ export class LegacyService implements OnModuleInit {
           const targetCasesRes =
             rawIds.length || rawExternalIds.length
               ? await this.db.query(
-                `SELECT tc.id, tc.external_id, tc.title,
+                `SELECT tc.id, tc.external_id, tc.title, tc.type, tc.component,
                         sc.target_url AS script_target_url,
                         (sc.active_version_id IS NOT NULL) AS has_script
                  FROM testcases tc
@@ -5394,9 +5394,14 @@ export class LegacyService implements OnModuleInit {
                     instructions: op.instructions || op.reason || null,
                     zyraSessionId: sessionId
                   });
+                const isApiCase = String(tc.type || "").trim().toUpperCase() === "API";
                 activity.push({
                   actor: "agent",
-                  title: wantsHeal ? "Started Playwright Healer" : "Started 3-Agent Playwright Generator",
+                  title: wantsHeal
+                    ? "Started Playwright Healer"
+                    : isApiCase
+                      ? "Started Playwright API Generator"
+                      : "Started 3-Agent Playwright Generator",
                   detail: `${tc.external_id || tc.title} — Job ${job.id} (${resolvedUrl})`,
                   createdAt: new Date().toISOString()
                 });

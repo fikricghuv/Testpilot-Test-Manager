@@ -199,9 +199,10 @@ const TESTCASE_STATUSES = ["Draft", "In Review", "Approved", "Deprecated", "Arch
 const TESTCASE_PRIORITIES = ["P0", "P1", "P2", "P3", "Not set"];
 const TESTCASE_TYPES = [
   "Functional", "Regression", "Smoke", "Sanity", "Integration",
-  "API", "UI", "Performance", "Security",
+  "Performance", "Security",
   "Acceptance", "Usability", "Compatibility", "Exploratory", "Other",
 ];
+const TESTCASE_LAYERS = ["UI", "API", "E2E", "Mobile", "DB"];
 const TESTCASE_SCENARIO_TYPES = ["Positive", "Negative", "Edge Case"];
 const TESTCASE_AUTOMATION_TYPES = ["Automated", "Not Automated", "To Be Automated", "Can't Automate"];
 /* Matches SUITE_TEXT_MAX_LENGTH in legacy.service.ts: the most a suite description / preconditions may hold. */
@@ -470,6 +471,7 @@ export default function TestCasesPage() {
   const [estimatedDuration, setEstimatedDuration] = useState("");
   const [attachments, setAttachments] = useState("");
   const [type, setType] = useState("Functional");
+  const [testLayer, setTestLayer] = useState("");
   const [scenarioType, setScenarioType] = useState("");
   const [priority, setPriority] = useState("Not set");
   const [status, setStatus] = useState("Draft");
@@ -538,6 +540,7 @@ export default function TestCasesPage() {
   const [suiteStatusFilter, setSuiteStatusFilter] = useState("all");
   const [suitePriorityFilter, setSuitePriorityFilter] = useState("all");
   const [suiteTypeFilter, setSuiteTypeFilter] = useState("all");
+  const [suiteLayerFilter, setSuiteLayerFilter] = useState("all");
   const [suiteAutomationFilter, setSuiteAutomationFilter] = useState("all");
   const [customFieldFilters, setCustomFieldFilters] = useState<CustomFieldFilterCondition[]>([]);
   // Custom tag ids for the toolbar's Tags filter — a case matches when it carries any of them.
@@ -725,6 +728,7 @@ export default function TestCasesPage() {
           "Notes",
           "Suite",
           "Priority",
+          "Type Layer",
           "Test Type",
           "Status",
           "Automation",
@@ -742,6 +746,7 @@ export default function TestCasesPage() {
           tc.description || "",
           (tc.suiteId && suiteNameMap.get(tc.suiteId)) || "",
           tc.priority,
+          tc.testLayer || "",
           tc.type,
           tc.status,
           tc.automationStatus,
@@ -781,6 +786,7 @@ export default function TestCasesPage() {
     suiteStatusFilter !== "all",
     suitePriorityFilter !== "all",
     suiteTypeFilter !== "all",
+    suiteLayerFilter !== "all",
     suiteAutomationFilter !== "all",
     activeJiraIssueKey !== "",
     customFieldFilters.length > 0,
@@ -872,6 +878,7 @@ export default function TestCasesPage() {
     suiteStatusFilter,
     suitePriorityFilter,
     suiteTypeFilter,
+    suiteLayerFilter,
     suiteAutomationFilter,
     activeJiraIssueKey,
     activeLinearIssueKey,
@@ -913,6 +920,7 @@ export default function TestCasesPage() {
         status: suiteStatusFilter === "all" ? undefined : suiteStatusFilter,
         priority: suitePriorityFilter === "all" ? undefined : suitePriorityFilter,
         type: suiteTypeFilter === "all" ? undefined : suiteTypeFilter,
+        testLayer: suiteLayerFilter === "all" ? undefined : suiteLayerFilter,
         automationStatus: suiteAutomationFilter === "all" ? undefined : suiteAutomationFilter,
         jiraIssueKey: activeJiraIssueKey || undefined,
         linearIssueKey: activeLinearIssueKey || undefined,
@@ -951,6 +959,7 @@ export default function TestCasesPage() {
     suitePriorityFilter,
     suiteStatusFilter,
     suiteTypeFilter,
+    suiteLayerFilter,
     suiteAutomationFilter,
     activeJiraIssueKey,
     activeLinearIssueKey,
@@ -986,6 +995,7 @@ export default function TestCasesPage() {
       status: suiteStatusFilter === "all" ? undefined : suiteStatusFilter,
       priority: suitePriorityFilter === "all" ? undefined : suitePriorityFilter,
       type: suiteTypeFilter === "all" ? undefined : suiteTypeFilter,
+      testLayer: suiteLayerFilter === "all" ? undefined : suiteLayerFilter,
       automationStatus: suiteAutomationFilter === "all" ? undefined : suiteAutomationFilter,
       jiraIssueKey: activeJiraIssueKey || undefined,
       linearIssueKey: activeLinearIssueKey || undefined,
@@ -1002,6 +1012,7 @@ export default function TestCasesPage() {
       suiteStatusFilter,
       suitePriorityFilter,
       suiteTypeFilter,
+      suiteLayerFilter,
       suiteAutomationFilter,
       activeJiraIssueKey,
       activeLinearIssueKey,
@@ -1058,6 +1069,7 @@ export default function TestCasesPage() {
     // "Functional"/"P2"/"Not Automated" the moment the panel is reopened. Status keeps its
     // "Draft" default: it has no unselected state on the form to begin with.
     setType((data.type as string) ?? "");
+    setTestLayer((data.testLayer as string) ?? "");
     setScenarioType((data.scenarioType as string) ?? "");
     setPriority((data.priority as string) ?? "");
     setStatus((data.status as string) ?? "Draft");
@@ -1090,6 +1102,7 @@ export default function TestCasesPage() {
     setEstimatedDuration("");
     setAttachments("");
     setType("");
+    setTestLayer("");
     setScenarioType("");
     // New cases start as "Not set", not blank and not P2: the person has not chosen one yet.
     setPriority("Not set");
@@ -1278,6 +1291,7 @@ export default function TestCasesPage() {
           status: suiteStatusFilter === "all" ? undefined : suiteStatusFilter,
           priority: suitePriorityFilter === "all" ? undefined : suitePriorityFilter,
           type: suiteTypeFilter === "all" ? undefined : suiteTypeFilter,
+          testLayer: suiteLayerFilter === "all" ? undefined : suiteLayerFilter,
           automationStatus: suiteAutomationFilter === "all" ? undefined : suiteAutomationFilter,
           jiraIssueKey: activeJiraIssueKey || undefined,
           linearIssueKey: activeLinearIssueKey || undefined,
@@ -1637,6 +1651,7 @@ export default function TestCasesPage() {
           estimatedDuration,
           attachments,
           type,
+          testLayer: testLayer || null,
           scenarioType: scenarioType || null,
           priority,
           status,
@@ -1655,6 +1670,7 @@ export default function TestCasesPage() {
         setSuiteStatusFilter("all");
         setSuitePriorityFilter("all");
         setSuiteTypeFilter("all");
+        setSuiteLayerFilter("all");
         setSuiteAutomationFilter("all");
         // loadData()'s customFieldDefinitions refetch is dropped — creating a testcase never changes
         // field definitions. suites/repoSummary are patched from the exact values just submitted
@@ -1683,6 +1699,7 @@ export default function TestCasesPage() {
           estimatedDuration,
           attachments,
           type,
+          testLayer: testLayer || null,
           scenarioType: scenarioType || null,
           priority,
           status,
@@ -2301,6 +2318,16 @@ export default function TestCasesPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <select
+                      value={suiteLayerFilter}
+                      onChange={(e) => setSuiteLayerFilter(e.target.value)}
+                      className="h-[30px] rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[12px] text-[var(--ink-600)] outline-none transition-colors focus:border-[var(--brand-primary)]"
+                    >
+                      <option value="all">All layers</option>
+                      {TESTCASE_LAYERS.map((option) => (
+                        <option key={option} value={option}>{option}</option>
+                      ))}
+                    </select>
+                    <select
                       value={suiteTypeFilter}
                       onChange={(e) => setSuiteTypeFilter(e.target.value)}
                       className="h-[30px] rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[12px] text-[var(--ink-600)] outline-none transition-colors focus:border-[var(--brand-primary)]"
@@ -2361,6 +2388,7 @@ export default function TestCasesPage() {
                     suiteStatusFilter !== "all" ||
                     suitePriorityFilter !== "all" ||
                     suiteTypeFilter !== "all" ||
+                    suiteLayerFilter !== "all" ||
                     suiteAutomationFilter !== "all" ||
                     Boolean(activeJiraIssueKey) ||
                     Boolean(activeLinearIssueKey) ||
@@ -2395,6 +2423,16 @@ export default function TestCasesPage() {
                           className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-soft)] py-[3px] pl-2 pr-2.5 text-[11.5px] font-medium text-[var(--accent-light)] hover:opacity-80"
                         >
                           <span className="text-[var(--muted)]">Priority:</span> {suitePriorityFilter}
+                          <IconX size={11} stroke={2.5} />
+                        </button>
+                      )}
+                      {suiteLayerFilter !== "all" && (
+                        <button
+                          type="button"
+                          onClick={() => setSuiteLayerFilter("all")}
+                          className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-soft)] py-[3px] pl-2 pr-2.5 text-[11.5px] font-medium text-[var(--accent-light)] hover:opacity-80"
+                        >
+                          <span className="text-[var(--muted)]">Layer:</span> {suiteLayerFilter}
                           <IconX size={11} stroke={2.5} />
                         </button>
                       )}
@@ -2818,9 +2856,19 @@ export default function TestCasesPage() {
                           </Select>
                         </Field>
                         <Field>
+                          <FieldLabel>Type Layer</FieldLabel>
+                          <Select value={testLayer} onChange={(e) => setTestLayer(e.target.value)}>
+                            <option value="">Select</option>
+                            {TESTCASE_LAYERS.map((l) => <option key={l} value={l}>{l}</option>)}
+                          </Select>
+                        </Field>
+                        <Field>
                           <FieldLabel>Type</FieldLabel>
                           <Select value={type} onChange={(e) => setType(e.target.value)}>
                             <option value="" disabled>Select</option>
+                            {type && !TESTCASE_TYPES.includes(type) && (
+                              <option value={type}>{type}</option>
+                            )}
                             {TESTCASE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                           </Select>
                         </Field>
@@ -2984,9 +3032,19 @@ export default function TestCasesPage() {
                               </Select>
                             </Field>
                             <Field>
+                              <FieldLabel>Type Layer</FieldLabel>
+                              <Select value={testLayer} onChange={(e) => setTestLayer(e.target.value)}>
+                                <option value="">Select</option>
+                                {TESTCASE_LAYERS.map((l) => <option key={l} value={l}>{l}</option>)}
+                              </Select>
+                            </Field>
+                            <Field>
                               <FieldLabel>Type</FieldLabel>
                               <Select value={type} onChange={(e) => setType(e.target.value)}>
                                 <option value="" disabled>Select</option>
+                                {type && !TESTCASE_TYPES.includes(type) && (
+                                  <option value={type}>{type}</option>
+                                )}
                                 {TESTCASE_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                               </Select>
                             </Field>
@@ -3218,6 +3276,10 @@ export default function TestCasesPage() {
                     projectId={projectId}
                     testcaseId={panelTestcaseId}
                     testcaseTitle={title}
+                    testcaseType={type}
+                    testcaseTestLayer={testLayer}
+                    testcaseScenarioType={scenarioType}
+                    testcaseComponent={component}
                   />
                 )}
               </>

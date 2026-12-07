@@ -65,6 +65,7 @@ export interface TestCaseListItem {
   severity?: string | null;
   component?: string | null;
   scenarioType?: string | null;
+  testLayer?: string | null;
   description?: string | null;
   preconditions?: string | null;
   testData?: string | null;
@@ -92,6 +93,7 @@ export async function listTestCases(
     status?: string;
     priority?: string;
     type?: string;
+    testLayer?: string;
     automationStatus?: string;
     jiraIssueKey?: string;
     linearIssueKey?: string;
@@ -176,7 +178,7 @@ export async function duplicateTestCase(projectId: string, testcaseId: string): 
   return api(`/api/projects/${projectId}/testcases/${testcaseId}/duplicate`, { method: "POST" });
 }
 
-export async function bulkUpdateTestCases(projectId: string, data: { testcaseIds: string[]; priority?: string; suiteId?: string; status?: string; ownerId?: string; automationStatus?: string; severity?: string }): Promise<void> {
+export async function bulkUpdateTestCases(projectId: string, data: { testcaseIds: string[]; priority?: string; suiteId?: string; status?: string; ownerId?: string; automationStatus?: string; severity?: string; testLayer?: string }): Promise<void> {
   await api(`/api/projects/${projectId}/testcases/bulk-update`, { method: "POST", body: data });
 }
 
