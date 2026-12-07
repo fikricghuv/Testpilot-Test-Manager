@@ -96,6 +96,26 @@ export class KnowledgeController {
     return this.knowledgeSvc.searchKnowledgeBase(projectId, req.userId, query);
   }
 
+  @Get("/api/projects/:projectId/knowledge-base/trash")
+  listKnowledgeTrash(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
+    return this.knowledgeSvc.listKnowledgeTrash(projectId, req.userId);
+  }
+
+  @Delete("/api/projects/:projectId/knowledge-base/folders/:folderId/permanent")
+  permanentDeleteKnowledgeFolder(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Param("folderId") folderId: string) {
+    return this.knowledgeSvc.permanentDeleteKnowledgeFolder(projectId, req.userId, folderId);
+  }
+
+  @Delete("/api/projects/:projectId/knowledge-base/documents/:documentId/permanent")
+  permanentDeleteKnowledgeDocument(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Param("documentId") documentId: string) {
+    return this.knowledgeSvc.permanentDeleteKnowledgeDocument(projectId, req.userId, documentId);
+  }
+
+  @Delete("/api/projects/:projectId/knowledge-base/files/:fileId/permanent")
+  permanentDeleteKnowledgeFile(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Param("fileId") fileId: string) {
+    return this.knowledgeSvc.permanentDeleteKnowledgeFile(projectId, req.userId, fileId);
+  }
+
   @Get("/api/projects/:projectId/knowledge-base/documents")
   listKnowledgeDocuments(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Query() query: Record<string, any>) {
     return this.knowledgeSvc.listKnowledgeDocuments(projectId, req.userId, query);

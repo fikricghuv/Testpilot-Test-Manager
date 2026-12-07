@@ -152,6 +152,35 @@ export class KnowledgeService {
     throw new ForbiddenException({ error: "You can only modify items you created" });
   }
 
+  /**
+   * Collaborative KB access for folders, documents, and files: any project member
+   * (owner, manager, or qa_engineer) can create, edit, move, delete, and restore team notes.
+   */
+  private kbRequireCollaboratorAccess(role: string) {
+    if (role === "owner" || role === "manager" || role === "qa_engineer") return;
+    throw new ForbiddenException({ error: "Project membership required" });
+  }
+
+  private async removeKnowledgeChunks(
+    runner: { query: (text: string, values?: unknown[]) => Promise<unknown> },
+    sourceType: "document" | "file",
+    sourceIds: string[],
+    projectId?: string
+  ): Promise<void> {
+    if (!sourceIds.length) return;
+    if (projectId) {
+      await runner.query(
+        "DELETE FROM knowledge_document_chunks WHERE project_id = $1 AND source_type = $2 AND source_id = ANY($3::uuid[])",
+        [projectId, sourceType, sourceIds]
+      );
+      return;
+    }
+    await runner.query(
+      "DELETE FROM knowledge_document_chunks WHERE source_type = $1 AND source_id = ANY($2::uuid[])",
+      [sourceType, sourceIds]
+    );
+  }
+
   // A malformed id gets the same answer as a well-formed one that doesn't exist. Without the guard
   // the failed uuid cast surfaces as a 500, so a URL typo reads as a server fault — the same reason
   // isUuid() guards the custom-field and attachment resolvers.
@@ -294,7 +323,7 @@ export class KnowledgeService {
     await this.legacy.requireProjectAccess(uid, projectId);
     const folder = await this.kbFolder(projectId, folderId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, folder.created_by, uid);
+    this.kbRequireCollaboratorAccess(role);
 
     // Bounded before the statement runs: an over-long name used to reach the column and come back as
     // 22001, which nothing caught — so a rename answered 500. Basecamp 10199204536.
@@ -326,7 +355,7 @@ export class KnowledgeService {
     const folder = await this.kbFolder(projectId, folderId);
     if (folder.is_root) throw new BadRequestException({ error: "The root folder cannot be moved" });
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, folder.created_by, uid);
+    this.kbRequireCollaboratorAccess(role);
 
     const targetParentId = String(body.parentFolderId || "");
     if (!targetParentId) throw new BadRequestException({ error: "parentFolderId is required" });
@@ -384,6 +413,17 @@ export class KnowledgeService {
     if (!folderIds.length) return;
     const cte = KnowledgeService.DESCENDANTS_CTE;
 
+    const affectedDocs = await client.query<{ id: string }>(
+      `${cte} SELECT id FROM knowledge_documents
+       WHERE folder_id IN (SELECT id FROM descendants) AND is_deleted = false AND title <> '${LegacyService.ZYRA_MEMORY_DOC_TITLE}'`,
+      [folderIds]
+    );
+    const affectedFiles = await client.query<{ id: string }>(
+      `${cte} SELECT id FROM knowledge_files
+       WHERE folder_id IN (SELECT id FROM descendants) AND is_deleted = false`,
+      [folderIds]
+    );
+
     await client.query(
       `${cte} UPDATE knowledge_folders SET is_deleted = true, deleted_at = now(), deletion_reason = $3, updated_at = now(), updated_by = $2
        WHERE id IN (SELECT id FROM descendants)`,
@@ -401,6 +441,8 @@ export class KnowledgeService {
        WHERE folder_id IN (SELECT id FROM descendants) AND is_deleted = false`,
       [folderIds]
     );
+    await this.removeKnowledgeChunks(client, "document", affectedDocs.rows.map((r) => r.id));
+    await this.removeKnowledgeChunks(client, "file", affectedFiles.rows.map((r) => r.id));
     // The memory document was spared above, so it would now point at a deleted folder and appear in
     // no listing at all — kept but invisible is worse than a clear refusal. Re-home it to the root
     // OF ITS OWN PROJECT — folderIds can span multiple projects, so this can't be a single constant
@@ -420,24 +462,9 @@ export class KnowledgeService {
     const folder = await this.kbFolder(projectId, folderId);
     if (folder.is_root) throw new BadRequestException({ error: "The root folder cannot be deleted" });
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, folder.created_by, uid);
-
-    const filesToPurge = await this.db.query<{ storage_key: string }>(
-      `${KnowledgeService.DESCENDANTS_CTE} SELECT storage_key FROM knowledge_files WHERE folder_id IN (SELECT id FROM descendants) AND is_deleted = false`,
-      [[folderId]]
-    );
+    this.kbRequireCollaboratorAccess(role);
 
     await this.db.transaction((client) => this.cascadeSoftDeleteFolderTree(client, [folderId], uid, "manual"));
-
-    // Storage cleanup runs after the DB commit and is best-effort: the soft-delete is the
-    // source of truth, so a transient S3 failure here shouldn't surface as a failed delete.
-    await Promise.all(
-      filesToPurge.rows.map((row) =>
-        this.storage
-          .delete(row.storage_key)
-          .catch((error) => this.logger.warn(`Failed to delete storage object ${row.storage_key}: ${error}`))
-      )
-    );
 
     await this.legacy.logProjectActivity(projectId, uid, "deleted", "knowledge_folder", folderId, folder.name, {});
     return { success: true };
@@ -447,7 +474,7 @@ export class KnowledgeService {
     const uid = this.requireUser(userId);
     await this.legacy.requireProjectAccess(uid, projectId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireOwnerOrManager(role);
+    this.kbRequireCollaboratorAccess(role);
     // Restore resolves nothing first (a deleted row is invisible to kbFolder), so the uuid guard
     // has to sit here rather than in the resolver.
     if (!isUuid(folderId)) throw new NotFoundException({ error: "Folder not found" });
@@ -463,13 +490,45 @@ export class KnowledgeService {
         error: `This folder was removed when ${disconnectedWhat} and can't be restored. Reconnect and sync to create a new one.`
       });
     }
-    const res = await this.db.query(
-      "UPDATE knowledge_folders SET is_deleted = false, deleted_at = NULL, updated_by = $2, updated_at = now() WHERE id = $1 AND project_id = $3 RETURNING *",
-      [folderId, uid, projectId]
-    );
-    if (!res.rows[0]) throw new NotFoundException({ error: "Folder not found" });
-    await this.legacy.logProjectActivity(projectId, uid, "restored", "knowledge_folder", folderId, res.rows[0].name, {});
-    return toCamel(res.rows[0]);
+
+    const restored = await this.db.transaction(async (client) => {
+      const cte = KnowledgeService.DESCENDANTS_CTE;
+      const folderRes = await client.query(
+        `${cte} UPDATE knowledge_folders
+         SET is_deleted = false, deleted_at = NULL, deletion_reason = NULL, updated_by = $2, updated_at = now()
+         WHERE id IN (SELECT id FROM descendants)
+           AND project_id = $3
+           AND (deletion_reason IS NULL OR deletion_reason <> 'integration_disconnect')
+         RETURNING *`,
+        [[folderId], uid, projectId]
+      );
+      const docRes = await client.query<{ id: string; organization_id: string }>(
+        `${cte} UPDATE knowledge_documents
+         SET is_deleted = false, deleted_at = NULL, updated_by = $2, updated_at = now()
+         WHERE folder_id IN (SELECT id FROM descendants) AND project_id = $3 AND is_deleted = true
+         RETURNING id, organization_id`,
+        [[folderId], uid, projectId]
+      );
+      const fileRes = await client.query<{ id: string; organization_id: string }>(
+        `${cte} UPDATE knowledge_files
+         SET is_deleted = false, deleted_at = NULL, updated_at = now()
+         WHERE folder_id IN (SELECT id FROM descendants) AND project_id = $3 AND is_deleted = true
+         RETURNING id, organization_id`,
+        [[folderId], uid, projectId]
+      );
+      const target = folderRes.rows.find((r) => r.id === folderId) || folderRes.rows[0];
+      return { target, docs: docRes.rows, files: fileRes.rows };
+    });
+
+    if (!restored.target) throw new NotFoundException({ error: "Folder not found" });
+    for (const d of restored.docs) {
+      this.legacy.enqueueEmbedding(d.organization_id, projectId, "document", d.id, "updated");
+    }
+    for (const f of restored.files) {
+      this.legacy.enqueueEmbedding(f.organization_id, projectId, "file", f.id, "created");
+    }
+    await this.legacy.logProjectActivity(projectId, uid, "restored", "knowledge_folder", folderId, restored.target.name, {});
+    return toCamel(restored.target);
   }
 
   // Bundles a folder (and every non-deleted subfolder beneath it) into a zip: documents as
@@ -965,7 +1024,7 @@ export class KnowledgeService {
     await this.legacy.requireProjectAccess(uid, projectId);
     const doc = await this.legacy.kbDocument(projectId, documentId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, doc.created_by, uid);
+    this.kbRequireCollaboratorAccess(role);
     // Provider-owned mirrors are rewritten wholesale by every sync, so an edit here would be
     // silently discarded later. Comments are the writable channel on these documents — they live
     // in knowledge_document_comments, untouched by sync. Enforced here and not only in the editor,
@@ -1106,7 +1165,7 @@ export class KnowledgeService {
     await this.legacy.requireProjectAccess(uid, projectId);
     const doc = await this.kbDocument(projectId, documentId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, doc.created_by, uid);
+    this.kbRequireCollaboratorAccess(role);
     const folderId = String(body.folderId || "");
     if (!folderId) throw new BadRequestException({ error: "folderId is required" });
     await this.kbFolder(projectId, folderId);
@@ -1154,16 +1213,19 @@ export class KnowledgeService {
     await this.legacy.requireProjectAccess(uid, projectId);
     const doc = await this.kbDocument(projectId, documentId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, doc.created_by, uid);
+    this.kbRequireCollaboratorAccess(role);
     if (this.isZyraMemoryDocument(doc)) {
       throw new BadRequestException({
         error: `"${LegacyService.ZYRA_MEMORY_DOC_TITLE}" is managed by Zyra and can't be deleted — it holds everything Zyra has learned about this project. A project owner or manager can remove individual entries from it instead.`
       });
     }
-    await this.db.query(
-      "UPDATE knowledge_documents SET is_deleted = true, deleted_at = now(), updated_by = $2, updated_at = now() WHERE id = $1",
-      [documentId, uid]
-    );
+    await this.db.transaction(async (client) => {
+      await client.query(
+        "UPDATE knowledge_documents SET is_deleted = true, deleted_at = now(), updated_by = $2, updated_at = now() WHERE id = $1",
+        [documentId, uid]
+      );
+      await this.removeKnowledgeChunks(client, "document", [documentId], projectId);
+    });
     await this.legacy.logProjectActivity(projectId, uid, "deleted", "knowledge_document", documentId, doc.title, {});
     await this.notifyKnowledgeItem({ kind: "deleted", projectId, actorId: uid, itemId: documentId, name: doc.title, ownerId: doc.created_by ?? null, isDocument: true });
     return { success: true };
@@ -1304,7 +1366,7 @@ export class KnowledgeService {
     const uid = this.requireUser(userId);
     await this.legacy.requireProjectAccess(uid, projectId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireOwnerOrManager(role);
+    this.kbRequireCollaboratorAccess(role);
     if (!isUuid(documentId)) throw new NotFoundException({ error: "Document not found" });
     const res = await this.db.query(
       `UPDATE knowledge_documents SET is_deleted = false, deleted_at = NULL, updated_by = $2, updated_at = now()
@@ -1312,6 +1374,7 @@ export class KnowledgeService {
       [documentId, uid, projectId]
     );
     if (!res.rows[0]) throw new NotFoundException({ error: "Document not found" });
+    this.legacy.enqueueEmbedding(res.rows[0].organization_id, projectId, "document", documentId, "updated");
     await this.legacy.logProjectActivity(projectId, uid, "restored", "knowledge_document", documentId, res.rows[0].title, {});
     return toCamel(res.rows[0]);
   }
@@ -1766,7 +1829,7 @@ export class KnowledgeService {
     await this.legacy.requireProjectAccess(uid, projectId);
     const file = await this.kbFile(projectId, fileId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, file.uploaded_by, uid);
+    this.kbRequireCollaboratorAccess(role);
 
     const nextName = body.originalFileName ? String(body.originalFileName).trim() : file.original_file_name;
     const res = await this.db.query(
@@ -1782,7 +1845,7 @@ export class KnowledgeService {
     await this.legacy.requireProjectAccess(uid, projectId);
     const file = await this.kbFile(projectId, fileId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, file.uploaded_by, uid);
+    this.kbRequireCollaboratorAccess(role);
     const folderId = String(body.folderId || "");
     if (!folderId) throw new BadRequestException({ error: "folderId is required" });
     await this.kbFolder(projectId, folderId);
@@ -1800,13 +1863,11 @@ export class KnowledgeService {
     await this.legacy.requireProjectAccess(uid, projectId);
     const file = await this.kbFile(projectId, fileId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, file.uploaded_by, uid);
-    await this.db.query("UPDATE knowledge_files SET is_deleted = true, deleted_at = now(), updated_at = now() WHERE id = $1", [fileId]);
-    // Best-effort: the soft-delete is the source of truth, so a transient S3 failure here
-    // shouldn't surface as a failed delete.
-    await this.storage
-      .delete(file.storage_key)
-      .catch((error) => this.logger.warn(`Failed to delete storage object ${file.storage_key}: ${error}`));
+    this.kbRequireCollaboratorAccess(role);
+    await this.db.transaction(async (client) => {
+      await client.query("UPDATE knowledge_files SET is_deleted = true, deleted_at = now(), updated_at = now() WHERE id = $1", [fileId]);
+      await this.removeKnowledgeChunks(client, "file", [fileId], projectId);
+    });
     await this.legacy.logProjectActivity(projectId, uid, "deleted", "knowledge_file", fileId, file.original_file_name, {});
     await this.notifyKnowledgeItem({ kind: "deleted", projectId, actorId: uid, itemId: fileId, name: String(file.original_file_name ?? "File"), ownerId: file.uploaded_by ?? null, isDocument: false });
     return { success: true };
@@ -1816,15 +1877,158 @@ export class KnowledgeService {
     const uid = this.requireUser(userId);
     await this.legacy.requireProjectAccess(uid, projectId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireOwnerOrManager(role);
+    this.kbRequireCollaboratorAccess(role);
     if (!isUuid(fileId)) throw new NotFoundException({ error: "File not found" });
     const res = await this.db.query(
       "UPDATE knowledge_files SET is_deleted = false, deleted_at = NULL, updated_at = now() WHERE id = $1 AND project_id = $2 RETURNING *",
       [fileId, projectId]
     );
     if (!res.rows[0]) throw new NotFoundException({ error: "File not found" });
+    this.legacy.enqueueEmbedding(res.rows[0].organization_id, projectId, "file", fileId, "created");
     await this.legacy.logProjectActivity(projectId, uid, "restored", "knowledge_file", fileId, res.rows[0].original_file_name, {});
     return this.kbFileView(res.rows[0]);
+  }
+
+  // ─── Knowledge Base v2: trash & permanent delete ───────────────────────────
+
+  async listKnowledgeTrash(projectId: string, userId: string | null | undefined) {
+    const uid = this.requireUser(userId);
+    await this.legacy.requireProjectAccess(uid, projectId);
+
+    const [folders, docs, files] = await Promise.all([
+      this.db.query(
+        `SELECT id, parent_folder_id, name, description, deletion_reason, source_provider, deleted_at, updated_at
+         FROM knowledge_folders
+         WHERE project_id = $1 AND is_deleted = true AND is_root = false
+           AND (deletion_reason IS NULL OR deletion_reason <> 'integration_disconnect')
+         ORDER BY deleted_at DESC NULLS LAST, updated_at DESC LIMIT 100`,
+        [projectId]
+      ),
+      this.db.query(
+        `SELECT id, folder_id, title, document_type, status, deleted_at, updated_at
+         FROM knowledge_documents
+         WHERE project_id = $1 AND is_deleted = true
+         ORDER BY deleted_at DESC NULLS LAST, updated_at DESC LIMIT 100`,
+        [projectId]
+      ),
+      this.db.query(
+        `SELECT * FROM knowledge_files
+         WHERE project_id = $1 AND is_deleted = true
+         ORDER BY deleted_at DESC NULLS LAST, updated_at DESC LIMIT 100`,
+        [projectId]
+      )
+    ]);
+
+    const items: Body[] = [
+      ...folders.rows.map((r) => ({ ...toCamel(r), type: "folder" })),
+      ...docs.rows.map((r) => ({ ...toCamel(r), type: "document" })),
+      ...files.rows.map((r) => ({ ...this.kbFileView(r), type: "file" }))
+    ];
+    items.sort((a, b) => new Date(b.deletedAt || b.updatedAt || 0).getTime() - new Date(a.deletedAt || a.updatedAt || 0).getTime());
+
+    return { list: items, total: items.length };
+  }
+
+  async permanentDeleteKnowledgeFolder(projectId: string, userId: string | null | undefined, folderId: string) {
+    const uid = this.requireUser(userId);
+    await this.legacy.requireProjectAccess(uid, projectId);
+    const role = await this.kbProjectRole(uid, projectId);
+    this.kbRequireCollaboratorAccess(role);
+    if (!isUuid(folderId)) throw new NotFoundException({ error: "Folder not found" });
+
+    const existing = await this.db.query<{ id: string; name: string; is_root: boolean; is_deleted: boolean }>(
+      "SELECT id, name, is_root, is_deleted FROM knowledge_folders WHERE id = $1 AND project_id = $2",
+      [folderId, projectId]
+    );
+    if (!existing.rows[0]) throw new NotFoundException({ error: "Folder not found" });
+    if (existing.rows[0].is_root) throw new BadRequestException({ error: "The root folder cannot be deleted" });
+
+    const filesToPurge = await this.db.query<{ id: string; storage_key: string }>(
+      `${KnowledgeService.DESCENDANTS_CTE} SELECT id, storage_key FROM knowledge_files WHERE folder_id IN (SELECT id FROM descendants) AND project_id = $2`,
+      [[folderId], projectId]
+    );
+
+    await this.db.transaction(async (client) => {
+      const cte = KnowledgeService.DESCENDANTS_CTE;
+      const docIdsRes = await client.query<{ id: string }>(
+        `${cte} SELECT id FROM knowledge_documents WHERE folder_id IN (SELECT id FROM descendants) AND project_id = $2`,
+        [[folderId], projectId]
+      );
+      await this.removeKnowledgeChunks(client, "document", docIdsRes.rows.map((r) => r.id), projectId);
+      await this.removeKnowledgeChunks(client, "file", filesToPurge.rows.map((r) => r.id), projectId);
+      await client.query(
+        `${cte} DELETE FROM knowledge_files WHERE folder_id IN (SELECT id FROM descendants) AND project_id = $2`,
+        [[folderId], projectId]
+      );
+      await client.query(
+        `${cte} DELETE FROM knowledge_documents WHERE folder_id IN (SELECT id FROM descendants) AND project_id = $2`,
+        [[folderId], projectId]
+      );
+      await client.query(
+        `${cte} DELETE FROM knowledge_folders WHERE id IN (SELECT id FROM descendants) AND project_id = $2 AND is_root = false`,
+        [[folderId], projectId]
+      );
+    });
+
+    await Promise.all(
+      filesToPurge.rows.map((row) =>
+        this.storage
+          .delete(row.storage_key)
+          .catch((error) => this.logger.warn(`Failed to delete storage object ${row.storage_key}: ${error}`))
+      )
+    );
+    await this.legacy.logProjectActivity(projectId, uid, "permanently_deleted", "knowledge_folder", folderId, existing.rows[0].name, {});
+    return { success: true };
+  }
+
+  async permanentDeleteKnowledgeDocument(projectId: string, userId: string | null | undefined, documentId: string) {
+    const uid = this.requireUser(userId);
+    await this.legacy.requireProjectAccess(uid, projectId);
+    const role = await this.kbProjectRole(uid, projectId);
+    this.kbRequireCollaboratorAccess(role);
+    if (!isUuid(documentId)) throw new NotFoundException({ error: "Document not found" });
+
+    const doc = await this.db.query<{ id: string; title: string }>(
+      "SELECT id, title FROM knowledge_documents WHERE id = $1 AND project_id = $2",
+      [documentId, projectId]
+    );
+    if (!doc.rows[0]) throw new NotFoundException({ error: "Document not found" });
+    if (this.isZyraMemoryDocument(doc.rows[0])) {
+      throw new BadRequestException({ error: `"${LegacyService.ZYRA_MEMORY_DOC_TITLE}" is managed by Zyra and can't be deleted.` });
+    }
+
+    await this.db.transaction(async (client) => {
+      await this.removeKnowledgeChunks(client, "document", [documentId], projectId);
+      await client.query("DELETE FROM knowledge_documents WHERE id = $1 AND project_id = $2", [documentId, projectId]);
+    });
+    await this.legacy.logProjectActivity(projectId, uid, "permanently_deleted", "knowledge_document", documentId, doc.rows[0].title, {});
+    return { success: true };
+  }
+
+  async permanentDeleteKnowledgeFile(projectId: string, userId: string | null | undefined, fileId: string) {
+    const uid = this.requireUser(userId);
+    await this.legacy.requireProjectAccess(uid, projectId);
+    const role = await this.kbProjectRole(uid, projectId);
+    this.kbRequireCollaboratorAccess(role);
+    if (!isUuid(fileId)) throw new NotFoundException({ error: "File not found" });
+
+    const file = await this.db.query<{ id: string; original_file_name: string; storage_key: string }>(
+      "SELECT id, original_file_name, storage_key FROM knowledge_files WHERE id = $1 AND project_id = $2",
+      [fileId, projectId]
+    );
+    if (!file.rows[0]) throw new NotFoundException({ error: "File not found" });
+
+    await this.db.transaction(async (client) => {
+      await this.removeKnowledgeChunks(client, "file", [fileId], projectId);
+      await client.query("DELETE FROM knowledge_files WHERE id = $1 AND project_id = $2", [fileId, projectId]);
+    });
+    if (file.rows[0].storage_key) {
+      await this.storage
+        .delete(file.rows[0].storage_key)
+        .catch((error) => this.logger.warn(`Failed to delete storage object ${file.rows[0].storage_key}: ${error}`));
+    }
+    await this.legacy.logProjectActivity(projectId, uid, "permanently_deleted", "knowledge_file", fileId, file.rows[0].original_file_name, {});
+    return { success: true };
   }
 
   // Resolves how to serve a file's bytes after the caller's own access check has passed:
@@ -1899,9 +2103,16 @@ export class KnowledgeService {
     if (type === "all" || type === "file") {
       const res = await this.db.query(
         `SELECT * FROM knowledge_files
-         WHERE project_id = $1 AND is_deleted = false AND (original_file_name ILIKE $2 OR file_extension ILIKE $2) ${dateClause}
+         WHERE project_id = $1 AND is_deleted = false
+         AND (
+           search_vector @@ plainto_tsquery('english', $2)
+           OR original_file_name ILIKE $3
+           OR file_extension ILIKE $3
+           OR extracted_text ILIKE $3
+         ) ${dateClause}
+         ORDER BY ts_rank(coalesce(search_vector, to_tsvector('english', '')), plainto_tsquery('english', $2)) DESC, updated_at DESC
          LIMIT 50`,
-        [projectId, `%${q}%`]
+        [projectId, q, `%${q}%`]
       );
       results.push(...res.rows.map((row) => Object.assign(this.kbFileView(row), { type: "file" })));
     }
@@ -1934,7 +2145,7 @@ export class KnowledgeService {
     await this.legacy.requireProjectAccess(uid, projectId);
     const doc = await this.kbDocument(projectId, documentId);
     const role = await this.kbProjectRole(uid, projectId);
-    this.kbRequireMutateAccess(role, doc.created_by, uid);
+    this.kbRequireCollaboratorAccess(role);
     // A restore rewrites the whole body — the same unrestricted edit updateKnowledgeDocument refuses.
     if (this.isZyraMemoryDocument(doc)) {
       throw new BadRequestException({ error: LegacyService.ZYRA_MEMORY_EDIT_ERROR });

@@ -269,6 +269,35 @@ export function restoreKnowledgeDocument(projectId: string, documentId: string):
   return api(`/api/projects/${projectId}/knowledge-base/documents/${documentId}/restore`, { method: "PATCH" });
 }
 
+export interface KnowledgeTrashItem {
+  id: string;
+  type: "folder" | "document" | "file";
+  name?: string;
+  title?: string;
+  originalFileName?: string;
+  fileExtension?: string;
+  fileSize?: number;
+  documentType?: string;
+  deletedAt: string | null;
+  updatedAt: string;
+}
+
+export function listKnowledgeTrash(projectId: string): Promise<{ list: KnowledgeTrashItem[]; total: number }> {
+  return api(`/api/projects/${projectId}/knowledge-base/trash`);
+}
+
+export function permanentDeleteKnowledgeFolder(projectId: string, folderId: string): Promise<{ success: boolean }> {
+  return api(`/api/projects/${projectId}/knowledge-base/folders/${folderId}/permanent`, { method: "DELETE" });
+}
+
+export function permanentDeleteKnowledgeDocument(projectId: string, documentId: string): Promise<{ success: boolean }> {
+  return api(`/api/projects/${projectId}/knowledge-base/documents/${documentId}/permanent`, { method: "DELETE" });
+}
+
+export function permanentDeleteKnowledgeFile(projectId: string, fileId: string): Promise<{ success: boolean }> {
+  return api(`/api/projects/${projectId}/knowledge-base/files/${fileId}/permanent`, { method: "DELETE" });
+}
+
 export function listKnowledgeDocumentVersions(
   projectId: string,
   documentId: string

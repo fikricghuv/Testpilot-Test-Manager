@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { IconBell, IconBook, IconLogout, IconSearch, IconSparkles, IconUserCircle, IconX } from "@tabler/icons-react";
+import { IconBell, IconBook, IconLogout, IconNotes, IconSearch, IconSparkles, IconUserCircle, IconX } from "@tabler/icons-react";
 import type { AppNotification, ProjectSummary } from "@/lib/api";
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/lib/api";
 import { useTopBarSlots } from "@/components/TopBarSlots";
@@ -12,6 +12,7 @@ import { formatDateTime } from "@/lib/date";
 import ThemeToggle from "@/components/ThemeToggle";
 import { ConfirmModal } from "@/components/ui";
 import { ZyraCopilotDrawer } from "@/components/agents/ZyraCopilotDrawer";
+import QuickNotesModal from "@/components/knowledge-base/QuickNotesModal";
 
 const MAX_RESULTS = 8;
 
@@ -124,6 +125,7 @@ export default function TopBar() {
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [notifItems, setNotifItems] = useState<AppNotification[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
   const [notifError, setNotifError] = useState<string | null>(null);
@@ -412,6 +414,25 @@ export default function TopBar() {
           <ThemeToggle />
           <button
             type="button"
+            aria-label="Quick Notes"
+            title="Quick Notes"
+            aria-expanded={notesOpen}
+            onClick={() => {
+              setNotifOpen(false);
+              setUserMenuOpen(false);
+              setCopilotOpen(false);
+              setNotesOpen((v) => !v);
+            }}
+            className={`flex h-8 w-8 items-center justify-center rounded-[6px] border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
+              notesOpen
+                ? "border-[var(--brand-primary)] bg-[var(--surface-secondary)] text-[var(--foreground)]"
+                : "border-[var(--border)] text-[var(--muted-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            <IconNotes size={16} stroke={1.75} />
+          </button>
+          <button
+            type="button"
             aria-label="User manual"
             title="User manual"
             aria-current={isOnGuide ? "page" : undefined}
@@ -673,6 +694,7 @@ export default function TopBar() {
       />
     </header>
     <ZyraCopilotDrawer open={copilotOpen} onClose={() => setCopilotOpen(false)} />
+    <QuickNotesModal open={notesOpen} onClose={() => setNotesOpen(false)} activeProjectId={activeProjectId} />
     </>
   );
 }

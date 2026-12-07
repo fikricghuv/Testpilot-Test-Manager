@@ -53,6 +53,7 @@ import { ChangeHistoryList } from "@/components/knowledge-base/ChangeHistory";
 import { useTopBarSlots } from "@/components/TopBarSlots";
 import { Breadcrumbs } from "@/components/workflows";
 import FileViewerModal from "@/components/knowledge-base/FileViewerModal";
+import TrashModal from "@/components/knowledge-base/TrashModal";
 import { markdownToDocument } from "@/components/knowledge-base/editorExtensions";
 import { looksLikeMarkdown } from "@/components/knowledge-base/markdownPaste";
 import { Menu, MenuItem } from "@/components/knowledge-base/Menu";
@@ -979,6 +980,7 @@ function KnowledgeBasePageInner() {
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<KnowledgeItem[] | null>(null);
+  const [trashOpen, setTrashOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [sortBy, setSortBy] = useState<SortOption>("updated");
   const [page, setPage] = useState(1);
@@ -1421,6 +1423,14 @@ function KnowledgeBasePageInner() {
         {topBarEndEl &&
           createPortal(
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTrashOpen(true)}
+                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"
+              >
+                <IconTrash size={13} stroke={1.75} />
+                Trash
+              </button>
               {selectedFolderId && (
                 <a
                   href={getKnowledgeFolderExportUrl(projectId, selectedFolderId)}
@@ -1485,6 +1495,14 @@ function KnowledgeBasePageInner() {
           projectId={projectId}
           file={viewerFile && viewerFile.type === "file" ? (viewerFile as unknown as KnowledgeFile) : null}
           onClose={() => setViewerFile(null)}
+        />
+        <TrashModal
+          open={trashOpen}
+          onClose={() => setTrashOpen(false)}
+          projectId={projectId}
+          onRestored={async () => {
+            await Promise.all([loadTree(), selectedFolderId ? loadFolder(selectedFolderId) : Promise.resolve(), loadSummary()]);
+          }}
         />
 
         {/* Title + stats row */}
@@ -1642,7 +1660,7 @@ function KnowledgeBasePageInner() {
                   <Input
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="Search knowledge base…"
+                    placeholder="Search folders, docs & file contents…"
                     className="w-full pl-8"
                   />
                 </div>
