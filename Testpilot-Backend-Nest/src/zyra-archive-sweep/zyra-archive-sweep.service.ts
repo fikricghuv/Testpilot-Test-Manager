@@ -366,8 +366,8 @@ export class ZyraArchiveSweepService {
     const providerLabel = { jira: "Jira", linear: "Linear", notion: "Notion" }[provider];
     const reason =
       provider === "notion"
-        ? `Zyra's archive sweep found the linked Notion page ${issueKey} is archived or in the trash, so this test case may no longer be needed. Review before archiving.`
-        : `Zyra's archive sweep found the linked ${providerLabel} ticket ${issueKey}'s status category is "${result.rawCategory}" (done), so this test case may no longer be needed. Review before archiving.`;
+        ? `Asisten QA's archive sweep found the linked Notion page ${issueKey} is archived or in the trash, so this test case may no longer be needed. Review before archiving.`
+        : `Asisten QA's archive sweep found the linked ${providerLabel} ticket ${issueKey}'s status category is "${result.rawCategory}" (done), so this test case may no longer be needed. Review before archiving.`;
     const outcome = await this.legacy.stageArchiveSweepProposal(candidate.projectId, candidate.id, reason);
     if (outcome === "staged") {
       summary.staged++;

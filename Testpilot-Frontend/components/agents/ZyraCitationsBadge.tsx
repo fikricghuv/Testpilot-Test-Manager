@@ -47,7 +47,7 @@ export function ZyraCitationsBadge({ refs, projectId }: { refs: ContextEntry[] |
                     {t.opt(`cite.type.${ref.type}`) || ref.type}
                   </span>
                   <span className="text-[11px] leading-snug text-[var(--foreground)]" title={ref.id}>
-                    {ref.title || ref.id}
+                    {ref.title === "Zyra AI Memory" ? "Asisten QA Memory" : (ref.title || ref.id)}
                   </span>
                 </>
               );

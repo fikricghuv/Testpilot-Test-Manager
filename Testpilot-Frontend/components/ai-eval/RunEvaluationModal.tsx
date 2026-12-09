@@ -75,10 +75,10 @@ export function RunEvaluationModal({
   };
 
   return (
-    <Modal open onClose={running ? () => {} : onClose} title="Run Zyra Evaluation">
+    <Modal open onClose={running ? () => {} : onClose} title="Run Asisten QA Evaluation">
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
         <p className="text-[var(--muted)]">
-          Executes Zyra in isolated dry-run mode (zero production DB writes).
+          Executes Asisten QA in isolated dry-run mode (zero production DB writes).
         </p>
 
         <div className="grid grid-cols-2 gap-3">

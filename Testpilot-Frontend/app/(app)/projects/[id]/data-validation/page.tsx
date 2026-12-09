@@ -56,6 +56,12 @@ export default function DataValidationPage() {
   const { id: projectId } = useParams<{ id: string }>();
   const router = useRouter();
   const { project } = useProjectData();
+  const projectSettings =
+    project?.settings && typeof project.settings === "object" && !Array.isArray(project.settings)
+      ? (project.settings as Record<string, unknown>)
+      : {};
+  const isDataValidationEnabled =
+    typeof projectSettings.enableDataValidation === "boolean" ? projectSettings.enableDataValidation : true;
 
   const [suites, setSuites] = useState<DataValidationSuiteRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -169,6 +175,43 @@ export default function DataValidationPage() {
       setDeleting(false);
     }
   };
+
+  if (!isDataValidationEnabled) {
+    return (
+      <ListWorkspaceLayout
+        header={
+          <PageHeader
+            breadcrumb={
+              <Breadcrumbs
+                items={[
+                  { label: "Projects", href: "/projects" },
+                  { label: typeof project?.name === "string" ? project.name : "Project", href: `/projects/${projectId}` },
+                  { label: "Data Validation" },
+                ]}
+              />
+            }
+            title="Data Validation"
+          />
+        }
+      >
+        <Card className="p-8 text-center space-y-3">
+          <h2 className="text-base font-semibold text-[var(--foreground)]">
+            Menu Data Validation tidak aktif di project ini
+          </h2>
+          <p className="text-sm text-[var(--muted)]">
+            Aktifkan modul <strong>Data Validation</strong> di Project Settings jika Anda ingin menggunakan fitur ini.
+          </p>
+          <div className="pt-1">
+            <Link href={`/projects/${projectId}/settings`}>
+              <Button variant="primary" size="sm">
+                Buka Project Settings
+              </Button>
+            </Link>
+          </div>
+        </Card>
+      </ListWorkspaceLayout>
+    );
+  }
 
   if (loading) {
     return <PageLoader label="Loading Data Validation suites…" />;

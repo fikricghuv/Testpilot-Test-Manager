@@ -37,7 +37,7 @@ export function taskStatusTone(status: string): "neutral" | "info" | "success" |
 // quick view pass its localized text; other callers keep the English default.
 export function latestFailureDetail(
   activities: ZyraTask["activities"],
-  fallback = "Zyra failed to generate testcase drafts.",
+  fallback = "Asisten QA failed to generate testcase drafts.",
 ): string | null {
   for (let i = activities.length - 1; i >= 0; i -= 1) {
     if (activities[i].stage === "failed") return activities[i].detail || fallback;
@@ -356,7 +356,7 @@ export default function TaskQuickViewPanel({ task, projectId, onClose, onTaskUpd
                       >
                         {isAgent ? <IconSparkles size={12} stroke={1.75} className="text-white" /> : <IconUser size={12} stroke={1.75} className="text-white" />}
                       </div>
-                      <span className="text-[12px] font-medium text-[var(--foreground)]">{isAgent ? "Zyra" : t("you")}</span>
+                      <span className="text-[12px] font-medium text-[var(--foreground)]">{isAgent ? "Asisten QA" : t("you")}</span>
                       <span className="ml-auto font-mono text-[11px] text-[var(--muted-soft)]">
                         {activity.createdAt ? formatDateTime(activity.createdAt, t.locale) : ""}
                       </span>

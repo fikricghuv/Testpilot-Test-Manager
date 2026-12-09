@@ -144,7 +144,7 @@ export default function AdminsTab() {
             </p>
           )}
           <p className="mt-2 text-[12px] text-[var(--muted)]">
-            The user must already have a TestPilot Test Manager account. Admins can view all
+            The user must already have a RuangQA account. Admins can view all
             platform data. Only owners can manage other admins.
           </p>
         </div>

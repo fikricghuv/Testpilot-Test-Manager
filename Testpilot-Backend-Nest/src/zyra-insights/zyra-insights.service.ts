@@ -25,7 +25,7 @@ function parseJsonObject<T>(rawText: string): T {
     if (start >= 0 && end > start) {
       return JSON.parse(cleaned.slice(start, end + 1)) as T;
     }
-    throw new BadRequestException("Zyra returned an invalid JSON response.");
+    throw new BadRequestException("Asisten QA returned an invalid JSON response.");
   }
 }
 
@@ -136,7 +136,7 @@ export class ZyraInsightsService {
     }
 
     const systemPrompt = [
-      "You are Zyra, an expert QA Failure Triage Copilot.",
+      "You are Asisten QA, an expert QA Failure Triage Copilot.",
       "Analyze the failed test execution and return ONLY valid JSON matching this schema:",
       "{",
       '  "classification": "application_bug" | "selector_drift" | "flaky_test" | "environment_issue" | "script_bug",',
@@ -278,7 +278,7 @@ export class ZyraInsightsService {
     if (!run) throw new NotFoundException("No performance test run found to analyze.");
 
     const systemPrompt = [
-      "You are Zyra, a senior Performance & Grafana k6 Engineer.",
+      "You are Asisten QA, a senior Performance & Grafana k6 Engineer.",
       "Analyze the k6 test configuration and run metrics, then return ONLY valid JSON:",
       "{",
       '  "healthVerdict": "healthy" | "degraded" | "bottleneck_detected" | "threshold_failed",',
@@ -401,7 +401,7 @@ export class ZyraInsightsService {
     }
 
     const systemPrompt = [
-      "You are Zyra, a senior QA Test Data Engineer.",
+      "You are Asisten QA, a senior QA Test Data Engineer.",
       "Generate diverse, realistic structured test datasets covering valid, boundary, invalid, and security_edge cases.",
       "Return ONLY valid JSON matching this schema:",
       "{",

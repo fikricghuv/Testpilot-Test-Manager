@@ -36,3 +36,10 @@ In accordance with Section 4(b) of the Apache License, Version 2.0, this documen
 
 8. **Chrome Web Recorder Multi-Tab Support (`sdk/chrome-recorder/`, `Testpilot-Frontend/public/downloads/`)**
    - Added `chrome.tabs.onCreated` / `onUpdated` tracking in `sdk/chrome-recorder/background.js` and `{ page, context }` fixture compilation in `background.js` and `content/modal.js` to record `context.waitForEvent("page")` across newly opened tabs.
+
+## Modified Areas (2026-12-07)
+
+9. **RuangQA Rebranding & AI Agent Simplification (`Testpilot-Frontend/`, `Testpilot-Backend-Nest/`, `sdk/`, `docs/`)**
+   - Rebranded user-facing product name, metadata, headers, emails, PDF/Excel reports, Chrome Web Recorder extension, and documentation to **RuangQA**.
+   - Standardized user-facing AI assistant labels from Zyra to **Asisten QA** across chat copilot, task board, knowledge base context, requirements, and evaluations while preserving internal DB/API identifiers (`zyra`, `testpilot_*`) for schema and migration compatibility.
+   - Disabled and removed the **NYRA** (*App Exploration Agent*) UI cards, routes, and backend module registration (`NyraModule`).

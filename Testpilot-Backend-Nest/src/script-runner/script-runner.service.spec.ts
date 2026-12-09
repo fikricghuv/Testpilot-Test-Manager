@@ -877,12 +877,13 @@ describe("ScriptRunnerService", () => {
     clientQuery
       .mockResolvedValueOnce({ rows: [{ id: "cycle-h" }] })
       .mockResolvedValueOnce({ rows: [{ id: "ci-h" }] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: "exec-h" }] })
       .mockResolvedValueOnce({ rows: [{ id: "run-h", project_id: PROJECT_ID, testcase_id: TESTCASE_ID, script_id: SCRIPT_ID, version_id: VERSION_ID, cycle_id: "cycle-h", execution_id: "exec-h", status: "passed", target_url: null, duration_ms: 100, stdout: null, stderr: null, error_message: null, triggered_by: USER_ID, started_at: new Date(), finished_at: new Date(), created_at: new Date() }] });
 
     const headed = await service.recordHeadedRun(USER_ID, PROJECT_ID, TESTCASE_ID, { status: "passed", durationMs: 100 });
     expect(headed.run?.versionId).toBe(VERSION_ID);
-    const execInsertArgs = clientQuery.mock.calls[2]?.[1];
+    const execInsertArgs = clientQuery.mock.calls[3]?.[1];
     expect(String(execInsertArgs?.[5])).toContain(`version:${VERSION_ID}`);
     expect(String(execInsertArgs?.[5])).toContain(sha256Script("test('ok', () => {});"));
   });

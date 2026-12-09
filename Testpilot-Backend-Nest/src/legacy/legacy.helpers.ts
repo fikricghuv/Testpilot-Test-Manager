@@ -180,9 +180,9 @@ export function parseSettings(raw: unknown): Body {
   return typeof raw === "object" && !Array.isArray(raw) ? raw as Body : {};
 }
 
-export const ZYRA_AGENT_NAME = "Zyra the Test Generator";
+export const ZYRA_AGENT_NAME = "Asisten QA";
 export const LEGACY_ZYRA_AGENT_NAME = "Zyra the Edge Hunter";
-export const ZYRA_AGENT_NAMES = [ZYRA_AGENT_NAME, LEGACY_ZYRA_AGENT_NAME];
+export const ZYRA_AGENT_NAMES = [ZYRA_AGENT_NAME, "Zyra the Test Generator", LEGACY_ZYRA_AGENT_NAME];
 
 // ai_generation_requests.provider value for a row staged by the archive sweep (sub-task C) rather
 // than an LLM call or the chat-staging path — same overload 'zyra_chat' already uses (see

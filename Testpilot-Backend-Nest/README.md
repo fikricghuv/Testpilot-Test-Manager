@@ -1,10 +1,10 @@
-# TestPilot Test Manager Nest Backend
+# RuangQA Nest Backend
 
-Primary NestJS backend for TestPilot Test Manager.
+Primary NestJS backend for RuangQA.
 
 ## API coverage
 
-The service exposes the TestPilot Test Manager product API surface used by the frontend, including auth, setup, workspace, projects, suites, test cases, plans, cycles, reports, AI stubs, admin views, and health checks.
+The service exposes the RuangQA product API surface used by the frontend, including auth, setup, workspace, projects, suites, test cases, plans, cycles, reports, Asisten QA, admin views, and health checks.
 
 The service uses the PostgreSQL schema in `migrations/` and the `testpilot_session` cookie contract.
 

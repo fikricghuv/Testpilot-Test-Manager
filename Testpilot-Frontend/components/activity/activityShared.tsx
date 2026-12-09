@@ -145,7 +145,7 @@ const ENTITY_META: Record<string, [string, typeof IconFileText]> = {
   knowledge_document: ["Knowledge document", IconBooks],
   knowledge_file: ["File", IconPaperclip],
   execution: ["Execution", IconPlayerPlay],
-  zyra_chat: ["Zyra chat", IconMessage],
+  zyra_chat: ["Asisten QA chat", IconMessage],
   project: ["Project", IconFolder],
   project_member: ["Project member", IconUsers],
   workspace_member: ["Workspace member", IconUsers],
@@ -301,10 +301,16 @@ export function ActorAvatar({ item }: { item: ActivityLogItem }) {
 // Shared feed row. When `item.projectName` is present (the workspace-wide feed spans
 // multiple projects), a small project label is shown next to the entity chip so an
 // owner can tell at a glance which project a row belongs to.
+export function normalizeAgentDisplayName(name: string | null | undefined, fallback = "Asisten QA"): string {
+  const trimmed = (name || "").trim();
+  if (!trimmed || /^zyra(\b|\s)/i.test(trimmed)) return fallback;
+  return trimmed;
+}
+
 export function ActivityRow({ item }: { item: AnyActivityLogItem }) {
   const [badgeLabel, tone] = actionMeta(item.action);
   const [entityLabel, EntityIcon] = entityMeta(item.entityType);
-  const actorDisplay = item.actorKind === "agent" ? item.actorName || "Zyra" : item.actorName || item.actorEmail || "System";
+  const actorDisplay = item.actorKind === "agent" ? normalizeAgentDisplayName(item.actorName) : item.actorName || item.actorEmail || "System";
   const description = describeActivity(item);
 
   return (
@@ -323,7 +329,11 @@ export function ActivityRow({ item }: { item: AnyActivityLogItem }) {
             <EntityIcon size={13} stroke={1.75} />
             {entityLabel}
           </span>
-          {item.entityName && <span className="text-[13px] font-medium text-[var(--foreground)]">{item.entityName}</span>}
+          {item.entityName && (
+            <span className="text-[13px] font-medium text-[var(--foreground)]">
+              {item.entityName === "Zyra chat" ? "Asisten QA chat" : item.entityName}
+            </span>
+          )}
           {item.projectName && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] text-[var(--muted)]">
               <IconFolder size={11} stroke={1.75} />
@@ -394,7 +404,7 @@ export function ActivitySummaryPanel({ summary }: { summary: ActivitySummary | n
             <div className="flex flex-col gap-3">
               {summary.activeMembers.map((m) => {
                 const isAgent = m.actorKind === "agent";
-                const label = isAgent ? m.actorName || "Zyra AI" : m.actorName || m.actorEmail || "Unknown";
+                const label = isAgent ? normalizeAgentDisplayName(m.actorName) : m.actorName || m.actorEmail || "Unknown";
                 const pct = Math.round((m.count / topMemberCount) * 100);
                 return (
                   <div key={m.actorId} className="flex items-center gap-2.5">

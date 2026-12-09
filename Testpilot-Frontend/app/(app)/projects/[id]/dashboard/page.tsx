@@ -77,13 +77,19 @@ const ENTITY_LABEL: Record<string, string> = {
   knowledge_document: "a knowledge document",
   knowledge_file: "a file",
   execution: "an execution",
-  zyra_chat: "a Zyra chat",
+  zyra_chat: "an Asisten QA chat",
 };
+
+function normalizeDashboardAgentName(name: string | null | undefined): string {
+  const trimmed = (name || "").trim();
+  if (!trimmed || /^zyra(\b|\s)/i.test(trimmed)) return "Asisten QA";
+  return trimmed;
+}
 
 // Keeps this feed honest: only ever summarizes real actor/action/entity fields from the
 // activity log, never invents narrative detail (e.g. pass-rate deltas) the log doesn't carry.
 function describeActivity(item: ActivityLogItem): string {
-  const actor = item.actorKind === "agent" ? item.actorName || "Zyra" : item.actorName || item.actorEmail || "System";
+  const actor = item.actorKind === "agent" ? normalizeDashboardAgentName(item.actorName) : item.actorName || item.actorEmail || "System";
   const action = item.action;
   const verb = action.includes("delet")
     ? "deleted"
@@ -773,7 +779,7 @@ export default function ProjectDashboardPage() {
                     <p className="text-[12px] leading-[1.5] text-[var(--muted)]">{describeActivity(item)}</p>
                     <div className="mt-1 flex items-center gap-1.5">
                       <OwnerAvatar
-                        name={item.actorKind === "agent" ? item.actorName || "Zyra" : item.actorName || item.actorEmail || "System"}
+                        name={item.actorKind === "agent" ? normalizeDashboardAgentName(item.actorName) : item.actorName || item.actorEmail || "System"}
                         seed={item.actorKind === "agent" ? undefined : item.actorId}
                       />
                       <span className="font-mono text-[11px] text-[var(--muted-soft)]">{formatRelative(item.createdAt)}</span>

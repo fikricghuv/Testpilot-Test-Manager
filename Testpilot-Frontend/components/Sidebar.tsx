@@ -85,7 +85,7 @@ const projectNavSections: Array<{ section: string; items: NavItemConfig[] }> = [
         children: [
           { href: "agents/tasks", label: "Tasks", icon: "clipboard" },
           { href: "agents", label: "Agent list", icon: "settings" },
-          { href: "agents/zyra/settings", label: "Zyra settings", icon: "key" },
+          { href: "agents/zyra/settings", label: "Asisten QA settings", icon: "key" },
         ],
       },
       { href: "knowledge-base", label: "Knowledge base", icon: "book" },
@@ -202,6 +202,7 @@ function SidebarContent() {
   const activeProject = projectId ? projects.find((p) => p.id === projectId) : undefined;
   const showPerformanceMenu = activeProject?.enablePerformance !== false;
   const showAiEvalMenu = activeProject?.enableAiEval !== false;
+  const showDataValidationMenu = activeProject?.enableDataValidation !== false;
 
   const isInSettings = Boolean(pathname?.startsWith("/settings"));
 
@@ -245,7 +246,7 @@ function SidebarContent() {
           isCollapsed ? "justify-center px-2" : "justify-between gap-2 px-3"
         }`}
       >
-        <Link href="/projects" className="flex shrink-0 items-center justify-center" aria-label="TestPilot Test Manager">
+        <Link href="/projects" className="flex shrink-0 items-center justify-center" aria-label="RuangQA">
           {isCollapsed ? (
             <BrandLogo decorative className="w-7" />
           ) : (
@@ -328,6 +329,7 @@ function SidebarContent() {
                     .filter((item) => {
                       if (item.href === "performance" && !showPerformanceMenu) return false;
                       if (item.href === "ai-eval" && !showAiEvalMenu) return false;
+                      if (item.href === "data-validation" && !showDataValidationMenu) return false;
                       return true;
                     })
                     .map(({ href, label, icon, children }) => {

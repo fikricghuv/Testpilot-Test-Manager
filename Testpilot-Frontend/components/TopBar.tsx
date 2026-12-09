@@ -452,8 +452,8 @@ export default function TopBar() {
           </button>
           <button
             type="button"
-            aria-label="Open Zyra Copilot"
-            title="Zyra Copilot"
+            aria-label="Open Asisten QA"
+            title="Asisten QA"
             aria-expanded={copilotOpen}
             onClick={() => {
               setNotifOpen(false);

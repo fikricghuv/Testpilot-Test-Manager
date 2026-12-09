@@ -148,7 +148,7 @@ function WorkspaceIntegrationConfigInner({
                 </a>
               </>
             ) : (
-              `Connect ${label} once for this workspace, then map remote projects to TestPilot projects from each project's Settings → Integrations tab.`
+              `Connect ${label} once for this workspace, then map remote projects to RuangQA projects from each project's Settings → Integrations tab.`
             )
           }
           breadcrumb={breadcrumb}
@@ -171,7 +171,7 @@ function WorkspaceIntegrationConfigInner({
         <div role="alert" className="rounded-lg border border-[var(--warning)]/40 bg-[var(--warning-soft)] px-3 py-2 text-sm text-[var(--warning-foreground)]">
           <p className="font-medium">{label} needs to be reconnected</p>
           {status.authError && <p className="mt-1">{status.authError.replace(new RegExp(`^${label} needs to be reconnected:\\s*`, "i"), "")}</p>}
-          <p className="mt-1">Disconnect below, then connect again to authorize this TestPilot deployment.</p>
+          <p className="mt-1">Disconnect below, then connect again to authorize this RuangQA deployment.</p>
         </div>
       )}
 
@@ -188,7 +188,7 @@ function WorkspaceIntegrationConfigInner({
             <p className="mt-1 text-sm text-[var(--muted)]">
               {status.connectedProjects && status.connectedProjects.length > 0
                 ? `${status.connectedProjects.length} project(s) currently map to this ${label} connection.`
-                : `No TestPilot project is mapped to this ${label} connection yet.`}
+                : `No RuangQA project is mapped to this ${label} connection yet.`}
             </p>
           </div>
           {status.connectedProjects && status.connectedProjects.length > 0 && (
@@ -202,7 +202,7 @@ function WorkspaceIntegrationConfigInner({
             </ul>
           )}
           <p className="text-sm text-[var(--muted)]">
-            To pick which {REMOTE_UNIT_LABELS[provider]} feeds a TestPilot project, open that project&apos;s Settings → Integrations tab.
+            To pick which {REMOTE_UNIT_LABELS[provider]} feeds a RuangQA project, open that project&apos;s Settings → Integrations tab.
           </p>
           {canManage && (
             <Button
@@ -261,7 +261,7 @@ function WorkspaceIntegrationConfigInner({
               // a workspace owner can fix from the UI, so say what has to happen and where.
               <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] p-3 text-sm">
                 <p className="text-[var(--foreground)]">
-                  Whoever runs this TestPilot instance needs to register an OAuth app in the {consoleName} and set these
+                  Whoever runs this RuangQA instance needs to register an OAuth app in the {consoleName} and set these
                   in the backend environment, then restart it:
                 </p>
                 <ul className="mt-2 space-y-1 pl-5 text-[var(--muted)] list-disc">

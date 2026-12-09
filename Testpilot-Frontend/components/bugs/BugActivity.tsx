@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { listActivity, type ActivityLogItem } from "@/lib/api";
 import { Button } from "@/components/ui";
-import { ActorAvatar, formatAbsolute, safeParseDiff, titleCase } from "@/components/activity/activityShared";
+import { ActorAvatar, formatAbsolute, normalizeAgentDisplayName, safeParseDiff, titleCase } from "@/components/activity/activityShared";
 
 // The feed caps a page at 100 rows; a bug's own history rarely comes close, but it is read to the
 // end (up to this many pages) so the section really does run from creation onwards.
@@ -179,7 +179,7 @@ export default function BugActivity({
       ) : (
         <ol className="space-y-3">
           {items.map((item) => {
-            const actor = item.actorKind === "agent" ? item.actorName || "Zyra" : item.actorName || item.actorEmail || "System";
+            const actor = item.actorKind === "agent" ? normalizeAgentDisplayName(item.actorName) : item.actorName || item.actorEmail || "System";
             return (
               <li key={item.id} data-testid="bug-activity" data-action={item.action} className="flex items-start gap-2.5">
                 <ActorAvatar item={item} />

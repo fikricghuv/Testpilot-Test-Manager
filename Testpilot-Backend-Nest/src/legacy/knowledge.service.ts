@@ -1040,7 +1040,7 @@ export class KnowledgeService {
     // it up BY TITLE, so the old memory becomes unreachable and a second, empty one starts.
     if (this.isZyraMemoryDocument(doc) && nextTitle !== doc.title) {
       throw new BadRequestException({
-        error: `"${LegacyService.ZYRA_MEMORY_DOC_TITLE}" is managed by Zyra and can't be renamed — Zyra finds its memory by this title.`
+        error: `"${LegacyService.ZYRA_MEMORY_DOC_TITLE}" is managed by Asisten QA and can't be renamed — Asisten QA finds its memory by this title.`
       });
     }
     // Zyra reads this body back as context on every chat turn and generation, so free-form edits
@@ -1216,7 +1216,7 @@ export class KnowledgeService {
     this.kbRequireCollaboratorAccess(role);
     if (this.isZyraMemoryDocument(doc)) {
       throw new BadRequestException({
-        error: `"${LegacyService.ZYRA_MEMORY_DOC_TITLE}" is managed by Zyra and can't be deleted — it holds everything Zyra has learned about this project. A project owner or manager can remove individual entries from it instead.`
+        error: `"${LegacyService.ZYRA_MEMORY_DOC_TITLE}" is managed by Asisten QA and can't be deleted — it holds everything Asisten QA has learned about this project. A project owner or manager can remove individual entries from it instead.`
       });
     }
     await this.db.transaction(async (client) => {
@@ -1994,7 +1994,7 @@ export class KnowledgeService {
     );
     if (!doc.rows[0]) throw new NotFoundException({ error: "Document not found" });
     if (this.isZyraMemoryDocument(doc.rows[0])) {
-      throw new BadRequestException({ error: `"${LegacyService.ZYRA_MEMORY_DOC_TITLE}" is managed by Zyra and can't be deleted.` });
+      throw new BadRequestException({ error: `"${LegacyService.ZYRA_MEMORY_DOC_TITLE}" is managed by Asisten QA and can't be deleted.` });
     }
 
     await this.db.transaction(async (client) => {

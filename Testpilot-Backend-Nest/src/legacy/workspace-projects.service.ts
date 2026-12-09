@@ -1219,6 +1219,8 @@ export class WorkspaceProjectsService {
         typeof parsedSettings.enablePerformance === "boolean" ? parsedSettings.enablePerformance : true;
       camelRow.enableAiEval =
         typeof parsedSettings.enableAiEval === "boolean" ? parsedSettings.enableAiEval : true;
+      camelRow.enableDataValidation =
+        typeof parsedSettings.enableDataValidation === "boolean" ? parsedSettings.enableDataValidation : true;
       delete camelRow.settings;
       return camelRow;
     });
@@ -1469,6 +1471,7 @@ export class WorkspaceProjectsService {
     if (icon && (icon.color || icon.glyph)) initialSettings.icon = icon;
     if (typeof body.enablePerformance === "boolean") initialSettings.enablePerformance = body.enablePerformance;
     if (typeof body.enableAiEval === "boolean") initialSettings.enableAiEval = body.enableAiEval;
+    if (typeof body.enableDataValidation === "boolean") initialSettings.enableDataValidation = body.enableDataValidation;
     const settingsJson = JSON.stringify(initialSettings);
     for (let attempt = 1; ; attempt++) {
       const key = await this.nextFreeProjectKey(organizationId, requestedBase);
@@ -1637,11 +1640,11 @@ export class WorkspaceProjectsService {
     const task = wanted("task");
     if (task) {
       const seq = isUuid(task) ? null : seqOf(task, "TASK");
-      if (!isUuid(task) && seq === null) throw new NotFoundException({ error: "Zyra task not found" });
+      if (!isUuid(task) && seq === null) throw new NotFoundException({ error: "Asisten QA task not found" });
       const res = isUuid(task)
         ? await this.db.query("SELECT id, seq FROM ai_generation_requests WHERE id = $1 AND project_id = $2 AND agent_name = ANY($3::text[])", [task, projectId, ZYRA_AGENT_NAMES])
         : await this.db.query("SELECT id, seq FROM ai_generation_requests WHERE seq = $1 AND project_id = $2 AND agent_name = ANY($3::text[])", [seq, projectId, ZYRA_AGENT_NAMES]);
-      if (!res.rows[0]) throw new NotFoundException({ error: "Zyra task not found" });
+      if (!res.rows[0]) throw new NotFoundException({ error: "Asisten QA task not found" });
       out.taskId = res.rows[0].id;
       out.taskRef = `${prefix}-TASK-${res.rows[0].seq}`;
     }

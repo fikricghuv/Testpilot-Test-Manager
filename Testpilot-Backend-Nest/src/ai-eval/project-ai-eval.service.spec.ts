@@ -24,7 +24,8 @@ describe("ProjectAiEvalService", () => {
     const fakeLegacy = {
       requireProjectAccess: jest.fn(async (userId: string) => {
         if (userId !== "member-1") throw new ForbiddenException("Not a project member");
-      })
+      }),
+      logProjectActivity: jest.fn(async () => {})
     };
     const svc = new ProjectAiEvalService(fakeLegacy as never);
 
@@ -61,7 +62,10 @@ describe("ProjectAiEvalService", () => {
   });
 
   it("executes project dataset against Target AI Endpoint, detects forbidden hits, and stores human review", async () => {
-    const fakeLegacy = { requireProjectAccess: jest.fn(async () => ({})) };
+    const fakeLegacy = {
+      requireProjectAccess: jest.fn(async () => ({})),
+      logProjectActivity: jest.fn(async () => {})
+    };
     const svc = new ProjectAiEvalService(fakeLegacy as never);
 
     const target = await svc.createTarget("member-1", projectId, {

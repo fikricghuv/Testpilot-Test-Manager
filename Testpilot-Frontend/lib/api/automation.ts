@@ -810,7 +810,7 @@ export async function downloadCycleReport(
   const disposition = res.headers.get("content-disposition") || "";
   const match = disposition.match(/filename="([^"]+)"/i);
   const ext = format === "junit" ? "xml" : format;
-  const fileName = match?.[1] || `testpilot-report.${ext}`;
+  const fileName = match?.[1] || `ruangqa-report.${ext}`;
 
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

@@ -43,7 +43,7 @@ export class ZyraChatSessionService {
        FROM zyra_chat_sessions WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
       [sessionId, projectId]
     );
-    if (!session.rows[0]) throw new NotFoundException({ error: "Zyra chat session not found" });
+    if (!session.rows[0]) throw new NotFoundException({ error: "Asisten QA chat session not found" });
     const { turn_alive: turnAlive, ...sessionRow } = session.rows[0];
     const messages = await this.db.query(
       `SELECT id, session_id, project_id, user_id, role, content, reasoning_summary, action_type,
@@ -72,7 +72,7 @@ export class ZyraChatSessionService {
 
   async createSession(projectId: string, userId: string | null | undefined, body: Body, authorize: ZyraAuthorizeFn) {
     await authorize(userId, projectId);
-    const title = String(body.title || "Zyra chat").trim().slice(0, 240) || "Zyra chat";
+    const title = String(body.title || "Asisten QA chat").trim().slice(0, 240) || "Asisten QA chat";
     const res = await this.db.query(
       `INSERT INTO zyra_chat_sessions (project_id, user_id, title)
        VALUES ($1,$2,$3)
@@ -84,7 +84,7 @@ export class ZyraChatSessionService {
 
   async renameSession(projectId: string, userId: string | null | undefined, sessionId: string, body: Body, authorize: ZyraAuthorizeFn) {
     await authorize(userId, projectId);
-    if (!isUuid(sessionId)) throw new NotFoundException({ error: "Zyra chat session not found" });
+    if (!isUuid(sessionId)) throw new NotFoundException({ error: "Asisten QA chat session not found" });
     const title = String(body.title ?? "").trim().slice(0, 240);
     if (!title) throw new BadRequestException({ error: "title is required" });
     const res = await this.db.query(
@@ -93,18 +93,18 @@ export class ZyraChatSessionService {
        RETURNING id, project_id, user_id, title, created_at, updated_at`,
       [sessionId, projectId, title]
     );
-    if (!res.rows[0]) throw new NotFoundException({ error: "Zyra chat session not found" });
+    if (!res.rows[0]) throw new NotFoundException({ error: "Asisten QA chat session not found" });
     return toCamel(res.rows[0]);
   }
 
   async deleteSession(projectId: string, userId: string | null | undefined, sessionId: string, authorize: ZyraAuthorizeFn) {
     const uid = await authorize(userId, projectId);
-    if (!isUuid(sessionId)) throw new NotFoundException({ error: "Zyra chat session not found" });
+    if (!isUuid(sessionId)) throw new NotFoundException({ error: "Asisten QA chat session not found" });
     const existing = await this.db.query<{ active_plan: { status?: string } | null }>(
       "SELECT active_plan FROM zyra_chat_sessions WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL",
       [sessionId, projectId]
     );
-    if (!existing.rows[0]) throw new NotFoundException({ error: "Zyra chat session not found" });
+    if (!existing.rows[0]) throw new NotFoundException({ error: "Asisten QA chat session not found" });
     if (existing.rows[0].active_plan?.status === "running") {
       throw new ConflictException({ error: "Stop the running generation plan before deleting this conversation." });
     }

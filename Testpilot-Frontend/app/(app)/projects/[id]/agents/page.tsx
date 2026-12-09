@@ -11,7 +11,6 @@ import {
   IconBook,
   IconBug,
   IconClipboardCheck,
-  IconCompass,
   IconDatabase,
   IconGitCompare,
   IconListCheck,
@@ -204,10 +203,10 @@ export default function AgentsPage() {
             <h2 id="active-agents-heading" className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
               Active in this project
             </h2>
-            <span className="font-mono text-xs text-[var(--muted-soft)]">3 available</span>
+            <span className="font-mono text-xs text-[var(--muted-soft)]">2 available</span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {/* Zyra */}
             <button
               type="button"
@@ -237,7 +236,7 @@ export default function AgentsPage() {
                 </div>
 
                 <p className="mt-3 text-[13px] leading-relaxed text-[var(--muted)]">
-                  Generates detailed testcases from stories, knowledge, Jira tickets, existing testcases, and Zyra memory.
+                  Generates detailed testcases from stories, knowledge, Jira tickets, existing testcases, and Asisten QA memory.
                 </p>
 
                 {capabilityChips.length > 0 && (
@@ -277,42 +276,6 @@ export default function AgentsPage() {
                 </div>
               </div>
             </button>
-
-            {/* NYRA */}
-            {/* Plan gating lives on the NYRA page and the API, so the card is the same for every plan. */}
-            <Link
-              href={`/projects/${projectId}/agents/nyra`}
-              data-testid="agent-card-nyra"
-              className="group flex h-full flex-col justify-between rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <IconCompass size={18} stroke={1.75} className="shrink-0 text-[var(--muted)]" />
-                      <h3 className="text-[15px] font-semibold text-[var(--foreground)]">NYRA</h3>
-                      <span className="rounded-[4px] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--warning-foreground)]">
-                        Pro
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--muted)]">App exploration agent</p>
-                  </div>
-                  <span className="inline-flex min-h-[28px] shrink-0 items-center gap-1 text-xs font-medium text-[var(--muted)] transition-colors group-hover:text-[var(--foreground)]">
-                    Open
-                    <IconArrowRight size={14} stroke={1.75} />
-                  </span>
-                </div>
-
-                <p className="mt-3 text-[13px] leading-relaxed text-[var(--muted)]">
-                  Explores your app, with an optional test account to sign in, and records what it finds. Each NYRA project covers one app.
-                </p>
-              </div>
-
-              <div className="mt-5 flex items-center justify-between border-t border-[var(--border)] pt-3.5 text-xs text-[var(--muted-soft)]">
-                <span>Autonomous app walkthroughs</span>
-                <span className="font-medium text-[var(--foreground)]">Configure &amp; run</span>
-              </div>
-            </Link>
 
             {/* Playwright 3-Agent */}
             <Link

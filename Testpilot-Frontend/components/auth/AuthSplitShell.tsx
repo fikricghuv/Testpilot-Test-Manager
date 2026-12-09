@@ -72,7 +72,7 @@ export function AuthSplitShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="relative z-10 text-[11px] text-white/20">
-          © {year} TestPilot · <Link href="/privacy-policy" className="text-white/20 hover:text-white/40">Privacy</Link>{" "}
+          © {year} RuangQA · <Link href="/privacy-policy" className="text-white/20 hover:text-white/40">Privacy</Link>{" "}
           · <Link href="/terms-and-conditions" className="text-white/20 hover:text-white/40">Terms</Link>
         </div>
       </div>

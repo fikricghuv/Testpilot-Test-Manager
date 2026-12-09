@@ -128,7 +128,7 @@ export default function PerformanceTestDetailPage() {
       const res = await zyraAnalyzePerformance(projectId, { performanceTestId: testId, runId });
       setZyraInsights(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Zyra failed to analyze performance run.");
+      setError(err instanceof Error ? err.message : "Asisten QA failed to analyze performance run.");
     } finally {
       setAnalyzingZyra(false);
     }
@@ -469,7 +469,7 @@ export default function PerformanceTestDetailPage() {
                     ) : (
                       <IconSparkles size={16} />
                     )}
-                    Analyze with Zyra
+                    Analyze with Asisten QA
                   </Button>
                   <Button
                     variant="secondary"
@@ -515,7 +515,7 @@ export default function PerformanceTestDetailPage() {
           <CardHeader className="flex flex-row items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <IconSparkles size={16} className="text-[var(--brand-primary)]" />
-              <CardTitle>Zyra Performance Insights</CardTitle>
+              <CardTitle>Asisten QA Performance Insights</CardTitle>
               <StatusChip tone={zyraInsights.healthVerdict === "healthy" ? "success" : "error"}>
                 {zyraInsights.healthVerdict.replace(/_/g, " ")}
               </StatusChip>

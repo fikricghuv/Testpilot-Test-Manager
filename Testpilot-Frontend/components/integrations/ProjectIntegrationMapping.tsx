@@ -289,7 +289,7 @@ export function ProjectIntegrationMapping({
         <h2 className="text-base font-semibold text-[var(--foreground)]">Select a {remoteUnitLabel}</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
           One {remoteUnitLabel.toLowerCase()} feeds this project. Its {itemNoun} are mirrored into the{" "}
-          <span className="font-medium text-[var(--foreground)]">{label}</span> folder of the Knowledge Base, where Zyra can use them as
+          <span className="font-medium text-[var(--foreground)]">{label}</span> folder of the Knowledge Base, where Asisten QA can use them as
           context. Picking a different {remoteUnitLabel.toLowerCase()} replaces the link — already-synced documents are left in place.
         </p>
 

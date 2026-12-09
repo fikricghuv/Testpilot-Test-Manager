@@ -1,6 +1,6 @@
-# TestPilot Web Recorder (Chrome Extension)
+# RuangQA Web Recorder (Chrome Extension)
 
-Ekstensi Chrome (Manifest V3) untuk merekam interaksi website secara langsung di browser (termasuk `localhost`, VPN internal, dan `iframe`) menjadi script **Playwright TypeScript** (`playwright-ts`) dan mengirimkannya langsung ke `ScriptRunnerService` TestPilot.
+Ekstensi Chrome (Manifest V3) untuk merekam interaksi website secara langsung di browser (termasuk `localhost`, VPN internal, dan `iframe`) menjadi script **Playwright TypeScript** (`playwright-ts`) dan mengirimkannya langsung ke `ScriptRunnerService` RuangQA.
 
 ## Cara Pasang (Load Unpacked)
 
@@ -10,7 +10,7 @@ Ekstensi Chrome (Manifest V3) untuk merekam interaksi website secara langsung di
 
 ## Cara Menggunakan
 
-1. Buka Test Case mana saja di TestPilot → masuk ke tab **Automation / Script**.
+1. Buka Test Case mana saja di RuangQA → masuk ke tab **Automation / Script**.
 2. Isi **Target URL** (mis. `http://localhost:3000/login`), lalu klik **Record with Extension**.
 3. Tab baru akan terbuka ke Target URL dengan **Floating Recorder Modal** (Shadow DOM).
-4. Lakukan interaksi (klik, ketik, pilih dropdown, toggle **Assert Mode** untuk menambah `expect(...)`), lalu klik **Save & Run**.
+4. Lakukan interaksi (klik, ketik, pilih dropdown, toggle **Assert Mode** untuk menambah `expect(...)`), lalu klik **Save Script**.

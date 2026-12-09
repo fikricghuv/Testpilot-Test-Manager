@@ -298,7 +298,7 @@ export default function ActivityPage() {
             ) : activities.length === 0 ? (
               <EmptyStateBlock
                 title="No activity yet"
-                description="Actions like creating test cases, updating suites, and Zyra AI actions will appear here."
+                description="Actions like creating test cases, updating suites, and Asisten QA actions will appear here."
                 icon={<IconActivity size={28} stroke={1.5} />}
               />
             ) : (

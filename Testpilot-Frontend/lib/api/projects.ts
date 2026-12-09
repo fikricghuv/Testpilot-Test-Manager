@@ -31,6 +31,7 @@ export interface ProjectSummary {
   icon: ProjectIcon | null;
   enablePerformance?: boolean;
   enableAiEval?: boolean;
+  enableDataValidation?: boolean;
   workflowStage?: ProjectWorkflowStage;
   workflowStageMode?: ProjectWorkflowStageMode;
   workflowStageNote?: string;
@@ -102,6 +103,7 @@ export async function createProject(data: {
   icon?: { color?: string | null; glyph?: string | null } | null;
   enablePerformance?: boolean;
   enableAiEval?: boolean;
+  enableDataValidation?: boolean;
   workflowStage?: ProjectWorkflowStage;
   workflowStageMode?: ProjectWorkflowStageMode;
   workflowStageNote?: string;

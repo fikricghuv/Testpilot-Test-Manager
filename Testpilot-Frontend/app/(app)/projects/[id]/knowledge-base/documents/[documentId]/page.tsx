@@ -594,12 +594,13 @@ export default function KnowledgeDocumentPage() {
 
   const parentFolder = breadcrumb[breadcrumb.length - 1];
   const rootFolder = breadcrumb[0];
+  const displayDocTitle = isZyraMemory && title === "Zyra AI Memory" ? "Asisten QA Memory" : title;
   const breadcrumbItems: BreadcrumbItem[] = [
     { label: "Projects", href: "/projects" },
     { label: projectName || "Project", href: `/projects/${projectId}/dashboard` },
     { label: "Knowledge base", href: `/projects/${projectId}/knowledge-base` },
     ...breadcrumb.map((b) => ({ label: b.name, href: `/projects/${projectId}/knowledge-base?folder=${b.id}` })),
-    { label: title || "Untitled" },
+    { label: displayDocTitle || "Untitled" },
   ];
 
   return (
@@ -625,7 +626,7 @@ export default function KnowledgeDocumentPage() {
 
       <div className="mb-4 flex items-start justify-between gap-4">
         <Input
-          value={title}
+          value={displayDocTitle}
           onChange={(e) => handleTitleChange(e.target.value)}
           readOnly={bodyLocked}
           className={`!h-auto flex-1 border-0 !bg-transparent px-0 text-[26px] font-semibold shadow-none focus:ring-0 ${
@@ -724,7 +725,7 @@ export default function KnowledgeDocumentPage() {
       {isZyraMemory && (
         <div data-testid="zyra-memory-banner" className="mb-4 rounded-[10px] border border-[var(--ai-border)] bg-[var(--ai-soft)] px-4 py-3">
           <p className="text-[13px] text-[var(--ai-primary)]">
-            Managed by Zyra — it reads this memory as context for every response and test-case generation, so it can&apos;t be edited directly.
+            Managed by Asisten QA — it reads this memory as context for every response and test-case generation, so it can&apos;t be edited directly.
           </p>
           <p className="mt-1 text-[12px] text-[var(--muted)]">
             {canApprove

@@ -1,5 +1,5 @@
-TestPilot Test Manager
-Copyright 2026 TestPilot Contributors
+RuangQA
+Copyright 2026 RuangQA Contributors
 
 This product is a modified derivative work based on Tesbo Test Manager,
 originally developed by QAble Testlab (https://qable.io), licensed under
@@ -20,5 +20,6 @@ Summary of Modifications:
 - Redesigned frontend UI tokens, Zinc/Amber palette, and animation system.
 - Separated Playwright and Grafana k6 execution into dedicated worker containers.
 - Added Project Workflow Stages, `<PREFIX>-<INFIX>-<n>` test case IDs, Context tab requirement links, and multi-tab Chrome recording.
+- Rebranded application UI, exports, notifications, and documentation to RuangQA, standardized the AI assistant label to Asisten QA, and disabled the NYRA exploration agent.
 
 See LICENSE for the full Apache License 2.0 text and MODIFICATIONS.md for change details.

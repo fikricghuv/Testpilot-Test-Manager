@@ -138,7 +138,7 @@ export function ZyraMemoryEntries({
   }
 
   if (!items.length) {
-    return <p className="py-6 text-[13px] text-[var(--muted)]">Zyra hasn&apos;t recorded anything for this project yet.</p>;
+    return <p className="py-6 text-[13px] text-[var(--muted)]">Asisten QA hasn&apos;t recorded anything for this project yet.</p>;
   }
 
   return (
@@ -177,7 +177,7 @@ export function ZyraMemoryEntries({
               )}
             </div>
             {item.id === UNSTRUCTURED_ID && (
-              <p className="mt-1 text-[12px] text-[var(--muted)]">Text that isn&apos;t one of Zyra&apos;s own entries, left by an earlier direct edit. Zyra still reads it.</p>
+              <p className="mt-1 text-[12px] text-[var(--muted)]">Text that isn&apos;t one of Asisten QA&apos;s own entries, left by an earlier direct edit. Asisten QA still reads it.</p>
             )}
             {editing ? (
               <div className="mt-2 space-y-2">
@@ -208,7 +208,7 @@ export function ZyraMemoryEntries({
 
       <Modal open={removeId !== null} onClose={() => !busy && setRemoveId(null)} title="Remove memory entry" className="max-w-md">
         <p className="text-[13px] text-[var(--muted)]">
-          Zyra will no longer use this entry as context. It stays in View history.
+          Asisten QA will no longer use this entry as context. It stays in View history.
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="secondary" size="sm" disabled={busy} onClick={() => setRemoveId(null)}>

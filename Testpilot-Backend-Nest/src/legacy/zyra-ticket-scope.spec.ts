@@ -121,7 +121,7 @@ describe("zyraTicketScope — asks when the workload is over one generation unde
       return Promise.resolve({ rows: [{ count: String(opts.synced ?? 0) }] });
     }) as unknown as Query;
     const svc = makeLegacy(query);
-    jest.spyOn(internals(svc), "zyraProjectCapabilities").mockResolvedValue({ knowledgeBase: opts.knowledgeBase ?? true });
+    jest.spyOn((svc as unknown as { zyraAiService: Internals }).zyraAiService, "zyraProjectCapabilities").mockResolvedValue({ knowledgeBase: opts.knowledgeBase ?? true });
     // The router's reading — exhaustive and scope — as the real turn passes it in.
     const plan = internals(svc).chatTestcasePlan(message, range, opts.exhaustive || opts.requestedCount ? { exhaustive: opts.exhaustive, requestedCount: opts.requestedCount } : undefined);
     return internals(svc).zyraTicketScope("p1", message, plan, {
@@ -614,7 +614,7 @@ describe("zyraTicketPlanSummary — every ticket accounted for", () => {
       unprocessedTickets: [{ key: "QAB-3", reason: "not_synced" }, { key: "QAB-4", reason: "no_scenarios" }]
     }, true);
     expect(partial).toMatch(/2 of 4 ticket\(s\) got test cases/);
-    expect(partial).toMatch(/- QAB-3 — not synced to TestPilot yet/);
+    expect(partial).toMatch(/- QAB-3 — not synced to RuangQA yet/);
     expect(partial).toMatch(/- QAB-4 — no new scenarios/);
   });
 

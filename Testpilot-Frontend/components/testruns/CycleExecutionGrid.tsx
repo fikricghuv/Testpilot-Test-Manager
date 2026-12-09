@@ -12,6 +12,7 @@ import {
   IconLoader2,
   IconPaperclip,
   IconPhoto,
+  IconPlayerPlay,
   IconTextWrap,
 } from "@tabler/icons-react";
 import { formatStepsOnly } from "@/components/testcases/RepositoryTestCaseGrid";
@@ -19,6 +20,7 @@ import {
   updateExecution,
   uploadExecutionEvidence,
   type ExecutionItem,
+  type TestScriptRunRecord,
 } from "@/lib/api";
 
 const EXECUTION_STATUSES = [
@@ -63,6 +65,10 @@ export type CycleExecutionGridProps = {
   onReorder?: (draggedCycleItemId: string, targetCycleItemId: string) => Promise<void> | void;
   isFullscreen?: boolean;
   onFullscreenChange?: (next: boolean) => void;
+  runnableTestcaseSet?: Set<string>;
+  scriptRunByExecutionId?: Map<string, TestScriptRunRecord>;
+  runningAutomation?: boolean;
+  onRunScript?: (testcaseId: string) => void;
 };
 
 type EditableExecField = "actualResult";
@@ -83,6 +89,10 @@ export function CycleExecutionGrid({
   onReorder,
   isFullscreen: controlledFullscreen,
   onFullscreenChange,
+  runnableTestcaseSet,
+  scriptRunByExecutionId,
+  runningAutomation = false,
+  onRunScript,
 }: CycleExecutionGridProps) {
   const [editingCell, setEditingCell] = useState<{
     execId: string;
@@ -425,20 +435,58 @@ export function CycleExecutionGrid({
 
                   {/* Result */}
                   <td className="border-r border-[var(--border)] px-1.5 py-1">
-                    <select
-                      value={exec.status}
-                      disabled={isCompleted || statusSaving === exec.id}
-                      onChange={(e) => void onStatusChange(exec.id, e.target.value)}
-                      className={`w-full cursor-pointer rounded border px-1.5 py-1 text-[12px] font-medium outline-none disabled:opacity-60 ${statusSelectStyle(
-                        exec.status
-                      )}`}
-                    >
-                      {EXECUTION_STATUSES.map((s) => (
-                        <option key={s} value={s} className="bg-[var(--background)] text-[var(--foreground)]">
-                          {s}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex flex-col gap-1">
+                      <select
+                        value={exec.status}
+                        disabled={isCompleted || statusSaving === exec.id}
+                        onChange={(e) => void onStatusChange(exec.id, e.target.value)}
+                        className={`w-full cursor-pointer rounded border px-1.5 py-1 text-[12px] font-medium outline-none disabled:opacity-60 ${statusSelectStyle(
+                          exec.status
+                        )}`}
+                      >
+                        {EXECUTION_STATUSES.map((s) => (
+                          <option key={s} value={s} className="bg-[var(--background)] text-[var(--foreground)]">
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                      {(() => {
+                        const sr = scriptRunByExecutionId?.get(exec.id);
+                        if (sr?.status === "running") {
+                          return (
+                            <span className="inline-flex w-fit items-center gap-1 rounded-full bg-[var(--brand-primary)]/15 px-2 py-0.5 text-[10.5px] font-medium text-[var(--brand-primary)]">
+                              <IconLoader2 size={11} className="animate-spin" />
+                              Running…
+                            </span>
+                          );
+                        }
+                        if (sr?.status === "queued") {
+                          return (
+                            <span className="inline-flex w-fit items-center gap-1 rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[10.5px] text-[var(--muted)]">
+                              Queued
+                            </span>
+                          );
+                        }
+                        if (onRunScript && runnableTestcaseSet?.has(exec.testcaseId)) {
+                          return (
+                            <button
+                              type="button"
+                              disabled={runningAutomation}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                onRunScript(exec.testcaseId);
+                              }}
+                              className="inline-flex w-fit cursor-pointer items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--foreground)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] disabled:opacity-50"
+                              title="Jalankan script automation untuk test case ini"
+                            >
+                              <IconPlayerPlay size={10} />
+                              Run Script
+                            </button>
+                          );
+                        }
+                        return null;
+                      })()}
+                    </div>
                   </td>
 
                   {/* Actual Result */}

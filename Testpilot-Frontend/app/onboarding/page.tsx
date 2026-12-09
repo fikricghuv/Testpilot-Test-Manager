@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { authMe, createWorkspace, createWorkspaceInvitation, getWorkspace, type WorkspaceRole } from "@/lib/api";
 import { DEFAULT_SIGNED_IN_PATH } from "@/lib/redirect";
+import { BrandLogo } from "@/components/BrandLogo";
 import { countryOptions } from "@/lib/countries";
 import { DEFAULT_INVITE_ROLE, inviteRoleDescription, invitableRoleOptions } from "@/lib/workspaceRoles";
 import { Button, Field, FieldError, FieldHint, FieldLabel, Input, Select, Textarea } from "@/components/ui";
@@ -135,6 +136,9 @@ export default function OnboardingPage() {
     <div className="min-h-screen flex items-center justify-center bg-[var(--background)] px-4">
       <div className="w-full max-w-md space-y-8">
         <div className="text-center">
+          <div className="mb-5 flex justify-center">
+            <BrandLogo className="h-9 w-auto object-contain" />
+          </div>
           <h1 className="text-2xl font-semibold text-[var(--foreground)]">
             {step === "workspace" ? "Create your workspace" : "Invite your team (optional)"}
           </h1>

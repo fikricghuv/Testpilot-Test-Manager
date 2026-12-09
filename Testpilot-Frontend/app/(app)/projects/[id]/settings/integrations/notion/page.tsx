@@ -31,10 +31,10 @@ export default function NotionProjectIntegrationPage() {
       saveMapping={saveDatabase}
       emptyMessage={
         <div className="space-y-1">
-          <p className="font-medium text-[var(--foreground)]">No databases are shared with TestPilot yet.</p>
+          <p className="font-medium text-[var(--foreground)]">No databases are shared with RuangQA yet.</p>
           <p>
-            Notion only shows TestPilot the content you share with it. In Notion, open the database, click the ... menu, choose
-            Connections, and add the TestPilot integration. Then reload this page.
+            Notion only shows RuangQA the content you share with it. In Notion, open the database, click the ... menu, choose
+            Connections, and add the RuangQA integration. Then reload this page.
           </p>
           <p>
             Still not listed? Reconnect Notion in{" "}

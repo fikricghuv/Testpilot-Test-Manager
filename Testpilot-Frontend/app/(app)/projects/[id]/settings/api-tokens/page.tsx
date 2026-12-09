@@ -670,7 +670,7 @@ export default defineConfig({
             <CopyButton value={reporterTag} iconOnly className="absolute right-2 top-2" />
           </div>
           <p className="text-xs text-[var(--muted-soft)]">
-            Replace <code className="font-mono">TES-1042</code> with the test case&apos;s id as shown in TestPilot.
+            Replace <code className="font-mono">TES-1042</code> with the test case&apos;s id as shown in RuangQA.
             The leading <code className="font-mono">@</code> is required — Playwright rejects any tag without it.
             Untagged tests are counted and skipped, not failed.
           </p>

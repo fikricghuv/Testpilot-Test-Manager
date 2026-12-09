@@ -583,7 +583,7 @@ describe("Zyra ticket auto-comment for Notion", () => {
     expect(claims[0][3]).toBe("notion");
     expect(claims[0][4]).toBe(PAGE_ID);
     expect(claims[0][6]).toBe("skipped_not_connected");
-    expect(String(claims[0][7])).toContain("Zyra saved 1 test case for Checkout spec in TestPilot.");
+    expect(String(claims[0][7])).toContain("Asisten QA saved 1 test case for Checkout spec in RuangQA.");
   });
 
   it("records the comment as posted with Notion's comment id", async () => {
@@ -667,7 +667,7 @@ describe("Notion pages, snapshots and linking", () => {
     expect(calls.find((c) => c.sql.includes("FROM notion_pages"))!.sql).toContain("'notion' AS source");
     const summary: any = await svc.requirementsSummary(PROJECT_ID, CALLER_ID);
     expect(summary.notion).toMatchObject({ total: 0, covered: 0, uncovered: 0 });
-    expect(Object.keys(summary)).toEqual(["all", "jira", "linear", "notion"]);
+    expect(Object.keys(summary)).toEqual(["all", "jira", "linear", "notion", "manual"]);
   });
 
   it("notionSnapshot reads only the cache and falls back for an uncached page", async () => {
@@ -800,7 +800,7 @@ describe("test case writes carry the Notion link", () => {
     const insert = statements.find((s) => s.sql.includes("INSERT INTO testcases"))!;
     expect(insert.sql).toContain("notion_page_id, notion_url");
     expect(maxPlaceholder(insert.sql)).toBe(insert.params.length);
-    expect(insert.params.slice(-2)).toEqual([PAGE_ID, "https://www.notion.so/p"]);
+    expect(insert.params.slice(-4, -2)).toEqual([PAGE_ID, "https://www.notion.so/p"]);
   });
 
   it("update sets the link, and an explicit null or empty id clears both columns", async () => {
@@ -815,10 +815,9 @@ describe("test case writes carry the Notion link", () => {
       await svc.updateTestCaseWithClient(client, PROJECT_ID, "tc-1", CALLER_ID, body);
       const update = statements.find((s) => s.sql.includes("UPDATE testcases SET"))!;
       expect(maxPlaceholder(update.sql)).toBe(update.params.length);
-      // $31 page id, $32 url, $33 the clear flag, then $34 external_id, which was added after these three:
-      // the link is no longer the last parameters, so it is read from just before the final one.
-      expect(update.params.slice(-4, -1)).toEqual([...link, clears]);
-      expect(update.params[update.params.length - 1]).toBeNull();
+      // $31 page id, $32 url, $33 the clear flag, then $34 external_id (plus scenario_type/suite/owner/test_layer after it).
+      expect(update.params.slice(30, 33)).toEqual([...link, clears]);
+      expect(update.params[33]).toBeNull();
     }
   });
 
@@ -838,7 +837,7 @@ describe("test case writes carry the Notion link", () => {
     const insert = statements.find((s) => s.sql.includes("INSERT INTO testcases"));
     expect(insert).toBeDefined();
     expect(maxPlaceholder(insert!.sql)).toBe(insert!.params.length);
-    expect(insert!.params.slice(-2)).toEqual([PAGE_ID, "u"]);
+    expect(insert!.params.slice(-4, -2)).toEqual([PAGE_ID, "u"]);
   });
 
   it("the Zyra batch insert writes the link on every new row", async () => {

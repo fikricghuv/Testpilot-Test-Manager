@@ -131,17 +131,17 @@ export async function resolveEmbeddingAllocation(db: DatabaseService, projectId:
   // Tier 3 — nothing available. Say which, and say what would fix it.
   const capableLabel = capableProviders.join(", ");
   if (allocated && !allocated.is_active) {
-    return { allocation: null, reason: `The AI key "${allocated.name}" allocated to this project is inactive, and no other embeddings-capable key is available. Semantic search is off; Zyra is searching by keyword only.` };
+    return { allocation: null, reason: `The AI key "${allocated.name}" allocated to this project is inactive, and no other embeddings-capable key is available. Semantic search is off; Asisten QA is searching by keyword only.` };
   }
   if (allocated) {
     return {
       allocation: null,
-      reason: `${allocated.provider} does not provide an embeddings endpoint, and this workspace has no embeddings-capable key. Add one (${capableLabel}) in Workspace → AI keys to turn on semantic search. Until then Zyra searches by keyword only.`
+      reason: `${allocated.provider} does not provide an embeddings endpoint, and this workspace has no embeddings-capable key. Add one (${capableLabel}) in Workspace → AI keys to turn on semantic search. Until then Asisten QA searches by keyword only.`
     };
   }
   return {
     allocation: null,
-    reason: `No AI key is allocated to this project and this workspace has no embeddings-capable key (${capableLabel}). Semantic search is off; Zyra is searching by keyword only.`
+    reason: `No AI key is allocated to this project and this workspace has no embeddings-capable key (${capableLabel}). Semantic search is off; Asisten QA is searching by keyword only.`
   };
 }
 

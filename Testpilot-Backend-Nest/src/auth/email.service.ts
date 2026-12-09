@@ -76,9 +76,9 @@ export class EmailService {
   /** A subscription invoice failed. Stripe keeps retrying; this tells them to fix the card. */
   async sendPaymentFailed(to: string, workspaceName: string, billingUrl: string, graceDays: number): Promise<void> {
     const subject = `Action needed: payment failed for ${workspaceName}`;
-    const text = `Hi,\n\nWe couldn't process the payment for your TestPilot Pro subscription on ${workspaceName}.\n\nThis usually means the card expired or was declined. Your workspace still has full Pro access for now — we'll retry the payment automatically over the next few days.\n\nUpdate your payment method here:\n${billingUrl}\n\nIf the payment can't be collected, ${workspaceName} moves to the free Launch plan. You'd keep full access for a further ${graceDays} days after that before Launch limits apply, so nothing is lost immediately.\n\nTestPilot Test Manager`;
+    const text = `Hi,\n\nWe couldn't process the payment for your RuangQA Pro subscription on ${workspaceName}.\n\nThis usually means the card expired or was declined. Your workspace still has full Pro access for now — we'll retry the payment automatically over the next few days.\n\nUpdate your payment method here:\n${billingUrl}\n\nIf the payment can't be collected, ${workspaceName} moves to the free Launch plan. You'd keep full access for a further ${graceDays} days after that before Launch limits apply, so nothing is lost immediately.\n\nRuangQA`;
     const html = `<p>Hi,</p>
-<p>We couldn't process the payment for your TestPilot Pro subscription on <strong>${workspaceName}</strong>.</p>
+<p>We couldn't process the payment for your RuangQA Pro subscription on <strong>${workspaceName}</strong>.</p>
 <p>This usually means the card expired or was declined. Your workspace still has full Pro access for now — we'll retry the payment automatically over the next few days.</p>
 ${this.button(billingUrl, "Update payment method")}
 <p style="color:#6B7280;font-size:12px">If the payment can't be collected, ${workspaceName} moves to the free Launch plan. You'd keep full access for a further ${graceDays} days after that before Launch limits apply, so nothing is lost immediately.</p>`;
@@ -90,9 +90,9 @@ ${this.button(billingUrl, "Update payment method")}
     const subject = `Payment received for ${workspaceName}`;
     const renews = periodEnd ? `\n\nYour next renewal is ${periodEnd}.` : "";
     const invoice = invoiceUrl ? `\n\nView your invoice:\n${invoiceUrl}` : "";
-    const text = `Hi,\n\nWe've received your payment of ${amountLabel} for TestPilot Pro on ${workspaceName}. Your subscription is active.${renews}${invoice}\n\nTestPilot Test Manager`;
+    const text = `Hi,\n\nWe've received your payment of ${amountLabel} for RuangQA Pro on ${workspaceName}. Your subscription is active.${renews}${invoice}\n\nRuangQA`;
     const html = `<p>Hi,</p>
-<p>We've received your payment of <strong>${amountLabel}</strong> for TestPilot Pro on <strong>${workspaceName}</strong>. Your subscription is active.</p>
+<p>We've received your payment of <strong>${amountLabel}</strong> for RuangQA Pro on <strong>${workspaceName}</strong>. Your subscription is active.</p>
 ${periodEnd ? `<p>Your next renewal is ${periodEnd}.</p>` : ""}
 ${invoiceUrl ? this.button(invoiceUrl, "View invoice") : ""}`;
     await this.sendBestEffort("payment-succeeded", () =>
@@ -106,9 +106,9 @@ ${invoiceUrl ? this.button(invoiceUrl, "View invoice") : ""}`;
     const window = lockDate
       ? `You keep full access to everything you have until ${lockDate}. After that, free Launch limits apply: 2 projects and 500 MB of storage.`
       : `Free Launch limits now apply: 2 projects and 500 MB of storage.`;
-    const text = `Hi,\n\nThe TestPilot Pro subscription for ${workspaceName} has ended, so the workspace is now on the free Launch plan.\n\n${window}\n\nNothing has been deleted. Resubscribe any time to restore Pro:\n${billingUrl}\n\nTestPilot Test Manager`;
+    const text = `Hi,\n\nThe RuangQA Pro subscription for ${workspaceName} has ended, so the workspace is now on the free Launch plan.\n\n${window}\n\nNothing has been deleted. Resubscribe any time to restore Pro:\n${billingUrl}\n\nRuangQA`;
     const html = `<p>Hi,</p>
-<p>The TestPilot Pro subscription for <strong>${workspaceName}</strong> has ended, so the workspace is now on the free Launch plan.</p>
+<p>The RuangQA Pro subscription for <strong>${workspaceName}</strong> has ended, so the workspace is now on the free Launch plan.</p>
 <p>${window}</p>
 <p>Nothing has been deleted. Resubscribe any time to restore Pro.</p>
 ${this.button(billingUrl, "View billing")}`;
@@ -118,7 +118,7 @@ ${this.button(billingUrl, "View billing")}`;
   /** The grace window closed and Launch limits are now actually being enforced. */
   async sendGraceEnded(to: string, workspaceName: string, billingUrl: string): Promise<void> {
     const subject = `Launch plan limits now apply to ${workspaceName}`;
-    const text = `Hi,\n\nThe grace period for ${workspaceName} has ended, so free Launch limits are now in effect: 2 projects and 500 MB of storage.\n\nProjects beyond the first two are read-only, and new uploads are paused until you're back under the storage limit. Nothing has been deleted — upgrading restores full access immediately.\n\n${billingUrl}\n\nTestPilot Test Manager`;
+    const text = `Hi,\n\nThe grace period for ${workspaceName} has ended, so free Launch limits are now in effect: 2 projects and 500 MB of storage.\n\nProjects beyond the first two are read-only, and new uploads are paused until you're back under the storage limit. Nothing has been deleted — upgrading restores full access immediately.\n\n${billingUrl}\n\nRuangQA`;
     const html = `<p>Hi,</p>
 <p>The grace period for <strong>${workspaceName}</strong> has ended, so free Launch limits are now in effect: 2 projects and 500 MB of storage.</p>
 <p>Projects beyond the first two are read-only, and new uploads are paused until you're back under the storage limit. <strong>Nothing has been deleted</strong> — upgrading restores full access immediately.</p>
@@ -145,7 +145,7 @@ ${this.button(billingUrl, "Upgrade to Pro")}`;
     const impact = full
       ? "New uploads are blocked until you free up space or increase your limit."
       : "You can keep uploading for now, but it's worth acting before you hit the cap.";
-    const text = `Hi,\n\n${workspaceName} is using ${usedLabel} of its ${limitLabel} storage limit (${pct}%).\n\n${impact}\n\n${nextStep}\n\nYou can also free space by deleting large knowledge-base files and attachments you no longer need.\n\nTestPilot Test Manager`;
+    const text = `Hi,\n\n${workspaceName} is using ${usedLabel} of its ${limitLabel} storage limit (${pct}%).\n\n${impact}\n\n${nextStep}\n\nYou can also free space by deleting large knowledge-base files and attachments you no longer need.\n\nRuangQA`;
     const html = `<p>Hi,</p>
 <p><strong>${workspaceName}</strong> is using <strong>${usedLabel}</strong> of its ${limitLabel} storage limit (${pct}%).</p>
 <p>${impact}</p>
@@ -175,7 +175,7 @@ ${
       projectNames.length > 0
         ? `\nYou have been assigned to: ${projectNames.join(", ")}.`
         : "";
-    const textBody = `Hi,\n\n${inviterName} has invited you to join ${workspaceName} as ${roleLabel}.${projectLine}\n\nAccept your invitation here:\n${acceptUrl}\n\nThis invite expires in 7 days.\n\nTestPilot Test Manager`;
+    const textBody = `Hi,\n\n${inviterName} has invited you to join ${workspaceName} as ${roleLabel}.${projectLine}\n\nAccept your invitation here:\n${acceptUrl}\n\nThis invite expires in 7 days.\n\nRuangQA`;
     const htmlBody = `<p>Hi,</p>
 <p><strong>${inviterName}</strong> has invited you to join <strong>${workspaceName}</strong> as <strong>${roleLabel}</strong>.</p>
 ${projectNames.length > 0 ? `<p>You have been assigned to: ${projectNames.map((n) => `<em>${n}</em>`).join(", ")}.</p>` : ""}
@@ -186,14 +186,14 @@ ${projectNames.length > 0 ? `<p>You have been assigned to: ${projectNames.map((n
   }
 
   async sendPasswordReset(to: string, resetUrl: string): Promise<void> {
-    const textBody = `Hi,\n\nWe received a request to reset your TestPilot Test Manager password.\n\nReset your password here:\n${resetUrl}\n\nThis link expires in 60 minutes. If you did not request this, you can ignore this email — your password will not be changed.\n\nTestPilot Test Manager`;
+    const textBody = `Hi,\n\nWe received a request to reset your RuangQA password.\n\nReset your password here:\n${resetUrl}\n\nThis link expires in 60 minutes. If you did not request this, you can ignore this email — your password will not be changed.\n\nRuangQA`;
     const htmlBody = `<p>Hi,</p>
-<p>We received a request to reset your TestPilot Test Manager password.</p>
+<p>We received a request to reset your RuangQA password.</p>
 ${this.button(resetUrl, "Reset password")}
 <p style="color:#6B7280;font-size:12px">This link expires in 60 minutes. If you did not request this, you can ignore this email — your password will not be changed.</p>`;
     await this.send(
       to,
-      "Reset your TestPilot Test Manager password",
+      "Reset your RuangQA password",
       textBody,
       htmlBody,
       // Format kept parseable like the OTP line: e2e tests scrape reset links out of container logs.
@@ -207,10 +207,10 @@ ${this.button(resetUrl, "Reset password")}
    */
   async sendPasswordChanged(to: string): Promise<void> {
     const resetUrl = `${this.config.frontendUrl}/forgot-password`;
-    const subject = "Your TestPilot Test Manager password was changed";
-    const textBody = `Hi,\n\nYour TestPilot Test Manager password was just changed. You've been signed out of all other active sessions.\n\nIf this was you, no action is needed.\n\nIf this wasn't you, reset your password immediately:\n${resetUrl}\n\nOr contact us at ${this.config.supportContactEmail}.\n\nTestPilot Test Manager`;
+    const subject = "Your RuangQA password was changed";
+    const textBody = `Hi,\n\nYour RuangQA password was just changed. You've been signed out of all other active sessions.\n\nIf this was you, no action is needed.\n\nIf this wasn't you, reset your password immediately:\n${resetUrl}\n\nOr contact us at ${this.config.supportContactEmail}.\n\nRuangQA`;
     const htmlBody = `<p>Hi,</p>
-<p>Your TestPilot Test Manager password was just changed. You've been signed out of all other active sessions.</p>
+<p>Your RuangQA password was just changed. You've been signed out of all other active sessions.</p>
 <p>If this was you, no action is needed.</p>
 <p style="color:#6B7280;font-size:12px">If this wasn't you, <a href="${resetUrl}">reset your password now</a> or contact us at <a href="mailto:${this.config.supportContactEmail}">${this.config.supportContactEmail}</a>.</p>`;
     await this.sendBestEffort("password-changed", () =>
@@ -228,10 +228,10 @@ ${this.button(resetUrl, "Reset password")}
   async sendWelcome(to: string, cc: string | undefined, firstName: string): Promise<void> {
     const loginUrl = `${this.config.frontendUrl}/login`;
     const name = escapeHtml(firstName);
-    const brand = "<strong>TestPilot Test Manager</strong>";
+    const brand = "<strong>RuangQA</strong>";
     const p = 'style="margin:0 0 20px;font-size:16px;line-height:1.6;color:#1F2937"';
-    const subject = "Welcome to TestPilot Test Manager";
-    const textBody = `Hi ${firstName},\n\nThank you for Choosing TestPilot Test Manager!\n\nWe noticed that you recently created your account, and we wanted to make sure you have everything you need to get started.\n\nYou can now log in to your account and explore TestPilot Test Manager. If you have any questions or need assistance, our team is happy to help.\n\nGet started: ${loginUrl}\n\nWe look forward to having you with us!\n\nBest regards,\nTestPilot Test Manager`;
+    const subject = "Welcome to RuangQA";
+    const textBody = `Hi ${firstName},\n\nThank you for Choosing RuangQA!\n\nWe noticed that you recently created your account, and we wanted to make sure you have everything you need to get started.\n\nYou can now log in to your account and explore RuangQA. If you have any questions or need assistance, our team is happy to help.\n\nGet started: ${loginUrl}\n\nWe look forward to having you with us!\n\nBest regards,\nRuangQA`;
     // Table layout with inline styles only: that is what Gmail/Outlook actually render. The button is
     // a styled <a> inside its own cell so it stays a real, clickable button in clients that ignore
     // padding on inline elements.
@@ -258,8 +258,8 @@ ${this.button(resetUrl, "Reset password")}
   async sendOtp(to: string, code: string): Promise<void> {
     await this.send(
       to,
-      "Your TestPilot Test Manager verification code",
-      `Your TestPilot Test Manager verification code is ${code}. It expires in ${this.config.otpExpiryMinutes} minutes.`,
+      "Your RuangQA verification code",
+      `Your RuangQA verification code is ${code}. It expires in ${this.config.otpExpiryMinutes} minutes.`,
       undefined,
       // Format kept verbatim: e2e/global-setup.ts scrapes this line out of container logs.
       `OTP for ${to}: ${code}`,

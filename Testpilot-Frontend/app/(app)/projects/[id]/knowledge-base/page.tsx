@@ -431,7 +431,10 @@ function itemIcon(item: KnowledgeItem) {
 }
 
 function itemLabel(item: KnowledgeItem): string {
-  if (item.type === "folder" || item.type === "document") return (item as { name?: string; title?: string }).name || (item as { title?: string }).title || "Untitled";
+  if (item.type === "folder" || item.type === "document") {
+    const raw = (item as { name?: string; title?: string }).name || (item as { title?: string }).title || "Untitled";
+    return item.type === "document" && raw === "Zyra AI Memory" ? "Asisten QA Memory" : raw;
+  }
   return (item as { originalFileName?: string }).originalFileName || "File";
 }
 

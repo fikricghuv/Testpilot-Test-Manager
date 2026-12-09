@@ -1,13 +1,13 @@
 /*
- * Russian text for everything Zyra's backend writes into a chat itself — the fixed replies, notes,
+ * Russian text for everything Asisten QA's backend writes into a chat itself — the fixed replies, notes,
  * banners and plan messages — used when a session's language is "ru" (zyra_chat_sessions.language,
  * set from the script of what the user typed; see common/script-language.ts).
  *
  * English is deliberately NOT here. Every call site keeps its original English expression and picks
  * this catalog only in an explicit `language === "ru"` branch, so no English reply can change by a
  * single character — several English strings are matched elsewhere (the "Sorry! Nothing was saved"
- * banner by insertZyraAssistantMessage's outcome label, the disclosure phrases by
- * ZYRA_ALREADY_DISCLOSED, "continue" by isZyraResumeIntent) and the backend unit specs pin them.
+ * banner by insertAsisten QAAssistantMessage's outcome label, the disclosure phrases by
+ * ZYRA_ALREADY_DISCLOSED, "continue" by isAsisten QAResumeIntent) and the backend unit specs pin them.
  *
  * Kept English inside Russian text, on purpose: the draft suite's name (it is a real suite row —
  * translating it would look up or create a different one), suite and test case names, and raw
@@ -20,7 +20,7 @@
 const n = (count: number) => String(count);
 
 export const ZYRA_RU = {
-  // generateZyraChatTestcasesWithAi
+  // generateAsisten QAChatTestcasesWithAi
   draftedAfterReading: (count: number, sources: string[]) =>
     `Я подготовил(а) ${n(count)} тест-кейс(ов), изучив: ${sources.join(", ")}.`,
   sourceKnowledge: (count: number, fromJira: number) =>
@@ -29,7 +29,7 @@ export const ZYRA_RU = {
   sourceExisting: (count: number) => `существующие тест-кейсы (чтобы не дублировать покрытие): ${n(count)}`,
   sourceBugs: (count: number) => `связанные баги: ${n(count)}`,
   generationReasoning: (provider: string, model: string, jiraKeys: string[], input: number, output: number) =>
-    `Генерация через ${provider}/${model}. Учтены ключи Jira: ${jiraKeys.length ? jiraKeys.join(", ") : "явно не указаны"}, контекст базы знаний, существующее покрытие (чтобы избежать дублей) и память Zyra. Токены: вход ${n(input)}, выход ${n(output)}.`,
+    `Генерация через ${provider}/${model}. Учтены ключи Jira: ${jiraKeys.length ? jiraKeys.join(", ") : "явно не указаны"}, контекст базы знаний, существующее покрытие (чтобы избежать дублей) и память Asisten QA. Токены: вход ${n(input)}, выход ${n(output)}.`,
 
   draftFilingHintDraftSuite: (draftSuite: string) =>
     `Они сохранены как черновики в **${draftSuite}** — напишите «сохрани их в <набор>», и я перенесу их куда нужно.`,
@@ -45,11 +45,11 @@ export const ZYRA_RU = {
     ].join("\n"),
   knowledgeBaseOffNote: (count: number) =>
     [
-      "ℹ️ У меня нет доступа к базе знаний — доступ к базе знаний для Zyra в этом проекте выключен.",
+      "ℹ️ У меня нет доступа к базе знаний — доступ к базе знаний для Asisten QA в этом проекте выключен.",
       "",
       `Я подготовил(а) ${n(count)} тест-кейс(ов) в общем виде, на основе типичной практики для подобной функции — считайте их черновиком для проверки, а не покрытием реального поведения.`,
       "",
-      "Чтобы опираться на ваши собственные требования, включите доступ к базе знаний в настройках Zyra и спросите снова."
+      "Чтобы опираться на ваши собственные требования, включите доступ к базе знаний в настройках Asisten QA и спросите снова."
     ].join("\n"),
   weakGroundingNote: (count: number) =>
     [
@@ -60,7 +60,7 @@ export const ZYRA_RU = {
       "Если для этой функции есть более точное требование, спецификация или тикет Jira, добавьте его в базу знаний (или привяжите тикет) и спросите снова — я перегенерирую их с учётом реального поведения."
     ].join("\n"),
 
-  // startZyraChatPlan
+  // startAsisten QAChatPlan
   planFirstIntroRequeued: (drafted: number, firstBatch: number, requeued: number) =>
     `Вот ${n(drafted)} тест-кейс(ов) для первых ${n(firstBatch)} — по ${n(requeued)} сценари(ям) тест-кейс не получился, они будут повторены в следующем пакете.`,
   planFirstIntroUnmapped: (drafted: number, firstBatch: number, unmapped: number) =>
@@ -84,10 +84,10 @@ export const ZYRA_RU = {
     `Вот последние ${n(drafted)} тест-кейс(ов) — покрыто ${n(covered)} из ${n(total)} сценариев; по ${n(total - covered)} тест-кейс не получился.${notes} Проверьте их и скажите, если нужны изменения.`,
   planMessageReasoning: "Продолжение пакетной генерации «все возможные кейсы».",
 
-  // continueZyraChatPlan
+  // continueAsisten QAChatPlan
   planNoKey: (reason: string) => `Не удалось продолжить генерацию тест-кейсов — ${reason}`,
   planGenerationDisabled:
-    "Генерация тест-кейсов для Zyra в этом проекте была выключена, поэтому я остановил(а) генерацию оставшихся сценариев. Включите её в Zyra → Настройки → Возможности, чтобы продолжить.",
+    "Генерация тест-кейсов для Asisten QA в этом проекте была выключена, поэтому я остановил(а) генерацию оставшихся сценариев. Включите её в Asisten QA → Настройки → Возможности, чтобы продолжить.",
   planBatchSavedNothing: (batch: number) =>
     `⚠️ Этот пакет ничего не сохранил — ни один из ${n(batch)} сценариев не дал сохранённого тест-кейса.`,
   planBatchRetryLater: (count: number) => `${n(count)} из них будут повторены в следующем пакете.`,
@@ -169,7 +169,7 @@ export const ZYRA_RU = {
 
   // zyraDegradedDecision
   degradedNote: (reason: string) =>
-    `⚠️ Провайдер ИИ Zyra сейчас недоступен (${reason}), поэтому это ответ только на основе репозитория тестов — тест-кейсы не созданы и не изменены.`,
+    `⚠️ Провайдер ИИ Asisten QA сейчас недоступен (${reason}), поэтому это ответ только на основе репозитория тестов — тест-кейсы не созданы и не изменены.`,
   degradedRefuse: (note: string, intentIsCreate: boolean) =>
     `${note}\n\nЯ не могу ${intentIsCreate ? "генерировать тест-кейсы" : "изменять репозиторий тестов"}, пока провайдер недоступен. Проверьте Настройки → Провайдеры ИИ и спросите снова.`,
   degradedList: (note: string) => `${note}\n\nВот ближайшее существующее покрытие, которое я нашёл(ла).`,
@@ -187,11 +187,11 @@ export const ZYRA_RU = {
   } as Record<string, string>,
   // Verb first: the labels differ in gender and number, so "<label> отключено" would not agree.
   capabilityDisabled: (label: string) =>
-    `Для Zyra в этом проекте сейчас отключено: ${label}. Включите это в Zyra → Настройки → Возможности и попробуйте снова.`,
+    `Для Asisten QA в этом проекте сейчас отключено: ${label}. Включите это в Asisten QA → Настройки → Возможности и попробуйте снова.`,
   storageGate: (reply: string) =>
-    `Хранение тест-кейсов для Zyra в этом проекте отключено, поэтому это только предложения — я не сохранил(а) их. Включите «Операции хранения тест-кейсов» в Zyra → Настройки → Возможности, чтобы я мог(ла) сохранять сгенерированные тест-кейсы.\n\n${reply}`,
+    `Хранение тест-кейсов для Asisten QA в этом проекте отключено, поэтому это только предложения — я не сохранил(а) их. Включите «Операции хранения тест-кейсов» в Asisten QA → Настройки → Возможности, чтобы я мог(ла) сохранять сгенерированные тест-кейсы.\n\n${reply}`,
 
-  // defaultZyraReply / defaultReasoningSummary
+  // defaultAsisten QAReply / defaultReasoningSummary
   defaultRelated: (count: number) =>
     `Я нашёл(ла) связанных тест-кейсов в репозитории: ${n(count)}. В целом я бы использовал(а) их как опорное покрытие, а затем искал(а) пробелы: негативные сценарии, граничные значения, права доступа, состояние данных и аудит. Попросите показать связанные тест-кейсы, если нужна таблица.`,
   defaultExample:
@@ -201,7 +201,7 @@ export const ZYRA_RU = {
   defaultReasoning: (count: number) =>
     `Изучены доступные материалы базы знаний, недавний контекст чата и ближайшие тест-кейсы (${n(count)}). В фокусе — пробелы в покрытии, отсутствие дублей, граничные случаи и значения, права доступа, целостность данных, переходы состояний и аудит.`,
 
-  // reconcileZyraReply and friends
+  // reconcileAsisten QAReply and friends
   falseClaimBanner:
     "⚠️ **Извините! Ничего не сохранено.** Всё, что ниже описано как созданное, сохранённое или архивированное, не было выполнено — я это только описал(а).\n\nПопросите меня продолжить, и я внесу изменение и покажу затронутые тест-кейсы.",
   nothingSavedMissing: "Тест-кейсов, о которых шла речь, в этом проекте нет, поэтому менять было нечего.",
@@ -249,11 +249,11 @@ export const ZYRA_RU = {
   scopeSmallerDescription: "Выбирать по 1–2 тикета за раз для лучшего покрытия.",
   scopeAllLabel: "Сгенерировать для всех тикетов пакетами",
   scopeAllDescription: (tickets: number, limit: number) =>
-    `Zyra обработает все ${n(tickets)} тикет(ов) пакетами до ${n(limit)} тест-кейсов и будет сообщать о прогрессе.`,
+    `Asisten QA обработает все ${n(tickets)} тикет(ов) пакетами до ${n(limit)} тест-кейсов и будет сообщать о прогрессе.`,
   scopeReasoning: "Запрос охватывает больше тикетов, чем умещается в одну генерацию, — спрашиваю, как продолжить.",
   selectionPrompt: (total: number, example: string, rangeExample: string, perBatch: number) =>
     `С каких тикетов начать? Напишите ID тикетов или диапазон — например, ${example} или ${rangeExample}. В области запроса ${n(total)} тикет(ов); для лучшего покрытия называйте до ${n(perBatch)} за раз — более длинный список тоже подойдёт, он будет сгенерирован пакетами. Или сгенерируйте для всех:`,
-  selectionNoTickets: "Ни один из этих тикетов ещё не синхронизирован в TestPilot, поэтому выбирать не из чего. Синхронизируйте их и спросите снова.",
+  selectionNoTickets: "Ни один из этих тикетов ещё не синхронизирован в RuangQA, поэтому выбирать не из чего. Синхронизируйте их и спросите снова.",
   selectionNoneSynced: (keys: string) => `Ни один из тикетов ${keys} не синхронизирован в этом проекте.
 
 `,
@@ -270,11 +270,11 @@ export const ZYRA_RU = {
   ticketsAllDone: (total: number) => `\n\nВсе ${n(total)} тикет(ов) обработаны.`,
   ticketsPartial: (processed: number, total: number) => `\n\nТест-кейсы получили ${n(processed)} из ${n(total)} тикет(ов).`,
   ticketsUnprocessedHeading: (count: number) => `Не удалось сгенерировать тест-кейсы для ${n(count)} тикет(ов):`,
-  ticketNotSynced: "ещё не синхронизирован в TestPilot",
+  ticketNotSynced: "ещё не синхронизирован в RuangQA",
   ticketNoScenarios: "нет новых сценариев — уже покрыт существующими тест-кейсами",
   ticketsMoreUnprocessed: (count: number) => `…и ещё ${n(count)}.`,
   ticketsNoneSynced: (tickets: number) =>
-    `Ни один из ${n(tickets)} выбранных тикетов ещё не синхронизирован в TestPilot, поэтому генерировать не из чего. Синхронизируйте их и спросите снова.`,
+    `Ни один из ${n(tickets)} выбранных тикетов ещё не синхронизирован в RuangQA, поэтому генерировать не из чего. Синхронизируйте их и спросите снова.`,
   ticketsNothingNew: (tickets: number) =>
     `Я прошёл(а) все ${n(tickets)} тикет(ов), но новых сценариев не нашлось — существующие тест-кейсы уже их покрывают.`,
   // live review batches
@@ -286,7 +286,7 @@ export const ZYRA_RU = {
     `Генерация остановилась до завершения — ${n(kept)} уже написанных тест-кейс(ов) ниже, их можно проверить.`,
   liveTurnStoppedReasoning: "Ход завершился с ошибкой после того, как часть тест-кейсов уже была написана; они сохранены.",
   ticketsSkippedUnsynced: (count: number, keys: string) =>
-    `\n${n(count)} тикет(ов) не синхронизированы в TestPilot и будут пропущены: ${keys}.`,
+    `\n${n(count)} тикет(ов) не синхронизированы в RuangQA и будут пропущены: ${keys}.`,
   ticketsPlanFailed: (cause: string) =>
     `Не удалось начать планирование тикетов (${cause}). Ничего не сгенерировано — спросите снова, чтобы повторить.`,
   ticketsFinished: "Работа по тикетам завершена.",
@@ -302,7 +302,7 @@ const R = "(?![\\p{L}\\p{N}])"; // end of a word, in any script
 export const ZYRA_RU_AFFIRMATIVE =
   /^(да|да,?\s*пожалуйста|ага|угу|конечно|ок|окей|хорошо|подтверждаю|верно|давай|давайте|делай|сделай|сделай это|вперед|согласен|согласна|продолжай)[\s.!]*$/iu;
 
-/** "continue" — the Russian half of isZyraResumeIntent. */
+/** "continue" — the Russian half of isAsisten QAResumeIntent. */
 // The verb forms only: a bare stem would also match "продолжительность" (duration).
 export const ZYRA_RU_RESUME = new RegExp(
   `${L}(продолжи|продолжай|продолжайте|продолжите|продолжить|продолжим|продолжаем|возобнови|возобновите|возобновить|дальше)${R}`,

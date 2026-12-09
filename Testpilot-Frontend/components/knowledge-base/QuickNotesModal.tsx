@@ -58,11 +58,13 @@ export default function QuickNotesModal({
 
   useEffect(() => {
     if (!open) return;
-    if (activeProjectId && projects.some((p) => p.id === activeProjectId)) {
-      setSelectedProjectId(activeProjectId);
-    } else if (!selectedProjectId && projects.length > 0) {
-      setSelectedProjectId(projects[0].id);
-    }
+    queueMicrotask(() => {
+      if (activeProjectId && projects.some((p) => p.id === activeProjectId)) {
+        setSelectedProjectId(activeProjectId);
+      } else if (!selectedProjectId && projects.length > 0) {
+        setSelectedProjectId(projects[0].id);
+      }
+    });
   }, [open, activeProjectId, projects, selectedProjectId]);
 
   const flatFolders = useMemo(() => (tree ? flattenFolders(tree) : []), [tree]);
@@ -93,7 +95,7 @@ export default function QuickNotesModal({
         listKnowledgeDocuments(projectId),
       ]);
       setTree(folderTree);
-      setDocs(docRes.list.filter((d) => d.title !== "Zyra AI Memory"));
+      setDocs(docRes.list.filter((d) => d.title !== "Zyra AI Memory" && d.title !== "Asisten QA Memory"));
       setFolderId((prev) => prev || folderTree.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load notes.");
@@ -104,7 +106,9 @@ export default function QuickNotesModal({
 
   useEffect(() => {
     if (!open || !selectedProjectId) return;
-    void loadProjectNotes(selectedProjectId);
+    queueMicrotask(() => {
+      void loadProjectNotes(selectedProjectId);
+    });
   }, [open, selectedProjectId, loadProjectNotes]);
 
   useEffect(() => {

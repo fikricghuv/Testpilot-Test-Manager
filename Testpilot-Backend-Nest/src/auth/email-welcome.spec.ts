@@ -49,7 +49,7 @@ describe("EmailService.sendWelcome", () => {
     expect(body.To).toBe("qa-inbox@example.test");
     expect(body.Cc).toBe("cc-inbox@example.test");
     expect(body.From).toBe("noreply@testpilot.io");
-    expect(body.Subject).toBe("Welcome to TestPilot Test Manager");
+    expect(body.Subject).toBe("Welcome to RuangQA");
   });
 
   it("sends no Cc field at all when no CC is configured", async () => {
@@ -57,11 +57,11 @@ describe("EmailService.sendWelcome", () => {
     expect("Cc" in body).toBe(false);
   });
 
-  it("renders the first name in bold and every 'TestPilot Test Manager' in bold", async () => {
+  it("renders the first name in bold and every 'RuangQA' in bold", async () => {
     const { HtmlBody } = await send({ firstName: "Ada" });
     expect(HtmlBody).toContain("Hi <strong>Ada</strong>,");
-    const all = HtmlBody.match(/TestPilot Test Manager/g) ?? [];
-    const bold = HtmlBody.match(/<strong>TestPilot Test Manager<\/strong>/g) ?? [];
+    const all = HtmlBody.match(/RuangQA/g) ?? [];
+    const bold = HtmlBody.match(/<strong>RuangQA<\/strong>/g) ?? [];
     // Header, "Thank you for Choosing", "explore", signature, footer.
     expect(all.length).toBe(5);
     expect(bold.length).toBe(all.length);
@@ -72,13 +72,13 @@ describe("EmailService.sendWelcome", () => {
     const text = HtmlBody.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
     const lines = [
       "Hi Ada,",
-      "Thank you for Choosing TestPilot Test Manager!",
+      "Thank you for Choosing RuangQA!",
       "We noticed that you recently created your account, and we wanted to make sure you have everything you need to get started.",
-      "You can now log in to your account and explore TestPilot Test Manager. If you have any questions or need assistance, our team is happy to help.",
+      "You can now log in to your account and explore RuangQA. If you have any questions or need assistance, our team is happy to help.",
       "Get started",
       "We look forward to having you with us!",
       "Best regards,",
-      "TestPilot Test Manager"
+      "RuangQA"
     ];
     let from = 0;
     for (const line of lines) {
@@ -111,11 +111,11 @@ describe("EmailService.sendWelcome", () => {
   it("includes the same content as plain text, with the login URL", async () => {
     const { TextBody } = await send();
     expect(TextBody).toBe(
-      "Hi Ada,\n\nThank you for Choosing TestPilot Test Manager!\n\n" +
+      "Hi Ada,\n\nThank you for Choosing RuangQA!\n\n" +
         "We noticed that you recently created your account, and we wanted to make sure you have everything you need to get started.\n\n" +
-        "You can now log in to your account and explore TestPilot Test Manager. If you have any questions or need assistance, our team is happy to help.\n\n" +
+        "You can now log in to your account and explore RuangQA. If you have any questions or need assistance, our team is happy to help.\n\n" +
         "Get started: https://app.testpilot.io/login\n\n" +
-        "We look forward to having you with us!\n\nBest regards,\nTestPilot Test Manager"
+        "We look forward to having you with us!\n\nBest regards,\nRuangQA"
     );
   });
 

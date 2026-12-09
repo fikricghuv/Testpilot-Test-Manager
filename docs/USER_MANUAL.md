@@ -1,12 +1,12 @@
-# Panduan Penggunaan TestPilot Test Manager (User Manual)
+# Panduan Penggunaan RuangQA (User Manual)
 
-Dokumen ini memandu pengguna baru menjalankan siklus kerja Quality Assurance (QA) di TestPilot Test Manager dari persiapan awal project hingga evaluasi hasil pengujian. Seluruh urutan disusun mengikuti standar praktik QA (ketertelusuran kebutuhan, pemisahan rencana dan eksekusi, pembuktian hasil uji, serta evaluasi ambang batas performa) dan disesuaikan dengan cara kerja fitur di dalam aplikasi.
+Dokumen ini memandu pengguna baru menjalankan siklus kerja Quality Assurance (QA) di RuangQA dari persiapan awal project hingga evaluasi hasil pengujian. Seluruh urutan disusun mengikuti standar praktik QA (ketertelusuran kebutuhan, pemisahan rencana dan eksekusi, pembuktian hasil uji, serta evaluasi ambang batas performa) dan disesuaikan dengan cara kerja fitur di dalam aplikasi.
 
 ---
 
 ## Gambaran Umum Alur Kerja
 
-Daripada membuat ulang project untuk setiap jenis pengujian, satu project di TestPilot dirancang menampung pengujian manual, otomasi Playwright, dan uji beban Grafana k6 sekaligus. Anda cukup menyiapkan **Pondasi Project** satu kali di awal, kemudian memilih satu atau beberapa alur kerja sesuai kebutuhan rilis.
+Daripada membuat ulang project untuk setiap jenis pengujian, satu project di RuangQA dirancang menampung pengujian manual, otomasi Playwright, dan uji beban Grafana k6 sekaligus. Anda cukup menyiapkan **Pondasi Project** satu kali di awal, kemudian memilih satu atau beberapa alur kerja sesuai kebutuhan rilis.
 
 ```mermaid
 flowchart TD
@@ -64,7 +64,7 @@ Alur ini digunakan untuk mengelola siklus pengujian fungsional terstruktur mulai
 Sesuai standar QA, setiap kasus uji sebaiknya ditautkan ke kebutuhan fitur agar cakupan pengujian (*Test Coverage %*) dapat diukur secara objektif.
 1. Buka menu **Requirements** (`/projects/:id/requirements`) pada bagian *Test management*.
 2. Anda dapat memilih salah satu sumber kebutuhan:
-   - **Tab Manual**: Klik tambah requirement manual untuk mencatat kode dan spesifikasi fitur langsung di TestPilot.
+   - **Tab Manual**: Klik tambah requirement manual untuk mencatat kode dan spesifikasi fitur langsung di RuangQA.
    - **Integrasi Jira / Linear / Notion**: Hubungkan akun workspace melalui **Workspace settings -> Integrations**, petakan project pada **Project settings -> Integrations**, lalu sinkronkan tiket ke halaman Requirements.
 3. Jika tim Anda ingin langsung mencoba eksekusi cepat tanpa dokumen requirement, langkah ini boleh dilewati terlebih dahulu (kartu *Test coverage* di dashboard akan menampilkan keterangan belum ada requirement tertaut).
 
@@ -91,7 +91,7 @@ Test Plan berfungsi mengikat ruang lingkup pengujian, jadwal (*Start Date* & *Du
 3. Simpan Test Plan, lalu klik kartu Test Plan tersebut untuk masuk ke halaman detailnya (`/projects/:id/plans/:planId`).
 
 ### Langkah 1.5: Buat Test Run untuk Test Plan & Masukkan Test Case
-Di TestPilot, satu Test Plan dapat menaungi beberapa **Test Run** (misalnya Run putaran pertama di `SIT`, Run *retest* perbaikan bug, dan Run di `Staging`).
+Di RuangQA, satu Test Plan dapat menaungi beberapa **Test Run** (misalnya Run putaran pertama di `SIT`, Run *retest* perbaikan bug, dan Run di `Staging`).
 1. Di halaman detail **Test Plan**, klik tombol **Create test run**.
 2. Isi **Run Name** dan pilih **Environment** (dari daftar yang sudah disiapkan pada Langkah 0.2), lalu klik **Create Test Run**.
 3. Klik nama Test Run yang baru terbentuk untuk membuka halaman kerja eksekusinya (`/projects/:id/cycles/:cycleId`).
@@ -119,14 +119,14 @@ Alur ini memungkinkan tim mengubah skenario uji fungsional menjadi script otomas
 ### Langkah 2.1: Siapkan Test Suite & Test Case
 Gunakan Test Suite dan Test Case yang sudah Anda buat pada Alur 1, atau buat Suite dan Test Case baru di menu **Test cases** (`/projects/:id/testcases`). Penulisan langkah uji (*Steps*) yang jelas pada Test Case akan sangat membantu apabila Anda ingin menghasilkan script secara otomatis menggunakan agen AI.
 
-### Langkah 2.2: Pasang Ekstensi Chrome TestPilot Web Recorder
+### Langkah 2.2: Pasang Ekstensi Chrome RuangQA Web Recorder
 Untuk merekam interaksi browser secara langsung maupun memicu eksekusi dari tab script, pasang ekstensi pendamping di Google Chrome satu kali saja:
 1. Buka halaman **Test cases**, klik salah satu Test Case untuk membuka panel detailnya, lalu pilih tab **Script**.
 2. Jika ekstensi belum terpasang, klik tombol **Record** atau **Run** untuk memunculkan panduan instalasi, lalu klik **Download Extension (.zip)** (atau unduh langsung dari `/downloads/testpilot-web-recorder.zip`) dan ekstrak file ZIP tersebut ke sebuah folder di komputer Anda.
 3. Buka tab baru di Chrome dan akses alamat `chrome://extensions/`.
 4. Aktifkan sakelar **Developer mode** di pojok kanan atas.
 5. Klik tombol **Load unpacked**, lalu pilih folder hasil ekstraksi tadi.
-6. Kembali ke tab TestPilot dan klik **Re-check Connection** (atau muat ulang halaman) hingga status ekstensi terdeteksi siap.
+6. Kembali ke tab RuangQA dan klik **Re-check Connection** (atau muat ulang halaman) hingga status ekstensi terdeteksi siap.
 
 ### Langkah 2.3: Rekam Interaksi Manual atau Generate Script Otomatis
 Di dalam tab **Script** pada detail Test Case, isi kolom **Target URL** terlebih dahulu (misalnya menggunakan URL `Staging` dari environment Anda), lalu pilih salah satu dari tiga cara pembuatan script:
@@ -142,7 +142,7 @@ Anda dapat menjalankan script dalam dua cakupan:
 ### Langkah 2.5: Periksa Hasil Eksekusi & Evidence Skenario
 1. Begitu eksekusi selesai (`passed`, `failed`, atau `error`), gulir ke bagian hasil eksekusi di bawah editor pada tab **Script**.
 2. Periksa keluaran **stdout / log eksekusi** serta durasi pengujian.
-3. Apabila terjadi kegagalan (*failed*), tinjau kotak **Failure Analysis** (baris kode yang gagal, selektor, nilai *Expected* vs *Received*) atau jalankan **Zyra Failure Triage** untuk membedakan apakah kegagalan disebabkan bug aplikasi atau perubahan selektor UI (lengkap dengan tombol **AI Heal** bila selektor perlu diperbaiki).
+3. Apabila terjadi kegagalan (*failed*), tinjau kotak **Failure Analysis** (baris kode yang gagal, selektor, nilai *Expected* vs *Received*) atau jalankan **Asisten QA Failure Triage** untuk membedakan apakah kegagalan disebabkan bug aplikasi atau perubahan selektor UI (lengkap dengan tombol **AI Heal** bila selektor perlu diperbaiki).
 4. Periksa panel **Execution Evidence** di bagian bawah hasil run untuk melihat tangkapan layar (*screenshot*), rekaman panggilan API, atau berkas *trace* yang tertaut otomatis ke eksekusi skenario tersebut.
 
 ---
@@ -194,6 +194,6 @@ Klik skenario tersebut untuk memeriksa laporan lengkap eksekusi di `/projects/:i
 **Penyebab**: Opsi modul opsional **Performance** tidak dicentang ketika project pertama kali dibuat.
 **Solusi**: Minta **Owner** atau **Manager** project membuka **Project settings -> General** (`/projects/:id/settings`) dan mengaktifkan centang **Performance**.
 
-### 4. Muncul dialog "TestPilot Chrome Extension Required" saat klik Record atau Run di tab Script
-**Penyebab**: Browser Chrome Anda belum memasang ekstensi pendamping **TestPilot Web Recorder**, atau ekstensi baru dipasang tetapi halaman belum melakukan pengecekan ulang.
-**Solusi**: Unduh berkas ekstensi dari tombol di dalam dialog tersebut (`/downloads/testpilot-web-recorder.zip`), ekstrak foldernya, muat melalui `chrome://extensions/` dengan **Developer mode** aktif -> **Load unpacked**, lalu klik **Re-check Connection** pada dialog TestPilot.
+### 4. Muncul dialog "RuangQA Chrome Extension Required" saat klik Record atau Run di tab Script
+**Penyebab**: Browser Chrome Anda belum memasang ekstensi pendamping **RuangQA Web Recorder**, atau ekstensi baru dipasang tetapi halaman belum melakukan pengecekan ulang.
+**Solusi**: Unduh berkas ekstensi dari tombol di dalam dialog tersebut (`/downloads/testpilot-web-recorder.zip`), ekstrak foldernya, muat melalui `chrome://extensions/` dengan **Developer mode** aktif -> **Load unpacked**, lalu klik **Re-check Connection** pada dialog RuangQA.

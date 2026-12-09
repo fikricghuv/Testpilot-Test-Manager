@@ -1,4 +1,4 @@
-export const DEFAULT_PRODUCT_NAME = "TestPilot";
+export const DEFAULT_PRODUCT_NAME = "RuangQA";
 export const DEFAULT_LOGO_URL = "/brand/testpilot-logo-light.svg";
 
 /**

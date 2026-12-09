@@ -1,6 +1,6 @@
 # `@testpilot/playwright-reporter`
 
-Reports Playwright results into TestPilot, linked to the test cases they validate.
+Reports Playwright results into RuangQA, linked to the test cases they validate.
 
 Automation **reports results only**. It never creates or approves a test case — QA engineers own
 those, and a tag pointing at a case that does not exist is reported as an error, not helpfully
@@ -14,7 +14,7 @@ npm install --save-dev @testpilot/playwright-reporter
 
 ## Set it up
 
-You need three values, all on **Project → Settings → API & MCP** in TestPilot. The CLI asks for them,
+You need three values, all on **Project → Settings → API & MCP** in RuangQA. The CLI asks for them,
 checks they work together, and writes them to `testpilot.config.json`:
 
 ```bash
@@ -58,7 +58,7 @@ export default defineConfig({
 });
 ```
 
-Create the token in TestPilot under **Project → Settings → API & MCP**. It needs the `write` scope, and
+Create the token in RuangQA under **Project → Settings → API & MCP**. It needs the `write` scope, and
 it is scoped to one project — a token issued for project A cannot report into project B.
 
 Values resolve in this order — inline options, then environment variables, then

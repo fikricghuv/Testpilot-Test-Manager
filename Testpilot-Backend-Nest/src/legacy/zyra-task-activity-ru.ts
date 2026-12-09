@@ -15,7 +15,8 @@ type Entry = Record<string, unknown>;
 
 const TITLES: Record<string, string> = {
   "Task created": "Задача создана",
-  "Waiting for Zyra": "Ожидает Zyra",
+  "Waiting for Zyra": "Ожидает Asisten QA",
+  "Waiting for Asisten QA": "Ожидает Asisten QA",
   "Not linked to a ticket": "Не привязано к тикету",
   "Generation failed": "Генерация не удалась",
   "Generation failed after task was already updated": "Генерация не удалась после обновления задачи",
@@ -41,13 +42,18 @@ const TITLES: Record<string, string> = {
 };
 
 const FIXED_DETAILS: Record<string, string> = {
-  "Zyra will pick up this task and move it to In Progress.": "Zyra возьмёт эту задачу и переведёт её в работу.",
-  "Zyra moved this task from Todo to In Progress.": "Zyra перевела задачу из «К выполнению» в «В работе».",
-  "Zyra queued the task again after reviewer feedback.": "Zyra снова поставила задачу в очередь после отзыва ревьюера.",
+  "Zyra will pick up this task and move it to In Progress.": "Asisten QA возьмёт эту задачу и переведёт её в работу.",
+  "Zyra moved this task from Todo to In Progress.": "Asisten QA перевела задачу из «К выполнению» в «В работе».",
+  "Zyra queued the task again after reviewer feedback.": "Asisten QA снова поставила задачу в очередь после отзыва ревьюера.",
+  "Asisten QA will pick up this task and move it to In Progress.": "Asisten QA возьмёт эту задачу и переведёт её в работу.",
+  "Asisten QA moved this task from Todo to In Progress.": "Asisten QA перевела задачу из «К выполнению» в «В работе».",
+  "Asisten QA queued the task again after reviewer feedback.": "Asisten QA снова поставила задачу в очередь после отзыва ревьюера.",
   "Task closed from review without saving additional testcase drafts.": "Задача закрыта на проверке без сохранения дополнительных черновиков.",
   "Linked from the selected Knowledge Base document.": "Привязано из выбранного документа базы знаний.",
-  "Selected Jira ticket queued for Zyra.": "Выбранный тикет Jira передан Zyra.",
-  "Selected Linear ticket queued for Zyra.": "Выбранный тикет Linear передан Zyra.",
+  "Selected Jira ticket queued for Zyra.": "Выбранный тикет Jira передан Asisten QA.",
+  "Selected Linear ticket queued for Zyra.": "Выбранный тикет Linear передан Asisten QA.",
+  "Selected Jira ticket queued for Asisten QA.": "Выбранный тикет Jira передан Asisten QA.",
+  "Selected Linear ticket queued for Asisten QA.": "Выбранный тикет Linear передан Asisten QA.",
   "Referenced by reviewer feedback.": "Упомянуто в отзыве ревьюера."
 };
 
@@ -105,12 +111,12 @@ const DETAIL_PATTERNS: Array<[RegExp, (...groups: string[]) => string]> = [
   ],
   [/^Saved (\d+) testcase\(s\)\.$/, (count) => `Сохранено тест-кейсов: ${count}.`],
   [
-    /^Zyra finished generating (\d+) testcase draft\(s\), but the task had already been updated in the meantime, so these drafts were not applied\.$/,
-    (count) => `Zyra сгенерировала черновиков: ${count}, но задача за это время уже изменилась, поэтому они не применены.`
+    /^(?:Zyra|Asisten QA) finished generating (\d+) testcase draft\(s\), but the task had already been updated in the meantime, so these drafts were not applied\.$/,
+    (count) => `Asisten QA сгенерировала черновиков: ${count}, но задача за это время уже изменилась, поэтому они не применены.`
   ],
   [
-    /^Zyra regenerated (\d+) testcase draft\(s\) after this feedback, but the task had already been updated elsewhere in the meantime, so the regenerated drafts were not applied\.$/,
-    (count) => `Zyra перегенерировала черновиков после отзыва: ${count}, но задача за это время уже изменилась, поэтому они не применены.`
+    /^(?:Zyra|Asisten QA) regenerated (\d+) testcase draft\(s\) after this feedback, but the task had already been updated elsewhere in the meantime, so the regenerated drafts were not applied\.$/,
+    (count) => `Asisten QA перегенерировала черновиков после отзыва: ${count}, но задача за это время уже изменилась, поэтому они не применены.`
   ],
   [
     /^(\d+) target suite\(s\) had been deleted since these drafts were staged\. Affected new test case\(s\) were saved unassigned instead of failing the batch\.$/,

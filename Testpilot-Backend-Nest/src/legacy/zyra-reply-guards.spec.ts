@@ -464,7 +464,7 @@ describe("Zyra reply guards", () => {
     it("names the staging suite and how to file them when no suite was asked for", () => {
       const out = statics().zyraDraftFilingHint(statics().ZYRA_DRAFT_SUITE_NAME);
       expect(out).toContain("staged as drafts");
-      expect(out).toContain("Zyra generated test cases");
+      expect(out).toContain("Asisten QA generated test cases");
       expect(out).toContain('say "save them to <suite>"');
     });
 

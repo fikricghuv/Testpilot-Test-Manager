@@ -660,8 +660,8 @@ export default function RequirementsPage() {
         ticket.status ? `Status: ${ticket.status}` : "",
         ticket.priority ? `Priority: ${ticket.priority}` : "",
         mode === "regenerate"
-          ? `Regenerate testcase coverage for ${ticket.key}. Update existing linked testcases where coverage overlaps, and add new testcases for new or changed ${provider} requirements. Mark regenerated cases clearly with Zyra/${provider} tags. Existing linked testcase count: ${existingCount}.`
-          : `Generate testcase coverage for ${ticket.key}. Mark generated cases clearly with Zyra/${provider} tags.`
+          ? `Regenerate testcase coverage for ${ticket.key}. Update existing linked testcases where coverage overlaps, and add new testcases for new or changed ${provider} requirements. Mark regenerated cases clearly with Asisten QA/${provider} tags. Existing linked testcase count: ${existingCount}.`
+          : `Generate testcase coverage for ${ticket.key}. Mark generated cases clearly with Asisten QA/${provider} tags.`
       ].filter(Boolean).join("\n\n");
       await createZyraTask(projectId, {
         story,
@@ -672,7 +672,7 @@ export default function RequirementsPage() {
       });
       router.push(`/projects/${projectId}/agents/tasks`);
     } catch (err) {
-      setSyncError(err instanceof Error ? err.message : "Failed to create Zyra task from ticket.");
+      setSyncError(err instanceof Error ? err.message : "Failed to create Asisten QA task from ticket.");
     } finally {
       setGeneratingKey(null);
     }
@@ -689,7 +689,7 @@ export default function RequirementsPage() {
       header={
         <PageHeader
           title="Requirements"
-          subtitle={`Requirements to be developed, synced from ${connectedPhrase}, and turned into test coverage with Zyra. Full documents live in the Knowledge base's Requirements folder.`}
+          subtitle={`Requirements to be developed, synced from ${connectedPhrase}, and turned into test coverage with Asisten QA. Full documents live in the Knowledge base's Requirements folder.`}
           breadcrumb={
             <Breadcrumbs
               items={[
@@ -990,7 +990,7 @@ export default function RequirementsPage() {
                   <th className="text-left px-4 py-2.5 font-medium text-[var(--muted-soft)] w-20">Priority</th>
                   <th className="text-left px-4 py-2.5 font-medium text-[var(--muted-soft)] w-32">Assignee</th>
                   <th className="text-left px-4 py-2.5 font-medium text-[var(--muted-soft)] w-24">Coverage</th>
-                  <th className="text-left px-4 py-2.5 font-medium text-[var(--muted-soft)] w-28">Zyra Status</th>
+                  <th className="text-left px-4 py-2.5 font-medium text-[var(--muted-soft)] w-28">Asisten QA Status</th>
                   <th className="text-right px-4 py-2.5 font-medium text-[var(--muted-soft)] w-64">Action</th>
                 </tr>
               </thead>
@@ -1051,7 +1051,7 @@ export default function RequirementsPage() {
                           )}
                         </td>
                         <td className="px-4 py-2.5">
-                          <StatusChip tone={zyraStatus.tone} title="Zyra's test-generation status for this requirement">
+                          <StatusChip tone={zyraStatus.tone} title="Asisten QA's test-generation status for this requirement">
                             {zyraStatus.label}
                           </StatusChip>
                         </td>
@@ -1092,7 +1092,7 @@ export default function RequirementsPage() {
                                 disabled={generatingKey === ticket.key}
                                 className="rounded-lg bg-[var(--brand-primary)] px-2.5 py-1 text-xs font-semibold text-white shadow-sm hover:bg-[var(--brand-hover)] disabled:opacity-50"
                               >
-                                {generatingKey === ticket.key ? "Assigning..." : "Regenerate with Zyra"}
+                                {generatingKey === ticket.key ? "Assigning..." : "Regenerate with Asisten QA"}
                               </button>
                             ) : (
                               <button
@@ -1104,7 +1104,7 @@ export default function RequirementsPage() {
                                 disabled={generatingKey === ticket.key}
                                 className="rounded-lg bg-[var(--brand-primary)] px-2.5 py-1 text-xs font-semibold text-white shadow-sm hover:bg-[var(--brand-hover)] disabled:opacity-50"
                               >
-                                {generatingKey === ticket.key ? "Assigning..." : "Assign to Zyra"}
+                                {generatingKey === ticket.key ? "Assigning..." : "Assign to Asisten QA"}
                               </button>
                             )}
                           </div>

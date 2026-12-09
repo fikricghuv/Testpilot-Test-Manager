@@ -55,7 +55,7 @@ export function ZyraCitationsList({ refs, projectId }: { refs: ZyraSourceRef[] |
                 {t.opt(`cite.type.${ref.type}`) || ref.type}
               </span>
               <span className="text-[11px] leading-snug text-[var(--info-foreground)] underline decoration-dotted underline-offset-2" title={ref.id}>
-                {ref.title || ref.id}
+                {ref.title === "Zyra AI Memory" ? "Asisten QA Memory" : (ref.title || ref.id)}
               </span>
             </button>
           </li>

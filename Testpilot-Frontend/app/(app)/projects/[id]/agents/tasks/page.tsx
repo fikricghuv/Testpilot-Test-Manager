@@ -224,7 +224,7 @@ export default function ZyraTasksPage() {
       setAcceptanceCriteria("");
       setSelectedKnowledgeItemIds([]);
       setCreateOpen(false);
-      setMessage("Task created in Todo. Zyra will pick it up and move it to In Progress.");
+      setMessage("Task created in Todo. Asisten QA will pick it up and move it to In Progress.");
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to allocate task.");
@@ -299,7 +299,7 @@ export default function ZyraTasksPage() {
               >
                 <IconSparkles size={15} stroke={1.75} className="text-white" />
               </span>
-              Zyra
+              Asisten QA
             </>
           }
           subtitle="Track every task on the Kanban board, then open a card to review generated testcases, feedback, sources, and activity."
@@ -317,7 +317,7 @@ export default function ZyraTasksPage() {
       {error && <p className="rounded-lg border border-[var(--error)]/40 bg-[var(--error-soft)] px-3 py-2 text-sm text-[var(--error-foreground)]">{error}</p>}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]">
-        <div className="flex gap-1" role="tablist" aria-label="Zyra task views">
+        <div className="flex gap-1" role="tablist" aria-label="Asisten QA task views">
           {[
             { key: "tasks" as const, label: "Task window" },
             { key: "kanban" as const, label: "Kanban board" },
@@ -455,7 +455,7 @@ export default function ZyraTasksPage() {
         />
       )}
 
-      <Modal open={createOpen} onClose={() => !working && setCreateOpen(false)} title="Create Zyra task" className="max-w-3xl">
+      <Modal open={createOpen} onClose={() => !working && setCreateOpen(false)} title="Create Asisten QA task" className="max-w-3xl">
         <form onSubmit={handleCreateTask} className="space-y-4">
           <div className="grid gap-3 lg:grid-cols-2">
             <Field>

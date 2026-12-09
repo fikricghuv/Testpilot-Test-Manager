@@ -78,7 +78,7 @@ const GUIDE_SECTIONS: Record<Exclude<GuideTabId, "troubleshooting">, GuideSectio
         title: "Buat Project Baru & Aktifkan Modul sesuai Kebutuhan",
         badge: { text: "Wajib di Awal", tone: "required" },
         summary:
-          "Satu project di TestPilot dapat menampung skenario manual, script otomasi Playwright, dan uji beban k6 sekaligus tanpa perlu membuat project terpisah.",
+          "Satu project di RuangQA dapat menampung skenario manual, script otomasi Playwright, dan uji beban k6 sekaligus tanpa perlu membuat project terpisah.",
         details: [
           "Buka halaman Projects lalu klik tombol Create project.",
           "Isi Name, Key (opsional, otomatis diturunkan dari nama bila kosong), dan Description.",
@@ -233,7 +233,7 @@ const GUIDE_SECTIONS: Record<Exclude<GuideTabId, "troubleshooting">, GuideSectio
     shortLabel: "2. Manage Automation Test",
     title: "Alur 2: Manage Automation Test (Playwright, Recorder & AI)",
     goal: "Merekam interaksi browser atau men-generate script Playwright TypeScript secara otomatis pada Test Case, menjalankannya, dan meninjau bukti eksekusi langsung di skenario terkait.",
-    prerequisites: "Browser Google Chrome dengan ekstensi TestPilot Web Recorder terpasang, serta minimal satu Test Case dan Target URL aplikasi.",
+    prerequisites: "Browser Google Chrome dengan ekstensi RuangQA Web Recorder terpasang, serta minimal satu Test Case dan Target URL aplikasi.",
     flowChain: [
       "Test Suite & Case",
       "Pasang Chrome Extension",
@@ -259,15 +259,15 @@ const GUIDE_SECTIONS: Record<Exclude<GuideTabId, "troubleshooting">, GuideSectio
       },
       {
         number: "02",
-        title: "Pasang Ekstensi Chrome TestPilot Web Recorder",
+        title: "Pasang Ekstensi Chrome RuangQA Web Recorder",
         badge: { text: "Setup Browser 1 Kali", tone: "required" },
         summary:
-          "Pasang ekstensi pendamping di Google Chrome agar halaman TestPilot dapat meluncurkan perekam multi-tab dan memicu eksekusi Playwright.",
+          "Pasang ekstensi pendamping di Google Chrome agar halaman RuangQA dapat meluncurkan perekam multi-tab dan memicu eksekusi Playwright.",
         details: [
           "Unduh paket ekstensi menggunakan tombol Unduh Chrome Extension (.zip) di bawah lalu ekstrak foldernya di komputer Anda.",
           "Buka alamat chrome://extensions/ di Google Chrome dan aktifkan Developer mode di sudut kanan atas.",
           "Klik tombol Load unpacked dan arahkan ke folder hasil ekstraksi tadi.",
-          "Kembali ke tab Script di TestPilot lalu klik Re-check Connection atau muat ulang halaman.",
+          "Kembali ke tab Script di RuangQA lalu klik Re-check Connection atau muat ulang halaman.",
         ],
         qaNoteTitle: "Syarat Koneksi Ekstensi",
         qaNote:
@@ -276,7 +276,7 @@ const GUIDE_SECTIONS: Record<Exclude<GuideTabId, "troubleshooting">, GuideSectio
           {
             label: "Unduh Chrome Extension (.zip)",
             externalDownloadHref: "/downloads/testpilot-web-recorder.zip",
-            downloadFilename: "testpilot-web-recorder.zip",
+            downloadFilename: "ruangqa-web-recorder.zip",
           },
         ],
       },
@@ -320,7 +320,7 @@ const GUIDE_SECTIONS: Record<Exclude<GuideTabId, "troubleshooting">, GuideSectio
           "Evaluasi log keluaran, diagnosis baris error bila gagal, serta tinjau bukti rekaman otomatis tepat di bawah hasil eksekusi.",
         details: [
           "Lihat status akhir run (passed, failed, atau error) beserta keluaran stdout di bagian bawah tab Script.",
-          "Bila terjadi kegagalan, periksa panel Failure Analysis (nomor baris, selektor, Expected vs Received) atau klik Zyra Failure Triage untuk membuat draf laporan bug.",
+          "Bila terjadi kegagalan, periksa panel Failure Analysis (nomor baris, selektor, Expected vs Received) atau klik Asisten QA Failure Triage untuk membuat draf laporan bug.",
           "Tinjau panel Execution Evidence pada bagian bawah hasil run tersebut untuk memeriksa tangkapan layar otomatis dan artefak pembuktian skenario.",
         ],
         qaNoteTitle: "Sinkronisasi Riwayat Bukti",
@@ -459,15 +459,15 @@ const TROUBLESHOOTING_ITEMS: Array<{
     action: { label: "Buka Project Settings", projectSubpath: "/settings" },
   },
   {
-    question: "Mengapa muncul jendela TestPilot Chrome Extension Required saat klik Record atau Run di tab Script?",
+    question: "Mengapa muncul jendela RuangQA Chrome Extension Required saat klik Record atau Run di tab Script?",
     cause:
-      "Ekstensi pendamping TestPilot Web Recorder belum dipasang di Chrome, masih nonaktif di chrome://extensions, atau tab belum melakukan pengecekan ulang.",
+      "Ekstensi pendamping RuangQA Web Recorder belum dipasang di Chrome, masih nonaktif di chrome://extensions, atau tab belum melakukan pengecekan ulang.",
     solution:
       "Unduh paket ZIP ekstensi, ekstrak foldernya, aktifkan Developer mode di chrome://extensions, klik Load unpacked ke folder tersebut, lalu tekan tombol Re-check Connection.",
     action: {
       label: "Unduh Chrome Extension (.zip)",
       externalDownloadHref: "/downloads/testpilot-web-recorder.zip",
-      downloadFilename: "testpilot-web-recorder.zip",
+      downloadFilename: "ruangqa-web-recorder.zip",
     },
   },
 ];

@@ -53,7 +53,7 @@ export function ZyraCopilotDrawer({
       {/* Slide-over Copilot panel */}
       <aside
         role="dialog"
-        aria-label="Zyra Copilot"
+        aria-label="Asisten QA"
         className="relative z-10 flex h-full w-full max-w-[820px] flex-col border-l border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-elevated)]"
       >
         <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] px-4">
@@ -63,7 +63,7 @@ export function ZyraCopilotDrawer({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-[var(--foreground)]">Zyra Copilot</span>
+                <span className="text-sm font-semibold text-[var(--foreground)]">Asisten QA</span>
                 {activeProject && projects.length <= 1 && (
                   <span className="truncate rounded-[4px] border border-[var(--border)] bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[11px] text-[var(--muted)]">
                     {activeProject.name}
@@ -102,7 +102,7 @@ export function ZyraCopilotDrawer({
                 <Link
                   href={`/projects/${activeProjectId}/agents/zyra/settings`}
                   onClick={onClose}
-                  title="Zyra settings"
+                  title="Asisten QA settings"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
                 >
                   <IconSettings size={14} stroke={1.75} />
@@ -138,7 +138,7 @@ export function ZyraCopilotDrawer({
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
             <p className="text-sm font-medium text-[var(--foreground)]">No projects available</p>
-            <p className="mt-1 text-xs text-[var(--muted)]">Create a project first to chat with Zyra Copilot.</p>
+            <p className="mt-1 text-xs text-[var(--muted)]">Create a project first to chat with Asisten QA.</p>
             <Link
               href="/projects"
               onClick={onClose}

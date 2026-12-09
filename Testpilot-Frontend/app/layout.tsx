@@ -18,7 +18,7 @@ const jetbrainsMono = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "TestPilot Test Manager",
+  title: "RuangQA",
   description: "AI-Powered Test Case Management",
   icons: {
     icon: [

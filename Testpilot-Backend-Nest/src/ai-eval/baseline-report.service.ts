@@ -808,7 +808,7 @@ export class BaselineReportService {
 
   exportMarkdown(report: BaselineReport, comparison?: RunComparisonReport): string {
     const lines = [
-      `# TestPilot AI Baseline Evaluation Report — \`${report.evaluationRunId}\``,
+      `# RuangQA AI Baseline Evaluation Report — \`${report.evaluationRunId}\``,
       "",
       "## 1. Executive Summary",
       `- **Overall Quality Score:** ${report.overallQuality.overallScorePercent !== null ? `${report.overallQuality.overallScorePercent}%` : "Pending Review"} (Effective Weight: ${report.overallQuality.effectiveWeightSum}%)`,

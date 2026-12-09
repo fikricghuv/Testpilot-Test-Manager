@@ -576,7 +576,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       return;
     }
 
-    if (msg?.type === "SAVE_AND_RUN") {
+    if (msg?.type === "SAVE_SCRIPT" || msg?.type === "SAVE_AND_RUN") {
       const scriptContent = compilePlaywrightScript(session);
       const verifiedLocators = collectVerifiedLocators(session);
       const base = `${session.apiBaseUrl}/api/projects/${session.projectId}/testcases/${session.testcaseId}/script`;
@@ -593,7 +593,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           targetUrl: session.targetUrl,
           status: "draft",
           source: "recorder",
-          notes: `Recorded ${session.steps.length} step(s) via TestPilot Chrome Recorder`,
+          notes: `Recorded ${session.steps.length} step(s) via RuangQA Chrome Recorder`,
           verifiedLocators
         })
       });
@@ -601,21 +601,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (!saveRes.ok) {
         const errBody = await saveRes.text().catch(() => "");
         sendResponse({ ok: false, error: `Save failed (${saveRes.status}): ${errBody.slice(0, 120)}` });
-        return;
-      }
-
-      const runRes = await fetch(`${base}/run`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session.token}`
-        },
-        body: JSON.stringify({ targetUrl: session.targetUrl })
-      });
-
-      if (!runRes.ok) {
-        const errBody = await runRes.text().catch(() => "");
-        sendResponse({ ok: false, error: `Saved, but run failed (${runRes.status}): ${errBody.slice(0, 120)}` });
         return;
       }
 
@@ -628,6 +613,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           });
         } catch {
           // Source TestPilot tab may have been closed
+        }
+      }
+
+      if (msg.type === "SAVE_AND_RUN") {
+        const runRes = await fetch(`${base}/run`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.token}`
+          },
+          body: JSON.stringify({ targetUrl: session.targetUrl })
+        });
+
+        if (!runRes.ok) {
+          const errBody = await runRes.text().catch(() => "");
+          sendResponse({ ok: false, error: `Saved, but run failed (${runRes.status}): ${errBody.slice(0, 120)}` });
+          return;
         }
       }
 

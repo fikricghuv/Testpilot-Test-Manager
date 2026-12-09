@@ -35,7 +35,7 @@ const RANGE_OPTIONS: { value: TestcaseRange; num: string; label: string; descrip
   { value: "1-10", num: "1–10", label: "Focused", description: "High-quality coverage" },
   { value: "10-30", num: "10–30", label: "Broad", description: "Coverage with edge cases" },
   { value: "30-50", num: "30–50", label: "Extensive", description: "Deep coverage across scenarios" },
-  { value: "all", num: "All", label: "Exhaustive", description: "Every scenario Zyra can find" },
+  { value: "all", num: "All", label: "Exhaustive", description: "Every scenario Asisten QA can find" },
 ];
 
 const DEFAULT_TESTCASE_RANGE: TestcaseRange = "all";
@@ -52,7 +52,7 @@ const DEFAULT_CAPABILITIES: ZyraCapabilities = {
 
 const CAPABILITY_FIELDS: { key: keyof ZyraCapabilities; label: string; description: string }[] = [
   { key: "generation", label: "Test case generation", description: "Author and generate new test cases in chat and on the task board. Core feature." },
-  { key: "knowledgeBase", label: "Knowledge base access", description: "Let Zyra read this project's knowledge base for richer, grounded answers." },
+  { key: "knowledgeBase", label: "Knowledge base access", description: "Let Asisten QA read this project's knowledge base for richer, grounded answers." },
   { key: "testcaseStorage", label: "Test case storage operations", description: "Create, update, delete/archive, and bulk-edit test cases from chat." },
   { key: "suiteOperations", label: "Suite operations", description: "Create suites and move/assign existing test cases into suites." },
   { key: "runOperations", label: "Test run operations", description: "Create, update, and delete test runs (cycles) from chat." },
@@ -133,7 +133,7 @@ export default function ZyraSettingsPage() {
       setError(null);
       setPageCache(`agents-zyra-settings:${projectId}`, { state: data, testcaseRange: range, capabilities: caps });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load Zyra settings.");
+      setError(err instanceof Error ? err.message : "Failed to load Asisten QA settings.");
     } finally {
       setLoading(false);
     }
@@ -183,7 +183,7 @@ export default function ZyraSettingsPage() {
       await updateZyraSettings(projectId, { testcaseRange, capabilities });
       await loadData();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to save Zyra settings.");
+      setSaveError(err instanceof Error ? err.message : "Failed to save Asisten QA settings.");
     } finally {
       setSaving(false);
     }
@@ -204,15 +204,15 @@ export default function ZyraSettingsPage() {
 
   const header = (
     <PageHeader
-      title={<><ZyraMark size={28} />Zyra settings</>}
-      subtitle="Configure Zyra defaults and verify AI key connectivity for this project."
+      title={<><ZyraMark size={28} />Asisten QA settings</>}
+      subtitle="Configure Asisten QA defaults and verify AI key connectivity for this project."
       breadcrumb={
         <Breadcrumbs
           items={[
             { label: "Projects", href: "/projects" },
             { label: projectName || "Project", href: `/projects/${projectId}/dashboard` },
             { label: "Agents", href: `/projects/${projectId}/agents` },
-            { label: "Zyra settings" },
+            { label: "Asisten QA settings" },
           ]}
         />
       }
@@ -222,7 +222,7 @@ export default function ZyraSettingsPage() {
           className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border)] px-4 text-[13px] font-medium text-[var(--foreground)] hover:bg-[var(--surface-secondary)]"
         >
           <IconMessage2Bolt size={15} stroke={1.9} />
-          Open Zyra chat
+          Open Asisten QA chat
         </Link>
       }
     />
@@ -234,7 +234,7 @@ export default function ZyraSettingsPage() {
         {error ? (
           <div className="flex min-h-[220px] items-center justify-center text-sm text-[var(--muted)]">{error}</div>
         ) : (
-          <PageLoader label="Loading Zyra settings…" />
+          <PageLoader label="Loading Asisten QA settings…" />
         )}
       </StandardPageLayout>
     );
@@ -355,7 +355,7 @@ export default function ZyraSettingsPage() {
         <section>
           <SectionLabel>Capabilities</SectionLabel>
           <p className="mb-3 text-xs text-[var(--muted)]">
-            Control what Zyra is allowed to do. Disabled capabilities are refused in chat and on the task board.
+            Control what Asisten QA is allowed to do. Disabled capabilities are refused in chat and on the task board.
           </p>
           <Card className="overflow-hidden !p-0">
             {CAPABILITY_FIELDS.map((field, i) => (
@@ -379,7 +379,7 @@ export default function ZyraSettingsPage() {
           <Card className="space-y-4 p-5">
             <div>
               <div className="text-[13px] font-semibold text-[var(--foreground)]">Test cases per task</div>
-              <div className="mt-0.5 text-xs text-[var(--muted)]">How many test cases Zyra should aim to generate for each task.</div>
+              <div className="mt-0.5 text-xs text-[var(--muted)]">How many test cases Asisten QA should aim to generate for each task.</div>
             </div>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {RANGE_OPTIONS.map((option) => {

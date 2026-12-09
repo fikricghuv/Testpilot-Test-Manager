@@ -190,10 +190,60 @@ export function formatStepsOnly(raw: unknown): string {
 }
 
 export function formatExpectedResult(raw: unknown): string {
-  const expecteds = parseCaseSteps(raw)
-    .map((s) => s.expectedResult)
+  const steps = parseCaseSteps(raw);
+  const nonEmptyCount = steps.filter((s) => s.expectedResult.length > 0).length;
+  if (nonEmptyCount === 0) return "";
+  if (nonEmptyCount === 1) {
+    return steps.find((s) => s.expectedResult.length > 0)?.expectedResult ?? "";
+  }
+  return steps
+    .map((s, idx) => (s.expectedResult ? `${idx + 1}. ${s.expectedResult}` : ""))
+    .filter(Boolean)
+    .join("\n");
+}
+
+function parseStepActions(stepsText: string): string[] {
+  return stepsText
+    .split(/\n+/)
+    .map((line) => line.replace(/^\s*\d+[\.\)]\s*/, "").trim())
     .filter(Boolean);
-  return expecteds.join("\n");
+}
+
+function mapExpectedTextToSteps(expectedText: string, stepCount: number): string[] {
+  const result = Array.from({ length: stepCount }, () => "");
+  const trimmed = expectedText.trim();
+  if (!trimmed || stepCount === 0) return result;
+
+  const lines = trimmed.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const numberedMatches = lines.map((line) => line.match(/^(\d+)[\.\)]\s*(.*)$/));
+  const hasAnyNumbering = numberedMatches.some((m) => m !== null);
+
+  if (hasAnyNumbering) {
+    let lastStepIdx = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const m = numberedMatches[i];
+      if (m) {
+        const idx = Math.max(0, Math.min(stepCount - 1, Number(m[1]) - 1));
+        const text = m[2].trim();
+        result[idx] = result[idx] ? `${result[idx]}\n${text}` : text;
+        lastStepIdx = idx;
+      } else {
+        result[lastStepIdx] = result[lastStepIdx] ? `${result[lastStepIdx]}\n${lines[i]}` : lines[i];
+      }
+    }
+    return result;
+  }
+
+  if (lines.length === 1) {
+    result[stepCount - 1] = lines[0];
+    return result;
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const targetIdx = Math.min(i, stepCount - 1);
+    result[targetIdx] = result[targetIdx] ? `${result[targetIdx]}\n${lines[i]}` : lines[i];
+  }
+  return result;
 }
 
 function buildStepsWithActionsAndExpected(stepsText: string, expectedText: string): StepRecord[] {
@@ -202,17 +252,50 @@ function buildStepsWithActionsAndExpected(stepsText: string, expectedText: strin
   if (trimmedSteps && looksLikeJson(trimmedSteps)) {
     return [{ stepNumber: 1, action: trimmedSteps, expectedResult: expected }];
   }
-  const actions = stepsText
-    .split(/\n+/)
-    .map((line) => line.replace(/^\s*\d+[\.\)]\s*/, "").trim())
-    .filter(Boolean);
+  const actions = parseStepActions(stepsText);
   if (actions.length === 0) {
     return expected ? [{ stepNumber: 1, action: "", expectedResult: expected }] : [];
+  }
+  const mappedExpected = mapExpectedTextToSteps(expectedText, actions.length);
+  return actions.map((action, idx) => ({
+    stepNumber: idx + 1,
+    action,
+    expectedResult: mappedExpected[idx] ?? "",
+  }));
+}
+
+function buildStepsWithUpdatedActions(existingRaw: unknown, stepsText: string): StepRecord[] {
+  const existingSteps = parseCaseSteps(existingRaw);
+  const trimmedSteps = stepsText.trim();
+  if (trimmedSteps && looksLikeJson(trimmedSteps)) {
+    return [{ stepNumber: 1, action: trimmedSteps, expectedResult: existingSteps[0]?.expectedResult ?? "" }];
+  }
+  const actions = parseStepActions(stepsText);
+  if (actions.length === 0) {
+    const fallbackExpected = formatExpectedResult(existingRaw);
+    return fallbackExpected ? [{ stepNumber: 1, action: "", expectedResult: fallbackExpected }] : [];
   }
   return actions.map((action, idx) => ({
     stepNumber: idx + 1,
     action,
-    expectedResult: idx === actions.length - 1 ? expected : "",
+    expectedResult: existingSteps[idx]?.expectedResult ?? "",
+  }));
+}
+
+function buildStepsWithUpdatedExpected(existingRaw: unknown, expectedText: string): StepRecord[] {
+  const existingSteps = parseCaseSteps(existingRaw);
+  const expected = expectedText.trim();
+  if (existingSteps.length === 0) {
+    return expected ? [{ stepNumber: 1, action: "", expectedResult: expected }] : [];
+  }
+  if (existingSteps.length === 1 && looksLikeJson(existingSteps[0].action)) {
+    return [{ stepNumber: 1, action: existingSteps[0].action, expectedResult: expected }];
+  }
+  const mappedExpected = mapExpectedTextToSteps(expectedText, existingSteps.length);
+  return existingSteps.map((step, idx) => ({
+    stepNumber: idx + 1,
+    action: step.action,
+    expectedResult: mappedExpected[idx] ?? "",
   }));
 }
 
@@ -420,12 +503,12 @@ export function RepositoryTestCaseGrid({
       if (tc) {
         if (field === "steps") {
           if (trimmed !== formatStepsOnly(tc.steps)) {
-            const nextSteps = buildStepsWithActionsAndExpected(editDraft, formatExpectedResult(tc.steps));
+            const nextSteps = buildStepsWithUpdatedActions(tc.steps, editDraft);
             await persistField(tc, { steps: JSON.stringify(nextSteps) });
           }
         } else if (field === "expectedResult") {
           if (trimmed !== formatExpectedResult(tc.steps)) {
-            const nextSteps = buildStepsWithActionsAndExpected(formatStepsOnly(tc.steps), editDraft);
+            const nextSteps = buildStepsWithUpdatedExpected(tc.steps, editDraft);
             await persistField(tc, { steps: JSON.stringify(nextSteps) });
           }
         } else {
@@ -582,17 +665,11 @@ export function RepositoryTestCaseGrid({
         for (const targetTc of targetRows) {
           if (field === "steps") {
             if (formatStepsOnly(targetTc.steps) === trimmedSource) continue;
-            const nextSteps = buildStepsWithActionsAndExpected(
-              sourceText,
-              formatExpectedResult(targetTc.steps)
-            );
+            const nextSteps = buildStepsWithUpdatedActions(targetTc.steps, sourceText);
             updates.push({ tc: targetTc, patch: { steps: JSON.stringify(nextSteps) } });
           } else if (field === "expectedResult") {
             if (formatExpectedResult(targetTc.steps) === trimmedSource) continue;
-            const nextSteps = buildStepsWithActionsAndExpected(
-              formatStepsOnly(targetTc.steps),
-              sourceText
-            );
+            const nextSteps = buildStepsWithUpdatedExpected(targetTc.steps, sourceText);
             updates.push({ tc: targetTc, patch: { steps: JSON.stringify(nextSteps) } });
           } else {
             if (getFieldTextValue(targetTc, field) === trimmedSource) continue;
@@ -2008,7 +2085,7 @@ export function RepositoryTestCaseGrid({
                   Import {pasteRows.length} pasted test case{pasteRows.length > 1 ? "s" : ""}
                 </h3>
                 <p className="mt-0.5 text-[12px] text-[var(--muted)]">
-                  Periksa hasil parsing kolom &amp; steps sebelum disimpan ke Testpilot.
+                  Periksa hasil parsing kolom &amp; steps sebelum disimpan ke RuangQA.
                 </p>
               </div>
               <button

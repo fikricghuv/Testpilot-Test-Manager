@@ -16,6 +16,7 @@ import { IconBug } from "@tabler/icons-react";
 import { Button, StatusChip, Input, PageLoader, Textarea, Select, ConfirmModal } from "@/components/ui";
 import ExecutionEvidencePanel from "@/components/ExecutionEvidencePanel";
 import { AutomationResultMeta } from "@/components/AutomationResultMeta";
+import { ExecutionAutomationActions } from "@/components/testruns/ExecutionAutomationActions";
 import { useLogBugDialog } from "@/components/LogBugDialog";
 import { Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -324,6 +325,14 @@ export default function ExecutionDetailPage() {
             )}
           </div>
         </section>
+
+        <div className="mb-6">
+          <ExecutionAutomationActions
+            projectId={projectId}
+            cycleId={cycleId}
+            execution={execution}
+          />
+        </div>
 
         <form onSubmit={handleSave} className="space-y-5">
           {/* Status buttons */}

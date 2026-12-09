@@ -166,7 +166,7 @@ export class DataValidationExportService {
 
     return renderPdfFromHtml({
       html,
-      footerTemplate: `<div style="width:100%;font-size:8px;color:#64748b;padding:0 12mm;display:flex;justify-content:space-between;"><span>TestPilot Data Validation Report</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      footerTemplate: `<div style="width:100%;font-size:8px;color:#64748b;padding:0 12mm;display:flex;justify-content:space-between;"><span>RuangQA Data Validation Report</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
       margin: { top: "12mm", bottom: "14mm", left: "10mm", right: "10mm" },
       landscape: mappings.length > 3
     });
@@ -214,7 +214,7 @@ export class DataValidationExportService {
     items: Array<DataValidationDiffItemRecord | ComputedDiffItem>
   ): Promise<Buffer> {
     const wb = new ExcelJS.Workbook();
-    wb.creator = "Testpilot Data Validation";
+    wb.creator = "RuangQA Data Validation";
     wb.created = new Date();
 
     const summarySheet = wb.addWorksheet("Summary");

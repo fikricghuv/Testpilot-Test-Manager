@@ -21,6 +21,7 @@ function makeService(opts: { stored?: Any | null } = {}) {
   svc.workspace = async () => ({ id: "org-1", role: "owner" });
   svc.db = {
     query: jest.fn(async (sql: string, values: unknown[] = []) => {
+      if (sql.includes("JOIN organizations o")) return { rows: [{ id: "org-1", role: "owner" }] };
       if (sql.includes("INSERT INTO workspace_ai_keys")) {
         inserts.push(values);
         return { rows: [{ id: "key-1", name: values[1], provider: values[2], api_key: values[3], base_url: values[5], is_active: true }] };
@@ -30,6 +31,9 @@ function makeService(opts: { stored?: Any | null } = {}) {
     })
   };
   svc.fetchProviderModels = jest.fn(async () => [{ id: "gpt-4o", displayName: "gpt-4o" }]);
+  if (svc.workspaceProjectsService) {
+    svc.workspaceProjectsService.fetchProviderModels = (...args: unknown[]) => svc.fetchProviderModels(...args);
+  }
   return { svc, inserts };
 }
 

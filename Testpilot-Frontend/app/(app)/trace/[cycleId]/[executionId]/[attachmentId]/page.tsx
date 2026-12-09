@@ -106,7 +106,7 @@ export default function TraceInspectorPage() {
     return (
       <div className="flex h-screen items-center justify-center bg-[var(--background)] text-sm text-[var(--muted)]">
         <IconLoader2 size={18} className="mr-2 animate-spin" />
-        Loading TestPilot Trace Inspector...
+        Loading RuangQA Trace Inspector...
       </div>
     );
   }
@@ -131,7 +131,7 @@ export default function TraceInspectorPage() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-semibold">TestPilot Trace Inspector</h1>
+              <h1 className="text-sm font-semibold">RuangQA Trace Inspector</h1>
               <span className="rounded bg-[var(--surface-secondary)] px-2 py-0.5 font-mono text-[11px] text-[var(--muted)]">
                 {summary.fileName}
               </span>

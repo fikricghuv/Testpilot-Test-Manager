@@ -537,7 +537,7 @@ function MessageBubble({
     <article className="flex flex-col gap-2.5">
       <div className="flex items-center gap-2">
         <ZyraMark size={24} />
-        <span className="text-xs font-semibold text-[var(--foreground)]">Zyra</span>
+        <span className="text-xs font-semibold text-[var(--foreground)]">Asisten QA</span>
         {metaLabel && <span className="text-[11px] text-[var(--muted)]">{metaLabel}</span>}
       </div>
 
@@ -1904,7 +1904,7 @@ export default function ZyraChatPage() {
                 items={[
                   { label: "Projects", href: "/projects" },
                   { label: projectName || "Project", href: `/projects/${projectId}/dashboard` },
-                  { label: "Zyra" },
+                  { label: "Asisten QA" },
                 ]}
               />,
               topBarStartEl,
@@ -1933,7 +1933,7 @@ export default function ZyraChatPage() {
           <div className="mb-3 flex shrink-0 items-center gap-2.5 pl-4">
             <ZyraMark size={28} />
             <div>
-              <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[var(--foreground)]">Zyra</h1>
+              <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[var(--foreground)]">Asisten QA</h1>
               <p className="mt-[1px] text-[13px] text-[var(--muted-soft)]">
                 {t("page.subtitle")}
               </p>
@@ -1999,7 +1999,7 @@ export default function ZyraChatPage() {
                       >
                         <div className="min-w-0 flex-1">
                           <span className={`block truncate text-[12px] font-medium ${isActive ? "text-[var(--foreground)]" : "text-[var(--muted)]"}`}>
-                            {session.title}
+                            {session.title === "Zyra chat" ? "Asisten QA chat" : session.title}
                           </span>
                           <span className="mt-0.5 block font-mono text-[11px] text-[var(--muted-soft)]">
                             {formatTime(session.updatedAt, t.locale)}
@@ -2039,7 +2039,7 @@ export default function ZyraChatPage() {
               <section className="flex flex-1 min-w-0 flex-col bg-[var(--surface-secondary)] overflow-hidden">
                 {/* Chat header — fixed */}
                 <div className="flex h-[60px] shrink-0 flex-col justify-center border-b border-[var(--border)] bg-[var(--surface)] px-5">
-                  <p className="truncate text-sm font-semibold text-[var(--foreground)]">{activeSession?.title || "Zyra"}</p>
+                  <p className="truncate text-sm font-semibold text-[var(--foreground)]">{activeSession?.title === "Zyra chat" ? "Asisten QA chat" : (activeSession?.title || "Asisten QA")}</p>
                   <p className="mt-0.5 flex items-center gap-1.5">
                     {agent?.aiKey ? (
                       <>
@@ -2064,7 +2064,7 @@ export default function ZyraChatPage() {
                         ) : (
                           <>
                             <div className="text-center max-w-md">
-                              <div className="mx-auto mb-3 h-12 w-12 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-center text-xl font-bold text-[var(--foreground)] shadow-xs">Z</div>
+                              <div className="mx-auto mb-3 h-12 w-12 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-center text-base font-bold text-[var(--foreground)] shadow-xs">QA</div>
                               <h3 className="text-base font-semibold text-[var(--foreground)]">{t("empty.title")}</h3>
                               <p className="mt-1 text-sm text-[var(--muted)]">
                                 {t("empty.body")}
@@ -2265,7 +2265,7 @@ export default function ZyraChatPage() {
                     {pickerOpen && (
                       <div className="mb-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-lg">
                         <div className="mb-2 flex items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-[var(--foreground)]">Select Test Cases for Zyra</span>
+                          <span className="text-xs font-semibold text-[var(--foreground)]">Select Test Cases for Asisten QA</span>
                           <button
                             type="button"
                             onClick={() => setPickerOpen(false)}

@@ -7,7 +7,8 @@
     "dev:turbo": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "npx tsc --target es2022 --module commonjs --moduleResolution node --esModuleInterop --skipLibCheck --outDir .test-dist __tests__/*.test.ts && node --test .test-dist/__tests__/*.test.js; status=$?; rm -rf .test-dist; exit $status"
   },
   "dependencies": {
     "@betterbugs/web-sdk": "^0.0.44",

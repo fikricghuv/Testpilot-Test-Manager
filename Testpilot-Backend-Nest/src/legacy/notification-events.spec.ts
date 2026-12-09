@@ -128,19 +128,19 @@ describe("notifyUsers", () => {
   });
 });
 
-describe("Phase 2 wording (Zyra, Knowledge Base, integrations)", () => {
+describe("Phase 2 wording (Asisten QA, Knowledge Base, integrations)", () => {
   it("renders the matrix messages", () => {
     expect(notificationMessages.zyraGenerationReady(12, "PROJ-123 – Login Flow")).toEqual({
       title: "Test Cases Ready for Review",
-      body: "Zyra generated 12 test cases for PROJ-123 – Login Flow. Review and save the test cases."
+      body: "Asisten QA generated 12 test cases for PROJ-123 – Login Flow. Review and save the test cases."
     });
     expect(notificationMessages.zyraGenerationFailed("PROJ-123 – Login Flow")).toEqual({
       title: "Test Case Generation Failed",
-      body: "Zyra could not generate test cases for PROJ-123 – Login Flow. Open the task to see what went wrong and try again."
+      body: "Asisten QA could not generate test cases for PROJ-123 – Login Flow. Open the task to see what went wrong and try again."
     });
-    expect(notificationMessages.zyraTaskFailed()).toBe("Zyra task failed. Please retry or review the details.");
-    expect(notificationMessages.zyraReviewCompleted()).toBe("Review completed for Zyra-generated test cases.");
-    expect(notificationMessages.kbDocumentReady("Spec.pdf")).toBe("Spec.pdf is ready to use with Zyra.");
+    expect(notificationMessages.zyraTaskFailed()).toBe("Asisten QA task failed. Please retry or review the details.");
+    expect(notificationMessages.zyraReviewCompleted()).toBe("Review completed for Asisten QA-generated test cases.");
+    expect(notificationMessages.kbDocumentReady("Spec.pdf")).toBe("Spec.pdf is ready to use with Asisten QA.");
     expect(notificationMessages.kbDocumentFailed("Spec.pdf")).toBe("We couldn't process Spec.pdf.");
     expect(notificationMessages.kbDocumentUpdated("Spec")).toBe("Spec has been updated.");
     expect(notificationMessages.kbDocumentDeleted("Spec")).toBe("Spec has been deleted from the Knowledge Base.");
@@ -176,7 +176,7 @@ describe("notifyZyraTask", () => {
     expect(params[1]).toBe("zyra_generation_failed");
     expect(params[2]).toBe("Test Case Generation Failed");
     expect(params[4]).toBe(`${PROJECT_ID}:task-1`);
-    expect(params[6]).toBe("Zyra could not generate test cases. Open the task to see what went wrong and try again.");
+    expect(params[6]).toBe("Asisten QA could not generate test cases. Open the task to see what went wrong and try again.");
   });
 
   it("names the count and the single ticket (key and synced title) in a ready notification", async () => {
@@ -188,7 +188,7 @@ describe("notifyZyraTask", () => {
     await notifyZyraTask(svc, PROJECT_ID, "task-1", "ready");
     const [, params] = dbQuery.mock.calls[2];
     expect(params[2]).toBe("Test Cases Ready for Review");
-    expect(params[6]).toBe("Zyra generated 12 test cases for PROJ-123 – Login Flow. Review and save the test cases.");
+    expect(params[6]).toBe("Asisten QA generated 12 test cases for PROJ-123 – Login Flow. Review and save the test cases.");
   });
 
   it("still notifies when the ticket's title lookup fails, falling back to the key alone", async () => {
@@ -198,7 +198,7 @@ describe("notifyZyraTask", () => {
       .mockRejectedValueOnce(new Error("boom"))
       .mockResolvedValueOnce({ rows: [{ id: "n1" }] });
     await notifyZyraTask(svc, PROJECT_ID, "task-1", "ready");
-    expect(dbQuery.mock.calls[2][1][6]).toBe("Zyra generated 1 test case for PROJ-9. Review and save the test case.");
+    expect(dbQuery.mock.calls[2][1][6]).toBe("Asisten QA generated 1 test case for PROJ-9. Review and save the test case.");
   });
 
   it("an empty batch is not announced as ready for review", async () => {
@@ -234,7 +234,7 @@ describe("notifyZyraTask", () => {
   });
 
   it("pluralises the count and handles a ready batch without a subject", () => {
-    expect(notificationMessages.zyraGenerationReady(1).body).toBe("Zyra generated 1 test case. Review and save the test case.");
+    expect(notificationMessages.zyraGenerationReady(1).body).toBe("Asisten QA generated 1 test case. Review and save the test case.");
     expect(notificationMessages.zyraGenerationReady(0).title).toBe("No Test Cases Generated");
   });
 
@@ -296,7 +296,7 @@ describe("notifyCoverageAnalysis", () => {
     const [, params] = dbQuery.mock.calls[0];
     expect(params[0]).toEqual([OTHER]);
     expect(params[1]).toBe("zyra_coverage_completed");
-    expect(params[2]).toBe("Zyra has completed coverage analysis.");
+    expect(params[2]).toBe("Asisten QA has completed coverage analysis.");
     expect(params[5]).toBe("zyra_coverage:m1");
   });
 

@@ -80,6 +80,7 @@ import { Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { CycleExecutionGrid } from "@/components/testruns/CycleExecutionGrid";
+import { ExecutionAutomationActions } from "@/components/testruns/ExecutionAutomationActions";
 import { readStoredValue, writeStoredValue } from "@/lib/storage";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:7000";
@@ -653,7 +654,9 @@ export default function TestRunDetailPage() {
       router.replace("/login");
       return;
     }
-    load();
+    queueMicrotask(() => {
+      void load();
+    });
     listPlans(projectId)
       .then((plans) => setPlanNames(Object.fromEntries(plans.map((p) => [p.id, p.name]))))
       .catch(() => {});
@@ -1766,6 +1769,10 @@ export default function TestRunDetailPage() {
                   prev.map((e) => (e.id === executionId ? { ...e, evidenceCount: newTotal } : e))
                 );
               }}
+              runnableTestcaseSet={runnableTestcaseSet}
+              scriptRunByExecutionId={scriptRunByExecutionId}
+              runningAutomation={runningAutomation}
+              onRunScript={(testcaseId) => void handleRunAutomation(testcaseId)}
               canReorder={!isCompleted && !runSort}
               onReorder={handleReorderExecutions}
               isFullscreen={isGridFullscreen}
@@ -2444,6 +2451,18 @@ export default function TestRunDetailPage() {
                 * executed run's drawer is unchanged (Basecamp 10189985971).
                 */}
               <AutomationResultMeta execution={panelExecution} />
+
+              <ExecutionAutomationActions
+                key={`exec-auto-${panelExecution.id}`}
+                projectId={projectId}
+                cycleId={cycleId}
+                execution={panelExecution}
+                knownHasScript={runnableTestcaseSet.has(panelExecution.testcaseId)}
+                knownScriptRun={scriptRunByExecutionId.get(panelExecution.id) ?? null}
+                defaultBrowser={automationBrowser}
+                onRunStarted={load}
+                onScriptSaved={load}
+              />
 
               {/* Status picker */}
               <div>

@@ -18,7 +18,7 @@ export default function TrackingDestinationField({ destination, onChange }: Prop
         variant={destination === "TESTPILOT" ? "primary" : "secondary"}
         onClick={() => onChange("TESTPILOT")}
       >
-        Log into TestPilot
+        Log into RuangQA
       </Button>
       <Button
         type="button"

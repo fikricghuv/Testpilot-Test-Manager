@@ -38,7 +38,12 @@ const TESTCASE_ID = "00000000-0000-4000-8000-000000000010";
 
 function makeLegacy(): { svc: LegacyService; dbQuery: jest.Mock } {
   const dbQuery = jest.fn();
-  const db = { query: dbQuery } as unknown as DatabaseService;
+  const db = {
+    query: (sql: string, params?: unknown[]) => {
+      if (sql.includes("FROM testcase_manual_requirements")) return Promise.resolve({ rows: [] });
+      return dbQuery(sql, params);
+    }
+  } as unknown as DatabaseService;
   const ragIngestion = { enqueueTestcaseEmbedding: jest.fn().mockResolvedValue(undefined) } as unknown as RagIngestionService;
   const svc = new LegacyService(
     db,

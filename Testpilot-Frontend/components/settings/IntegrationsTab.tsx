@@ -307,7 +307,7 @@ export default function IntegrationsTab() {
               )}
             </div>
             <p className="text-xs text-[var(--muted)] mt-0.5">
-              Send project notifications (bugs, test runs, comments, and Zyra updates) to a Telegram chat or group. Configured per project.
+              Send project notifications (bugs, test runs, comments, and Asisten QA updates) to a Telegram chat or group. Configured per project.
             </p>
             {projects.length > 0 ? (
               <div className="mt-2.5 flex flex-wrap items-center gap-2">

@@ -25,7 +25,7 @@ const LAUNCH_FEATURES = [
   "Unlimited team members",
   "Unlimited test cases, plans, runs, and activity within your 2 projects",
   "Bring your own AI provider keys",
-  "1 core agent",
+  "Asisten QA & Playwright automation",
   "Jira and Notion integrations",
 ];
 
@@ -35,7 +35,7 @@ const PRO_FEATURES = [
   "Unlimited test cases, plans, runs, and workspace activity",
   "5 GB total workspace storage",
   "Bring your own AI provider keys",
-  "Full agent marketplace",
+  "Asisten QA, Playwright 3-Agent & Review Board",
   "Jira, Linear, Notion, and more integrations as they become available",
 ];
 
@@ -112,7 +112,7 @@ export default function PricingModal({ open, onClose, billingInfo }: PricingModa
           Test management that scales, without the pricing maze.
         </h2>
         <p className="mt-1.5 text-[14px] text-[var(--muted-soft)]">
-          Every plan below runs on TestPilot Cloud — priced per workspace, with unlimited team members, never per seat.
+          Every plan below runs on RuangQA Cloud — priced per workspace, with unlimited team members, never per seat.
         </p>
       </div>
 
@@ -244,7 +244,7 @@ export default function PricingModal({ open, onClose, billingInfo }: PricingModa
           rel="noreferrer"
           className="font-medium text-[var(--accent-light)] hover:underline"
         >
-          Self-host TestPilot →
+          Self-host RuangQA →
         </a>{" "}
         Open source, free forever, unlimited everything on your own infrastructure.
       </p>

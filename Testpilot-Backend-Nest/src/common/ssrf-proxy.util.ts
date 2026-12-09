@@ -51,7 +51,7 @@ export async function startSsrfSafeProxy(options: {
       req.pipe(upstream);
     } catch {
       if (!res.headersSent) res.writeHead(403, { "Content-Type": "text/plain" });
-      res.end("Blocked by TestPilot SSRF egress policy");
+      res.end("Blocked by RuangQA SSRF egress policy");
     }
   });
 

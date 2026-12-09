@@ -1,4 +1,4 @@
-# TestPilot Test Manager — AI-Powered Test Case Management
+# RuangQA — AI-Powered Test Case Management
 
 Open-source test case management for QA teams: self-host, organize cases and suites, run test cycles, track results, and optionally connect email, storage, and integrations.
 
@@ -337,10 +337,10 @@ For a first successful local setup you can leave all of these empty.
 ## Step 9 — Automate: report results from your test framework (optional)
 
 Everything in Step 7 is the **manual** flow. If your tests are automated, they can report their own
-results into TestPilot instead — creating a Test Run and filling in each case's pass/fail automatically.
+results into RuangQA instead — creating a Test Run and filling in each case's pass/fail automatically.
 
 **[→ Playwright integration guide](docs/playwright-integration.md)** — install the reporter, tag your
-tests with the case they validate, and every `npx playwright test` posts its results back into TestPilot,
+tests with the case they validate, and every `npx playwright test` posts its results back into RuangQA,
 with failure screenshots, video and traces attached.
 
 The short version:
@@ -356,7 +356,7 @@ test('user can reset password', { tag: '@testpilot.testId("TES-1042")' }, async 
 
 The reporter is in [`sdk/playwright-reporter/`](sdk/playwright-reporter/). It never creates test
 cases — it only reports results against cases you already own — and it cannot fail your suite: if
-TestPilot is unreachable the failure is logged and counted, never thrown.
+RuangQA is unreachable the failure is logged and counted, never thrown.
 
 ---
 
@@ -404,14 +404,14 @@ Match CORS / URLs to these ports in `.env`.
 - `docker-compose.yml` — app stack (frontend, backend, migrator, redis)  
 - `docker.env.example` — full env template (Path A/B + optional integrations)  
 - `scripts/` — `docker-up.sh`, `docker-up.ps1`  
-- `sdk/playwright-reporter/` — Playwright reporter that posts automated results into TestPilot  
+- `sdk/playwright-reporter/` — Playwright reporter that posts automated results into RuangQA  
 - `docs/` — more documentation (see **Documentation** below)  
 
 ## Documentation
 
 | Guide | What it covers |
 | --- | --- |
-| [Playwright integration](docs/playwright-integration.md) | Step-by-step: report automated Playwright results into TestPilot |
+| [Playwright integration](docs/playwright-integration.md) | Step-by-step: report automated Playwright results into RuangQA |
 | [Feature documentation](docs/FEATURE_DOCUMENTATION.md) | What each module does, endpoint by endpoint |
 | [Deploy guide](docs/deploy-guide.md) | Deploying the stack beyond a local setup |
 

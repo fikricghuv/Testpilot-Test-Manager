@@ -234,7 +234,7 @@
             : ""
         }
         ${currentSession.lastDebugError ? `<div class="err">${escapeHtml(currentSession.lastDebugError)}</div>` : ""}
-        ${currentSession.reported ? `<div style="padding:6px 12px;background:#064e3b;color:#a7f3d0;font-size:11px;border-top:1px solid #065f46;">✓ Report saved to TestPilot</div>` : ""}
+        ${currentSession.reported ? `<div style="padding:6px 12px;background:#064e3b;color:#a7f3d0;font-size:11px;border-top:1px solid #065f46;">✓ Report saved to RuangQA</div>` : ""}
         <div class="footer">
           <span style="color:#9ca3af;font-size:11px;">Step ${Math.min(idx + 1, steps.length)} / ${steps.length}</span>
           <div style="display:flex;gap:6px;">
@@ -663,8 +663,8 @@
           }
         </div>
         <div class="footer">
-          <span class="status">${escapeHtml(statusMessage || "Ready to sync")}</span>
-          <button class="btn-primary" id="btn-save-run">Save &amp; Run</button>
+          <span class="status">${escapeHtml(statusMessage || "Ready to save")}</span>
+          <button class="btn-primary" id="btn-save-script">Save Script</button>
         </div>
       </div>
     `;
@@ -700,14 +700,14 @@
         chrome.runtime.sendMessage({ type: "REMOVE_STEP", index: idx });
       };
     });
-    shadow.getElementById("btn-save-run").onclick = () => {
-      statusMessage = "Saving & queuing Playwright run...";
+    shadow.getElementById("btn-save-script").onclick = () => {
+      statusMessage = "Saving script to RuangQA...";
       render();
-      chrome.runtime.sendMessage({ type: "SAVE_AND_RUN" }, (res) => {
+      chrome.runtime.sendMessage({ type: "SAVE_SCRIPT" }, (res) => {
         if (chrome.runtime.lastError) {
           statusMessage = chrome.runtime.lastError.message || "Failed to save";
         } else if (res?.ok) {
-          statusMessage = "Saved & queued in TestPilot!";
+          statusMessage = "Script saved to RuangQA!";
         } else {
           statusMessage = res?.error || "Save failed";
         }

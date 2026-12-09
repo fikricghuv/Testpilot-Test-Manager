@@ -363,13 +363,14 @@ export function ZyraContextDrawer({
     };
   }, [projectId, reference.type, reference.id]);
 
-  const titleText =
+  const rawTitleText =
     state.kind === "testcase" ? String(state.data.title || reference.title) :
     state.kind === "bug" ? state.data.title :
     state.kind === "knowledge_document" ? state.data.title :
     state.kind === "knowledge_file" ? state.data.fileName :
     state.kind === "jira_ticket" ? state.data.summary :
     reference.title;
+  const titleText = rawTitleText === "Zyra AI Memory" ? "Asisten QA Memory" : rawTitleText;
 
   return (
     <Drawer

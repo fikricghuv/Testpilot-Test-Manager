@@ -514,7 +514,7 @@ export default function ZyraTaskDetailPage() {
         { label: projectName || "Project", href: `/projects/${projectId}/dashboard` },
         { label: "Agents", href: `/projects/${projectId}/agents` },
         { label: "Tasks", href: `/projects/${projectId}/agents/tasks` },
-        { label: "Zyra task" },
+        { label: "Asisten QA task" },
       ]}
     />
   );
@@ -789,7 +789,7 @@ export default function ZyraTaskDetailPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--muted-soft)]">
                       {isAgent ? <IconSparkles size={12} stroke={1.75} /> : <IconUser size={12} stroke={1.75} />}
-                      {isAgent ? "Zyra" : t("you")}
+                      {isAgent ? "Asisten QA" : t("you")}
                     </span>
                     <span className="text-[11px] text-[var(--muted-soft)]">
                       {activity.createdAt ? formatDateTime(activity.createdAt, t.locale) : ""}

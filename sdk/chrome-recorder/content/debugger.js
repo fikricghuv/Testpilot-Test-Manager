@@ -149,49 +149,122 @@
     const useFirst = /\.first\(\)\s*$/.test(expr);
     expr = expr.replace(/\.first\(\)\s*$/, "");
 
-    let matches = [];
-    const testIdMatch = expr.match(/^getByTestId\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
-    const roleMatch = expr.match(/^getByRole\(\s*(['"`])([^'"`]+)\1(?:\s*,\s*\{\s*name\s*:\s*(['"`])((?:\\.|(?!\3).)*)\3\s*\})?\s*\)$/);
-    const labelMatch = expr.match(/^getByLabel\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
-    const placeholderMatch = expr.match(/^getByPlaceholder\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
-    const textMatch = expr.match(/^getByText\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
-    const cssMatch = expr.match(/^locator\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
+    function resolveSingleExpr(singleExpr, scopeEls) {
+      const testIdMatch = singleExpr.match(/^getByTestId\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
+      const roleMatch = singleExpr.match(/^getByRole\(\s*(['"`])([^'"`]+)\1(?:\s*,\s*\{\s*name\s*:\s*(['"`])((?:\\.|(?!\3).)*)\3\s*\})?\s*\)$/);
+      const labelMatch = singleExpr.match(/^getByLabel\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
+      const placeholderMatch = singleExpr.match(/^getByPlaceholder\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
+      const altMatch = singleExpr.match(/^getByAltText\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
+      const titleMatch = singleExpr.match(/^getByTitle\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
+      const textMatch = singleExpr.match(/^getByText\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
+      const cssMatch = singleExpr.match(/^locator\(\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\)$/);
+      const filterMatch = singleExpr.match(/^filter\(\s*\{\s*hasText\s*:\s*(['"`])((?:\\.|(?!\1).)*)\1\s*\}\s*\)$/);
+
+      if (filterMatch) {
+        const txt = filterMatch[2].replace(/\\'/g, "'");
+        return scopeEls.filter((el) => cleanText(el.textContent).includes(txt));
+      }
+      if (testIdMatch) {
+        const id = testIdMatch[2].replace(/\\'/g, "'");
+        return scopeEls.filter(
+          (el) =>
+            el.getAttribute("data-testid") === id ||
+            el.getAttribute("data-test-id") === id ||
+            el.getAttribute("data-pw") === id
+        );
+      }
+      if (roleMatch) {
+        const role = roleMatch[2].toLowerCase();
+        const name = roleMatch[4] ? roleMatch[4].replace(/\\'/g, "'") : null;
+        return scopeEls.filter((el) => {
+          if (inferRole(el) !== role) return false;
+          if (!name) return true;
+          return getAccName(el).includes(name);
+        });
+      }
+      if (labelMatch) {
+        const lbl = labelMatch[2].replace(/\\'/g, "'");
+        return scopeEls.filter((el) => ["input", "textarea", "select"].includes(el.tagName.toLowerCase()) && getAccName(el).includes(lbl));
+      }
+      if (placeholderMatch) {
+        const ph = placeholderMatch[2].replace(/\\'/g, "'");
+        return scopeEls.filter((el) => (el.getAttribute("placeholder") || "").includes(ph));
+      }
+      if (altMatch) {
+        const alt = altMatch[2].replace(/\\'/g, "'");
+        return scopeEls.filter((el) => cleanText(el.getAttribute("alt")) === alt);
+      }
+      if (titleMatch) {
+        const ttl = titleMatch[2].replace(/\\'/g, "'");
+        return scopeEls.filter((el) => cleanText(el.getAttribute("title")) === ttl);
+      }
+      if (textMatch) {
+        const txt = textMatch[2].replace(/\\'/g, "'");
+        return scopeEls.filter((el) => cleanText(el.textContent).includes(txt));
+      }
+      if (cssMatch) {
+        const sel = cssMatch[2].replace(/\\'/g, "'");
+        try {
+          const found = Array.from(rootDoc.querySelectorAll(sel));
+          const scopeSet = new Set(scopeEls);
+          return found.filter((n) => scopeSet.has(n));
+        } catch {
+          return [];
+        }
+      }
+      return [];
+    }
 
     const allEls = Array.from(rootDoc.querySelectorAll("body *")).filter(
       (n) => !n.closest("[data-testpilot-ui='1'], #testpilot-recorder-root")
     );
 
-    if (testIdMatch) {
-      const id = testIdMatch[2].replace(/\\'/g, "'");
-      matches = allEls.filter(
-        (el) =>
-          el.getAttribute("data-testid") === id ||
-          el.getAttribute("data-test-id") === id ||
-          el.getAttribute("data-pw") === id
-      );
-    } else if (roleMatch) {
-      const role = roleMatch[2].toLowerCase();
-      const name = roleMatch[4] ? roleMatch[4].replace(/\\'/g, "'") : null;
-      matches = allEls.filter((el) => {
-        if (inferRole(el) !== role) return false;
-        if (!name) return true;
-        return getAccName(el).includes(name);
-      });
-    } else if (labelMatch) {
-      const lbl = labelMatch[2].replace(/\\'/g, "'");
-      matches = allEls.filter((el) => ["input", "textarea", "select"].includes(el.tagName.toLowerCase()) && getAccName(el).includes(lbl));
-    } else if (placeholderMatch) {
-      const ph = placeholderMatch[2].replace(/\\'/g, "'");
-      matches = allEls.filter((el) => (el.getAttribute("placeholder") || "").includes(ph));
-    } else if (textMatch) {
-      const txt = textMatch[2].replace(/\\'/g, "'");
-      matches = allEls.filter((el) => cleanText(el.textContent).includes(txt));
-    } else if (cssMatch) {
-      const sel = cssMatch[2].replace(/\\'/g, "'");
-      try {
-        matches = Array.from(rootDoc.querySelectorAll(sel));
-      } catch {
-        matches = [];
+    // Split chained calls outside quotes/parens (e.g. getByRole('row').filter({ hasText: 'A' }).getByRole('button', { name: 'Edit' }))
+    const chainParts = [];
+    let depth = 0;
+    let quote = null;
+    let start = 0;
+    for (let i = 0; i < expr.length; i++) {
+      const ch = expr[i];
+      if (quote) {
+        if (ch === "\\" && i + 1 < expr.length) {
+          i += 1;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === "`") {
+        quote = ch;
+      } else if (ch === "(") {
+        depth += 1;
+      } else if (ch === ")") {
+        depth = Math.max(0, depth - 1);
+      } else if (ch === "." && depth === 0) {
+        chainParts.push(expr.slice(start, i));
+        start = i + 1;
+      }
+    }
+    chainParts.push(expr.slice(start));
+
+    let matches = allEls;
+    for (let i = 0; i < chainParts.length; i++) {
+      const part = chainParts[i];
+      const isFilter = part.startsWith("filter(");
+      if (i === 0 || isFilter) {
+        matches = resolveSingleExpr(part, matches);
+      } else {
+        const descendants = [];
+        const seen = new Set();
+        for (const container of matches) {
+          for (const desc of container.querySelectorAll("*")) {
+            if (!seen.has(desc) && !desc.closest("[data-testpilot-ui='1'], #testpilot-recorder-root")) {
+              seen.add(desc);
+              descendants.push(desc);
+            }
+          }
+        }
+        matches = resolveSingleExpr(part, descendants);
       }
     }
 

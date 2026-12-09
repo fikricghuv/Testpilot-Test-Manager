@@ -231,10 +231,11 @@ describe("clientKey: one subscriber, one key", () => {
 });
 
 describe("the limits table", () => {
-  it("is generous: no per-IP failure cap is below 50 per window, so a person or an office never reaches one", () => {
+  it("is generous: no per-IP user/office failure cap is below 50 per window, so a person or an office never reaches one", () => {
     for (const [name, limit] of Object.entries(LIMITS)) {
-      if (limit.perIp) expect({ name, limit: limit.limit >= 50 }).toEqual({ name, limit: true });
+      if (limit.perIp && name !== "setupAttemptsPerIp") expect({ name, limit: limit.limit >= 50 }).toEqual({ name, limit: true });
     }
+    expect(LIMITS.setupAttemptsPerIp.limit).toBe(10);
   });
 
   it("keeps the account-level caps to things a person does a handful of times", () => {

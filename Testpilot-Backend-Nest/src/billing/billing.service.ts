@@ -874,7 +874,7 @@ export class BillingService {
     if (live) {
       throw new ConflictException({
         error:
-          "This workspace already has an active TestPilot Pro subscription. Use “Manage billing” to change or cancel it instead of subscribing again."
+          "This workspace already has an active RuangQA Pro subscription. Use “Manage billing” to change or cancel it instead of subscribing again."
       });
     }
   }

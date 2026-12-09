@@ -148,23 +148,23 @@ function CallbackHandler() {
               </svg>
             </div>
             <h1 className="mt-4 text-lg font-semibold text-[var(--foreground)]">
-              {providerLabel} connected to TestPilot
+              {providerLabel} connected to RuangQA
             </h1>
             <p className="mt-2 text-sm text-[var(--muted)]">
               {closeFailed
-                ? "You can close this tab now and return to your TestPilot tab."
-                : "This tab will close automatically — your TestPilot tab has already picked this up."}
+                ? "You can close this tab now and return to your RuangQA tab."
+                : "This tab will close automatically — your RuangQA tab has already picked this up."}
             </p>
             <button
               type="button"
               onClick={attemptClose}
               className="mt-5 inline-flex h-10 items-center justify-center rounded-[10px] bg-[var(--brand-primary)] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[var(--brand-hover)]"
             >
-              Return to TestPilot
+              Return to RuangQA
             </button>
             {closeFailed && (
               <Link href={fallbackHref} className="mt-3 block text-sm text-[var(--accent-light)] hover:underline">
-                Go to TestPilot
+                Go to RuangQA
               </Link>
             )}
           </>
@@ -201,7 +201,7 @@ function CallbackHandler() {
             </div>
             {closeFailed && (
               <Link href={fallbackHref} className="mt-3 block text-sm text-[var(--accent-light)] hover:underline">
-                Go to TestPilot
+                Go to RuangQA
               </Link>
             )}
           </>

@@ -738,7 +738,7 @@ describe("McpService", () => {
       const { db } = makeDb();
       const legacy = makeLegacy({
         deleteKnowledgeDocument: jest.fn().mockRejectedValue({
-          getResponse: () => ({ error: '"Zyra AI Memory" is managed by Zyra and can\'t be deleted' })
+          getResponse: () => ({ error: '"Zyra AI Memory" is managed by Asisten QA and can\'t be deleted' })
         })
       });
       const svc = new McpService(legacy, db);
@@ -748,7 +748,7 @@ describe("McpService", () => {
         "proj-1"
       );
       expect(res.error.code).toBe(RpcCode.ToolExecutionError);
-      expect(res.error.message).toMatch(/managed by Zyra/i);
+      expect(res.error.message).toMatch(/managed by Asisten QA/i);
     });
 
     it("restores a Knowledge Base document, passing the token's project and user through", async () => {

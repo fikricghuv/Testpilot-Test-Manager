@@ -114,7 +114,7 @@ export async function dispatchProjectTelegramNotification(
     if (!botToken || !row.chat_id) return;
 
     const lines = [
-      `<b>[TestPilot · ${escapeHtml(row.project_name || "Project")}]</b>`,
+      `<b>[RuangQA · ${escapeHtml(row.project_name || "Project")}]</b>`,
       `<b>${escapeHtml(opts.title)}</b>`,
     ];
     if (opts.body && opts.body.trim()) {

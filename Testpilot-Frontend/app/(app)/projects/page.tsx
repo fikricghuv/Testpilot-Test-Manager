@@ -406,6 +406,7 @@ function ProjectsPageContent() {
   const [createIcon, setCreateIcon] = useState<ProjectIconValue>(EMPTY_ICON);
   const [createEnablePerformance, setCreateEnablePerformance] = useState(false);
   const [createEnableAiEval, setCreateEnableAiEval] = useState(false);
+  const [createEnableDataValidation, setCreateEnableDataValidation] = useState(false);
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState("");
   const [createNameError, setCreateNameError] = useState("");
@@ -500,6 +501,9 @@ function ProjectsPageContent() {
     setCreateKey("");
     setCreateDescription("");
     setCreateIcon(EMPTY_ICON);
+    setCreateEnablePerformance(false);
+    setCreateEnableAiEval(false);
+    setCreateEnableDataValidation(false);
     setCreateError("");
     // Field-level validation errors have to go too, or reopening the modal shows a complaint about
     // input the user can no longer see.
@@ -546,6 +550,7 @@ function ProjectsPageContent() {
         icon: { color: createIcon.color, glyph: createIcon.glyph?.trim() || null },
         enablePerformance: createEnablePerformance,
         enableAiEval: createEnableAiEval,
+        enableDataValidation: createEnableDataValidation,
       });
       setCreateOpen(false);
       setCreateName("");
@@ -554,6 +559,7 @@ function ProjectsPageContent() {
       setCreateIcon(EMPTY_ICON);
       setCreateEnablePerformance(false);
       setCreateEnableAiEval(false);
+      setCreateEnableDataValidation(false);
       setCreateError("");
       setCreateNameError("");
       setCreateKeyError("");
@@ -594,7 +600,7 @@ function ProjectsPageContent() {
       header={(
         <PageHeader
           title="Projects"
-          subtitle="TestPilot Test Manager end-to-end test management projects."
+          subtitle="RuangQA end-to-end test management projects."
           actions={canCreateProject ? (
             <Button onClick={() => setCreateOpen(true)}>
               <IconPlus size={16} stroke={2} />
@@ -623,7 +629,7 @@ function ProjectsPageContent() {
           title="No projects yet"
           description={
             canCreateProject
-              ? "Create a TestPilot Test Manager project for full E2E test management."
+              ? "Create a RuangQA project for full E2E test management."
               : "You do not have project access yet. Ask your manager to grant access."
           }
           action={canCreateProject ? (
@@ -754,6 +760,21 @@ function ProjectsPageContent() {
                   </span>
                 </span>
               </label>
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <input
+                  type="checkbox"
+                  checked={createEnableDataValidation}
+                  onChange={(e) => setCreateEnableDataValidation(e.target.checked)}
+                  disabled={createLoading}
+                  className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                />
+                <span>
+                  <span className="font-medium text-[var(--foreground)]">Data Validation</span>
+                  <span className="block text-xs text-[var(--muted)]">
+                    Tampilkan menu Data Validation untuk validasi &amp; perbandingan data pada project ini.
+                  </span>
+                </span>
+              </label>
             </div>
           </Field>
           {createError && <FieldError>{createError}</FieldError>}
@@ -772,7 +793,7 @@ function ProjectsPageContent() {
         <div className="mt-6">
           <div className="mb-4 flex items-center gap-2">
             <IconFolders size={15} stroke={1.75} className="text-[var(--muted-soft)]" />
-            <span className="text-xs font-medium uppercase tracking-[0.06em] text-[var(--muted)]">TestPilot Test Manager Projects</span>
+            <span className="text-xs font-medium uppercase tracking-[0.06em] text-[var(--muted)]">RuangQA Projects</span>
             <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">{filteredProjects.length}</span>
           </div>
 

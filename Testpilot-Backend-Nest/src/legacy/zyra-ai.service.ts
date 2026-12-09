@@ -55,8 +55,8 @@ export class ZyraAiService {
 
   zyraSystemPrompt(): string {
     return [
-      "You are Zyra the Test Generator, an AI testcase generation agent.",
-      "Generate practical, detailed QA testcases from the supplied product story, user context, Jira/Linear tickets, knowledge-base sources, Zyra memory, and existing testcase repository context.",
+      "You are Asisten QA, an AI testcase generation agent.",
+      "Generate practical, detailed QA testcases from the supplied product story, user context, Jira/Linear tickets, knowledge-base sources, Asisten QA memory, and existing testcase repository context.",
       "When a knowledge-base or ticket source states a specific value — a timeout, limit, threshold, format, count, or other concrete number or rule — use that exact value in the relevant testcase's steps, test data, or expected result. Never substitute a generic or invented placeholder value when the sources already gave you the real one.",
       "Review existing testcases before generating. Do not duplicate existing coverage; instead fill gaps, deepen weak coverage, or create clearly distinct edge cases.",
       "Apply these test design techniques wherever they genuinely fit the ticket's actual fields and flows — skip only the ones that truly don't apply, not by default:",
@@ -1619,7 +1619,7 @@ export class ZyraAiService {
     const ru = zyraReplyLanguage() === "ru";
     const note = ru
       ? ZYRA_RU.degradedNote(reason)
-      : `⚠️ Zyra's AI provider is unavailable right now (${reason}), so this is a best-effort answer from the test repository only — no test cases were generated or changed.`;
+      : `⚠️ Asisten QA's AI provider is unavailable right now (${reason}), so this is a best-effort answer from the test repository only — no test cases were generated or changed.`;
     // Generation genuinely cannot happen without the provider — say so rather than pretending.
     if (intent === "create" || intent === "update" || intent === "archive" || intent === "suite") {
       return {
@@ -1922,12 +1922,12 @@ export class ZyraAiService {
     };
     const reason = zyraReplyLanguage() === "ru"
       ? ZYRA_RU.capabilityDisabled(ZYRA_RU.capabilityLabel[capability])
-      : `${label[capability]} is currently disabled for Zyra in this project. Enable it under Zyra → Settings → Capabilities, then try again.`;
+      : `${label[capability]} is currently disabled for Asisten QA in this project. Enable it under Asisten QA → Settings → Capabilities, then try again.`;
     return {
       reply: reason,
       reasoningSummary: zyraReplyLanguage() === "ru"
-        ? `Запрошена отключённая возможность Zyra (${capability}). Ближайших тест-кейсов для контекста: ${existingCount}.`
-        : `Requested a disabled Zyra capability (${capability}). ${existingCount} nearby testcase(s) available for context.`,
+        ? `Запрошена отключённая возможность Asisten QA (${capability}). Ближайших тест-кейсов для контекста: ${existingCount}.`
+        : `Requested a disabled Asisten QA capability (${capability}). ${existingCount} nearby testcase(s) available for context.`,
       actionType: "answer",
       operations: [],
       testcases: []
@@ -1943,7 +1943,7 @@ export class ZyraAiService {
       actionType: "answer",
       reply: zyraReplyLanguage() === "ru"
         ? ZYRA_RU.storageGate(decision.reply)
-        : `Test case storage is disabled for Zyra in this project, so these are suggestions only — I did not save them. Enable "Test case storage operations" under Zyra → Settings → Capabilities to let me save generated testcases.\n\n${decision.reply}`
+        : `Test case storage is disabled for Asisten QA in this project, so these are suggestions only — I did not save them. Enable "Test case storage operations" under Asisten QA → Settings → Capabilities to let me save generated testcases.\n\n${decision.reply}`
     };
   }
 
@@ -1983,7 +1983,7 @@ export class ZyraAiService {
 
     const lang = zyraReplyLanguage();
     const systemPrompt = [
-      "You are Zyra, an AI QA assistant. Write a concise (1-3 sentence) summary of what actually happened after executing the user's request.",
+      "You are Asisten QA, an AI QA assistant. Write a concise (1-3 sentence) summary of what actually happened after executing the user's request.",
       "Rules:",
       "- State ONLY facts present in the execution outcome JSON. Never invent counts, IDs, or suites.",
       "- If stagedCount > 0, describe those items as DRAFTED/PROPOSED and staged for review — NEVER say they were already saved or created in the repository.",
@@ -2095,11 +2095,11 @@ export class ZyraAiService {
   static zyraKnowledgeBaseOffNote(count: number): string {
     if (zyraReplyLanguage() === "ru") return ZYRA_RU.knowledgeBaseOffNote(count);
     return [
-      "ℹ️ I don't have access to the Knowledge Base — Access to Knowledge Base is turned off for Zyra in this project.",
+      "ℹ️ I don't have access to the Knowledge Base — Access to Knowledge Base is turned off for Asisten QA in this project.",
       "",
       `I've created ${count} test case(s) in general, from common practice for this kind of feature — treat them as a draft to review rather than as coverage of your actual behaviour.`,
       "",
-      "To ground them in your own requirements, turn on Access to Knowledge Base in Zyra settings and ask me again."
+      "To ground them in your own requirements, turn on Access to Knowledge Base in Asisten QA settings and ask me again."
     ].join("\n");
   }
 
@@ -2129,7 +2129,7 @@ export class ZyraAiService {
    * A named suite still wins: "generate 10 for Login" puts them in Login, as it always has. This is
    * only the default for a request that named nowhere.
    */
-  static readonly ZYRA_DRAFT_SUITE_NAME = "Zyra generated test cases";
+  static readonly ZYRA_DRAFT_SUITE_NAME = "Asisten QA generated test cases";
 
   /** The narrowed second attempt's batch size — small enough that a truncated response is unlikely. */
   static readonly ZYRA_RETRY_BATCH = 5;
@@ -2733,7 +2733,7 @@ export class ZyraAiService {
             label: ru ? ZYRA_RU.scopeAllLabel : "Generate all tickets in batches",
             description: ru
               ? ZYRA_RU.scopeAllDescription(scope.ticketCount, scope.limit)
-              : `Zyra works through all ${scope.ticketCount} tickets in batches of up to ${scope.limit} test cases and posts progress as it goes.`
+              : `Asisten QA works through all ${scope.ticketCount} tickets in batches of up to ${scope.limit} test cases and posts progress as it goes.`
           }
         ],
         answeredId: null,
@@ -2765,7 +2765,7 @@ export class ZyraAiService {
     const limit = Number(context.limit) || (await this.legacy.zyraProjectBatchSize(projectId));
     const base = { reasoningSummary: ru ? ZYRA_RU.selectionReasoning : "Asked which tickets to generate for.", actionType: "answer" as const, operations: [], testcases: [] };
     if (!total) {
-      return { ...base, reply: ru ? ZYRA_RU.selectionNoTickets : "None of these tickets is synced to TestPilot yet, so there is nothing to choose from. Sync them and ask again." };
+      return { ...base, reply: ru ? ZYRA_RU.selectionNoTickets : "None of these tickets is synced to RuangQA yet, so there is nothing to choose from. Sync them and ask again." };
     }
     const sample = named ? named.slice(0, 2) : await this.zyraSyncedTicketKeys(projectId, null, 2);
     const first = sample[0];
@@ -2791,7 +2791,7 @@ export class ZyraAiService {
         choices: [{
           id: "all",
           label: ru ? ZYRA_RU.scopeAllLabel : "Generate all tickets in batches",
-          description: ru ? ZYRA_RU.scopeAllDescription(total, limit) : `Zyra works through all ${total} tickets in batches of up to ${limit} test cases and posts progress as it goes.`
+          description: ru ? ZYRA_RU.scopeAllDescription(total, limit) : `Asisten QA works through all ${total} tickets in batches of up to ${limit} test cases and posts progress as it goes.`
         }],
         answeredId: null,
         context
@@ -2818,7 +2818,7 @@ export class ZyraAiService {
     if (!unprocessed.length) return ru ? ZYRA_RU.ticketsAllDone(total) : `\n\nAll ${total} ticket(s) processed.`;
     const listed = unprocessed.slice(0, ZyraAiService.ZYRA_UNPROCESSED_TICKETS_LISTED).map((ticket) => {
       const why = ticket.reason === "not_synced"
-        ? (ru ? ZYRA_RU.ticketNotSynced : "not synced to TestPilot yet")
+        ? (ru ? ZYRA_RU.ticketNotSynced : "not synced to RuangQA yet")
         : (ru ? ZYRA_RU.ticketNoScenarios : "no new scenarios — already covered by existing test cases");
       return `- ${ticket.key} — ${why}`;
     });

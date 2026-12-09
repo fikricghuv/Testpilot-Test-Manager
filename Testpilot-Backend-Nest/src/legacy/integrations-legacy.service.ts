@@ -2182,7 +2182,7 @@ export class IntegrationsLegacyService {
     const result = await sendTelegramMessage(
       botToken,
       chatId,
-      `✅ <b>TestPilot Telegram Integration Connected</b>\nNotifications for project <b>${projectName}</b> will be delivered to this chat.`,
+      `✅ <b>RuangQA Telegram Integration Connected</b>\nNotifications for project <b>${projectName}</b> will be delivered to this chat.`,
       threadId
     );
     if (!result.ok) {

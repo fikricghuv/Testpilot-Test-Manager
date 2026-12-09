@@ -212,24 +212,24 @@ export const notificationMessages = {
     const about = subject ? ` for ${subject}` : "";
     // A batch with nothing in it has nothing to review, so it must not say "ready for review".
     return count > 0
-      ? { title: "Test Cases Ready for Review", body: `Zyra generated ${plural(count, "test case")}${about}. Review and save the test case${count === 1 ? "" : "s"}.` }
-      : { title: "No Test Cases Generated", body: `Zyra did not generate any test cases${about}. Open the task to review it and try again.` };
+      ? { title: "Test Cases Ready for Review", body: `Asisten QA generated ${plural(count, "test case")}${about}. Review and save the test case${count === 1 ? "" : "s"}.` }
+      : { title: "No Test Cases Generated", body: `Asisten QA did not generate any test cases${about}. Open the task to review it and try again.` };
   },
   zyraGenerationFailed: (subject = ""): { title: string; body: string } => ({
     title: "Test Case Generation Failed",
-    body: `Zyra could not generate test cases${subject ? ` for ${subject}` : ""}. Open the task to see what went wrong and try again.`
+    body: `Asisten QA could not generate test cases${subject ? ` for ${subject}` : ""}. Open the task to see what went wrong and try again.`
   }),
-  /** The daily archive sweep's notification: Zyra tasks waiting on a human in one project. */
+  /** The daily archive sweep's notification: Asisten QA tasks waiting on a human in one project. */
   zyraTasksAwaitingReview: (count: number, projectName?: string | null): { title: string; body: string } => {
     const name = clipText(projectName ?? "", 80);
     // "Acme Project" already says it is a project; anything else gets the word added.
     const where = name ? ` for the ${/\bproject$/i.test(name) ? name : `${name} project`}` : "";
     return { title: "Tasks Awaiting Your Review", body: `You have ${plural(count, "task")} awaiting review${where}. Please review and take action.` };
   },
-  zyraTaskFailed: () => "Zyra task failed. Please retry or review the details.",
-  zyraReviewCompleted: () => "Review completed for Zyra-generated test cases.",
-  zyraCoverageCompleted: () => "Zyra has completed coverage analysis.",
-  kbDocumentReady: (name: string) => `${name} is ready to use with Zyra.`,
+  zyraTaskFailed: () => "Asisten QA task failed. Please retry or review the details.",
+  zyraReviewCompleted: () => "Review completed for Asisten QA-generated test cases.",
+  zyraCoverageCompleted: () => "Asisten QA has completed coverage analysis.",
+  kbDocumentReady: (name: string) => `${name} is ready to use with Asisten QA.`,
   kbDocumentFailed: (name: string) => `We couldn't process ${name}.`,
   kbDocumentUpdated: (name: string) => `${name} has been updated.`,
   kbDocumentDeleted: (name: string) => `${name} has been deleted from the Knowledge Base.`,

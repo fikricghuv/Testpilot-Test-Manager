@@ -565,6 +565,11 @@ export class DocumentWorkflowService {
         [wf.id]
       );
     });
+    void this.legacy.logProjectActivity(projectId, null, "updated", "signature_workflow", wf.id, `${docType}:${docId}`, {
+      action: "reset_on_edit",
+      docType,
+      docId,
+    });
   }
 
   private async loadDocumentSignatureWorkflow(projectId: string, docType: string, docId: string) {
@@ -693,7 +698,7 @@ export class DocumentWorkflowService {
     const signerFullName = (signer.name || signer.email || "").trim();
     const docTitle = String(body?.docTitle || docType).trim() || docType;
 
-    await this.db.transaction(async (client) => {
+    const workflowId = await this.db.transaction(async (client) => {
       const wfUpsert = await client.query<{ id: string }>(
         `INSERT INTO document_signature_workflows
            (project_id, doc_type, doc_id, doc_title, status, requested_by, requested_at, rejected_by, rejected_at, rejection_reason, updated_at)
@@ -733,6 +738,14 @@ export class DocumentWorkflowService {
           ]
         );
       }
+      return workflowId;
+    });
+
+    void this.legacy.logProjectActivity(projectId, uid, "created", "signature_workflow", workflowId, docTitle, {
+      action: "requested",
+      docType,
+      docId,
+      stepsCount: steps.length,
     });
 
     const nextStep = steps[1];
@@ -815,6 +828,15 @@ export class DocumentWorkflowService {
       }
     }
 
+    void this.legacy.logProjectActivity(projectId, uid, "updated", "signature_workflow", wf.id, wf.docTitle, {
+      action: "signed",
+      docType,
+      docId,
+      stepOrder: nextPending.stepOrder,
+      slotKey: nextPending.slotKey,
+      completed: remaining.length === 0,
+    });
+
     return this.loadDocumentSignatureWorkflow(projectId, docType, docId);
   }
 
@@ -875,6 +897,15 @@ export class DocumentWorkflowService {
         ...link,
       });
     }
+
+    void this.legacy.logProjectActivity(projectId, uid, "updated", "signature_workflow", wf.id, wf.docTitle, {
+      action: "rejected",
+      docType,
+      docId,
+      stepOrder: nextPending.stepOrder,
+      slotKey: nextPending.slotKey,
+      reason,
+    });
 
     return this.loadDocumentSignatureWorkflow(projectId, docType, docId);
   }

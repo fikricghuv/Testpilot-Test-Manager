@@ -826,7 +826,7 @@ export class TestcasesService {
       ? await this.db.query("SELECT * FROM testcases WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL", [testcaseId, projectId])
       : await this.db.query("SELECT * FROM testcases WHERE external_id = $1 AND project_id = $2 AND deleted_at IS NULL", [testcaseId, projectId]);
     if (!res.rows[0]) throw new NotFoundException({ error: "Test case not found" });
-    return toCamel(res.rows[0]);
+    return this.attachManualRequirements(res.rows[0]);
   }
 
   /**
@@ -838,15 +838,19 @@ export class TestcasesService {
   async getTestCase(id: string): Promise<Body> {
     const res = await this.db.query("SELECT * FROM testcases WHERE id = $1 AND deleted_at IS NULL", [id]);
     if (!res.rows[0]) throw new NotFoundException({ error: "Test case not found" });
+    return this.attachManualRequirements(res.rows[0]);
+  }
+
+  private async attachManualRequirements(tcRow: Record<string, unknown>): Promise<Body> {
+    const tc: Body = toCamel(tcRow);
     const reqRes = await this.db.query<{ id: string; req_key: string; title: string }>(
       `SELECT mr.id, mr.req_key, mr.title
        FROM testcase_manual_requirements tmr
        JOIN manual_requirements mr ON mr.id = tmr.requirement_id AND mr.deleted_at IS NULL
        WHERE tmr.testcase_id = $1
        ORDER BY mr.created_at ASC, mr.id ASC`,
-      [id]
+      [tc.id]
     );
-    const tc: Body = toCamel(res.rows[0]);
     tc.manualRequirements = reqRes.rows.map((r) => ({ id: r.id, reqKey: r.req_key, title: r.title }));
     return tc;
   }

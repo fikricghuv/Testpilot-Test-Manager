@@ -137,6 +137,10 @@ export default function ProjectSettingsPage() {
     const val = parseProjectSettings(project.settings).enableAiEval;
     return typeof val === "boolean" ? val : true;
   });
+  const [enableDataValidation, setEnableDataValidation] = useState<boolean>(() => {
+    const val = parseProjectSettings(project.settings).enableDataValidation;
+    return typeof val === "boolean" ? val : true;
+  });
   const [workflowStageInput, setWorkflowStageInput] = useState<ProjectWorkflowStage | "auto">(() =>
     project.workflowStageMode === "manual" && project.workflowStage
       ? (project.workflowStage as ProjectWorkflowStage)
@@ -344,6 +348,7 @@ export default function ProjectSettingsPage() {
         testcaseIdPrefix: normalizeTestcaseIdPrefix(testcaseIdPrefix) || "TC",
         enablePerformance,
         enableAiEval,
+        enableDataValidation,
         testRunEnvironments: environmentsToSave.map((item) => ({
           name: item.name.trim(),
           url: item.url.trim(),
@@ -368,6 +373,7 @@ export default function ProjectSettingsPage() {
       setIcon({ color: savedIcon?.color ?? null, glyph: savedIcon?.glyph ?? null });
       setEnablePerformance(typeof refreshedSettings.enablePerformance === "boolean" ? refreshedSettings.enablePerformance : true);
       setEnableAiEval(typeof refreshedSettings.enableAiEval === "boolean" ? refreshedSettings.enableAiEval : true);
+      setEnableDataValidation(typeof refreshedSettings.enableDataValidation === "boolean" ? refreshedSettings.enableDataValidation : true);
       setMessageIsError(false);
       setMessage("Project settings saved.");
     } catch (error) {
@@ -733,6 +739,20 @@ export default function ProjectSettingsPage() {
                         </span>
                       </span>
                     </label>
+                    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={enableDataValidation}
+                        onChange={(e) => setEnableDataValidation(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                      />
+                      <span>
+                        <span className="font-medium text-[var(--foreground)]">Data Validation</span>
+                        <span className="block text-xs text-[var(--muted)]">
+                          Tampilkan menu Data Validation di sidebar project ini.
+                        </span>
+                      </span>
+                    </label>
                   </div>
                 </Field>
                 <Button type="submit" disabled={saving}>
@@ -1022,7 +1042,7 @@ export default function ProjectSettingsPage() {
               <IconKey className="w-5 h-5 text-white dark:text-[#09090b]" stroke={1.75} />
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="text-sm font-semibold text-[var(--foreground)]">TestPilot API tokens</h3>
+              <h3 className="text-sm font-semibold text-[var(--foreground)]">RuangQA API tokens</h3>
               <p className="text-xs text-[var(--muted)] mt-0.5">
                 {apiTokenCount === null
                   ? "Loading…"
@@ -1305,7 +1325,7 @@ export default function ProjectSettingsPage() {
               <p className="text-xs text-[var(--muted)] mt-0.5">
                 {telegramStatus?.connected
                   ? `Forwarding project notifications to chat ${telegramStatus.chatId}.`
-                  : "Send project notifications (bugs, test runs, comments, and Zyra updates) to a Telegram chat or group."}
+                  : "Send project notifications (bugs, test runs, comments, and Asisten QA updates) to a Telegram chat or group."}
               </p>
             </div>
             <div className="shrink-0">

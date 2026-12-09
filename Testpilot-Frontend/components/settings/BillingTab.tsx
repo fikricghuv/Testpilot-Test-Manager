@@ -134,7 +134,7 @@ export default function BillingTab() {
           setBillingInfo(info);
           showToast(
             info.plan === "pro"
-              ? "You're on TestPilot Pro. Welcome aboard!"
+              ? "You're on RuangQA Pro. Welcome aboard!"
               : "Payment received — we're still activating your plan. Refresh in a moment."
           );
         })
@@ -177,7 +177,7 @@ export default function BillingTab() {
       <div>
         <h2 className="text-base font-semibold text-[var(--foreground)]">Billing</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          TestPilot Cloud plan for this workspace — billed per workspace, with unlimited team members.
+          RuangQA Cloud plan for this workspace — billed per workspace, with unlimited team members.
         </p>
       </div>
 
@@ -257,7 +257,7 @@ export default function BillingTab() {
                   ? `Renews ${formatDate(billingInfo.currentPeriodEnd)}${
                       billingInfo.billingInterval ? ` · billed ${billingInfo.billingInterval}` : ""
                     }`
-                  : "Unlimited projects, 5GB storage, and the full agent marketplace."
+                  : "Unlimited projects, 5GB storage, custom fields, and Review Board."
                 : "Free forever — up to 2 projects and 500MB storage, with unlimited team members."}
             </p>
           </div>
@@ -319,7 +319,7 @@ export default function BillingTab() {
                     <>
                       You&apos;re on our largest plan, so{" "}
                       <a
-                        href={`mailto:${usage.supportContactEmail}?subject=${encodeURIComponent("More storage for my TestPilot workspace")}`}
+                        href={`mailto:${usage.supportContactEmail}?subject=${encodeURIComponent("More storage for my RuangQA workspace")}`}
                         className="font-medium underline"
                       >
                         contact us

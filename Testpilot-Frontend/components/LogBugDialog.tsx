@@ -511,7 +511,7 @@ export function useLogBugDialog(params: {
                 variant={bugExistingChoice === "TESTPILOT" ? "primary" : "secondary"}
                 onClick={() => setBugExistingChoice("TESTPILOT")}
               >
-                Existing TestPilot bug
+                Existing RuangQA bug
               </Button>
             </div>
           )}

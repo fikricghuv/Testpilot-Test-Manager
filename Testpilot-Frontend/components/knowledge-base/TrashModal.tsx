@@ -47,7 +47,11 @@ export default function TrashModal({
   }, [projectId]);
 
   useEffect(() => {
-    if (open) void loadTrash();
+    if (open) {
+      queueMicrotask(() => {
+        void loadTrash();
+      });
+    }
   }, [open, loadTrash]);
 
   const itemName = (item: KnowledgeTrashItem) =>

@@ -209,7 +209,7 @@ export function TestCaseScriptTab({
       const res = await zyraTriageFailure(projectId, { runId: activeRun.id, testcaseId });
       setTriageResult(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Zyra failed to triage failure.");
+      setError(err instanceof Error ? err.message : "Asisten QA failed to triage failure.");
     } finally {
       setTriagingRun(false);
     }
@@ -242,9 +242,9 @@ export function TestCaseScriptTab({
         links: [{ testcaseId }],
       });
       setCreatedBugKey(bug.externalId || bug.id);
-      setSuccess(`Bug ${bug.externalId || bug.id} created from Zyra triage.`);
+      setSuccess(`Bug ${bug.externalId || bug.id} created from Asisten QA triage.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create bug from Zyra triage.");
+      setError(err instanceof Error ? err.message : "Failed to create bug from Asisten QA triage.");
     } finally {
       setCreatingBug(false);
     }
@@ -257,7 +257,7 @@ export function TestCaseScriptTab({
       const res = await zyraGenerateTestData(projectId, { testcaseId });
       setTestDataResult(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Zyra failed to generate test data.");
+      setError(err instanceof Error ? err.message : "Asisten QA failed to generate test data.");
     } finally {
       setGeneratingData(false);
     }
@@ -651,7 +651,7 @@ export function TestCaseScriptTab({
           window.removeEventListener("message", handleAck);
           resolve({
             ok: false,
-            error: "TestPilot Web Recorder extension not detected. Load sdk/chrome-recorder in chrome://extensions and reload this page.",
+            error: "RuangQA Web Recorder extension not detected. Load sdk/chrome-recorder in chrome://extensions and reload this page.",
           });
         }, 1200);
 
@@ -667,7 +667,7 @@ export function TestCaseScriptTab({
           {
             type: "TESTPILOT_START_RECORDING",
             payload: {
-              apiBaseUrl: API_BASE,
+              apiBaseUrl: API_BASE.startsWith("http") ? API_BASE : window.location.origin,
               token: session.token,
               projectId: session.projectId,
               testcaseId: session.testcaseId,
@@ -685,7 +685,7 @@ export function TestCaseScriptTab({
         return;
       }
       setExtensionReady(true);
-      setSuccess("Web Recorder opened in a new tab. Click Save & Run in the floating modal when done.");
+      setSuccess("Web Recorder opened in a new tab. Click Save Script in the floating modal when done.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to start Web Recorder session.");
     } finally {
@@ -728,7 +728,7 @@ export function TestCaseScriptTab({
           window.removeEventListener("message", handleAck);
           resolve({
             ok: false,
-            error: "TestPilot Chrome extension not detected. Load sdk/chrome-recorder in chrome://extensions and reload this page.",
+            error: "RuangQA Chrome extension not detected. Load sdk/chrome-recorder in chrome://extensions and reload this page.",
           });
         }, 1200);
 
@@ -857,7 +857,7 @@ export function TestCaseScriptTab({
                     type="button"
                     onClick={() => setShowInstallModal(true)}
                     className="inline-flex items-center"
-                    title="Click to install TestPilot Chrome Extension"
+                    title="Click to install RuangQA Chrome Extension"
                   >
                     <StatusChip tone="warning">Extension Required</StatusChip>
                   </button>
@@ -962,7 +962,7 @@ export function TestCaseScriptTab({
               size="sm"
               onClick={() => void handleZyraTestData()}
               disabled={generatingData}
-              title="Generate valid, boundary, invalid, and security test datasets with Zyra"
+              title="Generate valid, boundary, invalid, and security test datasets with Asisten QA"
             >
               {generatingData ? <IconLoader2 size={13} className="animate-spin" /> : <IconSparkles size={13} />}
               Test Data
@@ -986,7 +986,7 @@ export function TestCaseScriptTab({
                   size="sm"
                   onClick={() => void handleZyraTriage()}
                   disabled={triagingRun}
-                  title="Have Zyra triage this failure and draft a bug report"
+                  title="Have Asisten QA triage this failure and draft a bug report"
                 >
                   {triagingRun ? <IconLoader2 size={13} className="animate-spin" /> : <IconBug size={13} />}
                   Triage Bug
@@ -1445,7 +1445,7 @@ export function TestCaseScriptTab({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <IconSparkles size={14} className="text-[var(--brand-primary)]" />
-              <span className="font-semibold text-[var(--foreground)]">Zyra Test Data &amp; Boundary Cases</span>
+              <span className="font-semibold text-[var(--foreground)]">Asisten QA Test Data &amp; Boundary Cases</span>
             </div>
             <div className="flex items-center gap-2">
               <CopyButton value={testDataResult.playwrightFixtureSnippet} label="Copy Fixture" />
@@ -1532,7 +1532,7 @@ export function TestCaseScriptTab({
                         : "text-[var(--brand-primary)]"
                     }
                   />
-                  <span className="font-semibold text-[var(--foreground)]">Zyra Failure Triage</span>
+                  <span className="font-semibold text-[var(--foreground)]">Asisten QA Failure Triage</span>
                   <span
                     data-testid="zyra-triage-classification"
                     className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
@@ -1734,12 +1734,12 @@ export function TestCaseScriptTab({
         <Modal
           open={showInstallModal}
           onClose={() => setShowInstallModal(false)}
-          title="TestPilot Chrome Extension Required"
+          title="RuangQA Chrome Extension Required"
         >
           <div className="space-y-4 text-sm text-[var(--foreground)]">
             <p className="text-[var(--muted)]">
               Untuk merekam, debug, atau menjalankan Playwright dari halaman ini, kamu wajib memasang ekstensi{" "}
-              <strong className="text-[var(--foreground)]">TestPilot Web Recorder</strong> di Chrome.
+              <strong className="text-[var(--foreground)]">RuangQA Web Recorder</strong> di Chrome.
             </p>
             <ol className="list-decimal space-y-2 pl-5 text-xs leading-relaxed text-[var(--muted)]">
               <li>
@@ -1757,7 +1757,7 @@ export function TestCaseScriptTab({
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
               <a
                 href="/downloads/testpilot-web-recorder.zip"
-                download="testpilot-web-recorder.zip"
+                download="ruangqa-web-recorder.zip"
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 text-xs font-medium text-white transition-opacity hover:opacity-90"
               >
                 <IconDownload size={14} />

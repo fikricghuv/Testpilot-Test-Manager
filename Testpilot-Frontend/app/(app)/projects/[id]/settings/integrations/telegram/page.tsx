@@ -28,7 +28,7 @@ const EVENT_OPTIONS: Array<{ key: keyof TelegramEventsConfig; label: string; des
   { key: "bugs", label: "Bugs", description: "Bug assigned, reassigned, status changed, and @mentions." },
   { key: "testRuns", label: "Test Runs & Executions", description: "Run started, completed, reopened, failed/blocked cases, and due reminders." },
   { key: "comments", label: "Comments & Replies", description: "Replies on bug or test case discussions." },
-  { key: "zyra", label: "Zyra AI & Knowledge Base", description: "Generation ready/failed, reviews, coverage analysis, and document updates." },
+  { key: "zyra", label: "Asisten QA & Knowledge Base", description: "Generation ready/failed, reviews, coverage analysis, and document updates." },
   { key: "other", label: "Other Project Updates", description: "Membership changes, requirement updates, and integration sync events." },
 ];
 

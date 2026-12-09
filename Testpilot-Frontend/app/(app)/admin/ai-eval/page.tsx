@@ -64,7 +64,7 @@ export default function AiEvalOverviewPage() {
               ]}
             />
           }
-          title="Zyra AI Evaluation"
+          title="Asisten QA Evaluation"
           subtitle="Inspect human-reviewed baseline reports, required behavior coverage, defects, and root causes."
           actions={
             <div className="flex items-center gap-2">
@@ -118,7 +118,7 @@ export default function AiEvalOverviewPage() {
             <EmptyStateBlock
               icon={<IconSparkles className="h-6 w-6" />}
               title="No AI evaluation runs found"
-              description="Click Run Evaluation to execute Zyra against the synthetic Golden Dataset."
+              description="Click Run Evaluation to execute Asisten QA against the synthetic Golden Dataset."
               action={
                 <Button size="sm" onClick={() => setShowRunModal(true)}>
                   Run Evaluation
