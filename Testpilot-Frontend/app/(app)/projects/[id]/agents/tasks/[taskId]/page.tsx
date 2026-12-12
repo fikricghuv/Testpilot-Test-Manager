@@ -5,30 +5,30 @@ import { useRouter } from "next/navigation";
 import { useParams } from "@/lib/routeParams";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  closeZyraTask,
+  closeAsistenQaTask,
   createSuite,
-  deleteZyraTaskDraft,
+  deleteAsistenQaTaskDraft,
   getJiraStatus,
   getLinearStatus,
   getNotionStatus,
-  getZyraTask,
+  getAsistenQaTask,
   listJiraTickets,
   listLinearTickets,
   listNotionPages,
   listSuites,
-  listZyraTaskTicketComments,
-  retryZyraTicketComment,
-  saveZyraTask,
-  sendZyraFeedback,
+  listAsistenQaTaskTicketComments,
+  retryAsistenQaTicketComment,
+  saveAsistenQaTask,
+  sendAsistenQaFeedback,
   type JiraTicket,
   type LinearTicket,
   type NotionPage,
   type SuiteNode,
-  type ZyraTask,
+  type AsistenQaTask,
   type ZyraTicketComment,
   integrationProviderLabel,
   notionPageKey,
-  zyraTaskTicketKeys,
+  asistenQaTaskTicketKeys,
 } from "@/lib/api";
 import { IconChevronDown, IconChevronUp, IconSparkles, IconUser } from "@tabler/icons-react";
 import { Button, Card, CopyButton, Field, FieldError, FieldHint, FieldLabel, Input, Modal, PageLoader, Select, StatusChip, Textarea, type Severity } from "@/components/ui";
@@ -72,7 +72,7 @@ function tone(status: string): "neutral" | "info" | "success" | "warning" | "err
   return "neutral";
 }
 
-function latestFailureDetail(activities: ZyraTask["activities"], fallback: string): string | null {
+function latestFailureDetail(activities: AsistenQaTask["activities"], fallback: string): string | null {
   for (let i = activities.length - 1; i >= 0; i -= 1) {
     if (activities[i].stage === "failed") return activities[i].detail || fallback;
   }
@@ -82,7 +82,7 @@ function latestFailureDetail(activities: ZyraTask["activities"], fallback: strin
 // Mirrors TaskQuickViewPanel's isFeedbackActivity: only the entry carrying a reviewer's actual
 // words counts as "Feedback", not the status/process narration that shares the same activity log.
 // Rows written before `kind` existed fall back to matching the fixed title zyraFeedback writes.
-function isFeedbackActivity(activity: ZyraTask["activities"][number]): boolean {
+function isFeedbackActivity(activity: AsistenQaTask["activities"][number]): boolean {
   return activity.kind === "feedback" || activity.title === "Review feedback submitted";
 }
 
@@ -195,7 +195,7 @@ function stepsText(stepsJson: string): string {
   }
 }
 
-export default function ZyraTaskDetailPage() {
+export default function AsistenQaTaskDetailPage() {
   const params = useParams();
   const router = useRouter();
   const projectId = params.id as string;
@@ -203,7 +203,7 @@ export default function ZyraTaskDetailPage() {
   const { currentUser } = useAppData();
   const { project } = useProjectData();
   const projectName = String(project.name || "");
-  const [task, setTask] = useState<ZyraTask | null>(null);
+  const [task, setTask] = useState<AsistenQaTask | null>(null);
   const [suites, setSuites] = useState<SuiteNode[]>([]);
   const [jiraTickets, setJiraTickets] = useState<JiraTicket[]>([]);
   const [linearTickets, setLinearTickets] = useState<LinearTicket[]>([]);
@@ -249,12 +249,12 @@ export default function ZyraTaskDetailPage() {
   const loadData = useCallback(async () => {
     try {
       const [taskData, suiteList, jiraStatus, linearStatus, notionStatus, comments] = await Promise.all([
-        getZyraTask(projectId, taskId),
+        getAsistenQaTask(projectId, taskId),
         listSuites(projectId).catch(() => []),
         getJiraStatus(projectId).catch(() => ({ connected: false })),
         getLinearStatus(projectId).catch(() => ({ connected: false })),
         getNotionStatus(projectId).catch(() => ({ connected: false })),
-        listZyraTaskTicketComments(projectId, taskId).catch(() => [] as ZyraTicketComment[]),
+        listAsistenQaTaskTicketComments(projectId, taskId).catch(() => [] as ZyraTicketComment[]),
       ]);
       setTask(taskData);
       setSuites(suiteList);
@@ -299,7 +299,7 @@ export default function ZyraTaskDetailPage() {
     if (pollInFlightRef.current) return;
     pollInFlightRef.current = true;
     try {
-      const taskData = await getZyraTask(projectId, taskId);
+      const taskData = await getAsistenQaTask(projectId, taskId);
       setTask(taskData);
       setSelectedDrafts((prev) => prev.filter((index) => index < taskData.drafts.length));
     } catch {
@@ -327,8 +327,8 @@ export default function ZyraTaskDetailPage() {
     if (!hasPendingTicketComment) return;
     const timer = setInterval(() => {
       void Promise.all([
-        listZyraTaskTicketComments(projectId, taskId).then(setTicketComments),
-        getZyraTask(projectId, taskId).then(setTask),
+        listAsistenQaTaskTicketComments(projectId, taskId).then(setTicketComments),
+        getAsistenQaTask(projectId, taskId).then(setTask),
       ]).catch(() => undefined);
     }, 3000);
     return () => clearInterval(timer);
@@ -339,7 +339,7 @@ export default function ZyraTaskDetailPage() {
     setMessage(null);
     setError(null);
     try {
-      const result = await retryZyraTicketComment(projectId, taskId, comment.id);
+      const result = await retryAsistenQaTicketComment(projectId, taskId, comment.id);
       const label = integrationProviderLabel(result.provider);
       if (result.status === "posted") setMessage(t("task.commentPosted", { label, key: result.issueKey }));
       else setError(t("task.commentStillFailed", { label, key: result.issueKey, reason: result.reason || "" }));
@@ -399,7 +399,7 @@ export default function ZyraTaskDetailPage() {
     setMessage(null);
     setError(null);
     try {
-      const result = await sendZyraFeedback(projectId, task.id, {
+      const result = await sendAsistenQaFeedback(projectId, task.id, {
         feedback: feedback.trim(),
         referenceNote: referenceNote.trim() || undefined,
         jiraIssueKeys: selectedJiraKeys,
@@ -427,7 +427,7 @@ export default function ZyraTaskDetailPage() {
     setMessage(null);
     setError(null);
     try {
-      const updated = await deleteZyraTaskDraft(projectId, task.id, index);
+      const updated = await deleteAsistenQaTaskDraft(projectId, task.id, index);
       setTask(updated);
       setSelectedDrafts((prev) => prev.filter((item) => item !== index).map((item) => item > index ? item - 1 : item));
       setMessage(t("task.draftDeleted"));
@@ -447,7 +447,7 @@ export default function ZyraTaskDetailPage() {
       let updated = task;
       const indexes = [...selectedDrafts].sort((a, b) => b - a);
       for (const index of indexes) {
-        updated = await deleteZyraTaskDraft(projectId, task.id, index);
+        updated = await deleteAsistenQaTaskDraft(projectId, task.id, index);
       }
       setTask(updated);
       setSelectedDrafts([]);
@@ -474,7 +474,7 @@ export default function ZyraTaskDetailPage() {
         const suite = await createSuite(projectId, { name: newSuiteName.trim() });
         suiteId = suite.id;
       }
-      const result = await saveZyraTask(projectId, task.id, {
+      const result = await saveAsistenQaTask(projectId, task.id, {
         selectedDraftIndexes: indexes,
         suiteId: suiteId || undefined,
       });
@@ -495,7 +495,7 @@ export default function ZyraTaskDetailPage() {
     setMessage(null);
     setError(null);
     try {
-      const updated = await closeZyraTask(projectId, task.id);
+      const updated = await closeAsistenQaTask(projectId, task.id);
       setTask(updated);
       setSelectedDrafts([]);
       setMessage(t("task.closed"));
@@ -567,7 +567,7 @@ export default function ZyraTaskDetailPage() {
           title={t("task.pageTitle")}
           subtitle={t("task.subtitle")}
           breadcrumb={taskBreadcrumb}
-          actions={<Link href={`/projects/${projectId}/agents/tasks`} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-secondary)]">{t("task.backToBoard")}</Link>}
+          actions={<Link href={`/projects/${projectId}/agents/tasks`} className="inline-flex h-9 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]">{t("task.backToBoard")}</Link>}
         />
       }
     >
@@ -592,9 +592,9 @@ export default function ZyraTaskDetailPage() {
                 date: formatDateTime(task.updatedAt, t.locale),
               })}
             </p>
-            {zyraTaskTicketKeys(task).length > 0 && (
+            {asistenQaTaskTicketKeys(task).length > 0 && (
               <div className="mt-3 flex flex-wrap gap-2">
-                {zyraTaskTicketKeys(task).map((key) => (
+                {asistenQaTaskTicketKeys(task).map((key) => (
                   <span key={key} className="rounded-full bg-[var(--brand-soft)] px-2.5 py-1 text-xs font-medium text-[var(--accent-light)]">
                     {key}
                   </span>

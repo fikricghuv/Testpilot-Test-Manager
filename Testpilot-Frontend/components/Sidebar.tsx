@@ -85,7 +85,7 @@ const projectNavSections: Array<{ section: string; items: NavItemConfig[] }> = [
         children: [
           { href: "agents/tasks", label: "Tasks", icon: "clipboard" },
           { href: "agents", label: "Agent list", icon: "settings" },
-          { href: "agents/zyra/settings", label: "Asisten QA settings", icon: "key" },
+          { href: "agents/asistenqa/settings", label: "Asisten QA settings", icon: "key" },
         ],
       },
       { href: "knowledge-base", label: "Knowledge base", icon: "book" },
@@ -248,9 +248,9 @@ function SidebarContent() {
       >
         <Link href="/projects" className="flex shrink-0 items-center justify-center" aria-label="RuangQA">
           {isCollapsed ? (
-            <BrandLogo decorative className="w-7" />
+            <BrandLogo decorative className="w-8" />
           ) : (
-            <BrandLogo className="h-8" />
+            <BrandLogo className="h-9" />
           )}
         </Link>
         {!isCollapsed && (

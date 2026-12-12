@@ -21,7 +21,7 @@ import {
   IconWand,
   IconX,
 } from "@tabler/icons-react";
-import { getZyraAgent, type ZyraAgentState, type ZyraCapabilities, type ZyraTask } from "@/lib/api";
+import { getZyraAgent, type ZyraAgentState, type ZyraCapabilities, type AsistenQaTask } from "@/lib/api";
 import { Modal, PageLoader, StatusChip } from "@/components/ui";
 import { ListWorkspaceLayout, PageHeader, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -44,6 +44,9 @@ const CAPABILITY_META: Record<keyof ZyraCapabilities, { icon: ChipIcon; label: s
   bugOperations: { icon: IconBug, label: "Bug operations" },
   automationOperations: { icon: IconWand, label: "Playwright automation" },
   performanceOperations: { icon: IconPlayerPlay, label: "k6 performance" },
+  manualRequirements: { icon: IconListCheck, label: "Manual requirements" },
+  qaAssessment: { icon: IconDatabase, label: "QA Assessment" },
+  releaseReadiness: { icon: IconListCheck, label: "Release & docs" },
 };
 
 const futureAgents: Array<{
@@ -96,7 +99,7 @@ function formatLastUsedDate(iso: string): string | null {
  * 33 cases were all made through the chat reported "0 tests generated". The backend now counts the
  * `zyra_created` audit action, which both modes write.
  */
-function deriveZyraStats(tasks: ZyraTask[], testcasesCreated: number) {
+function deriveZyraStats(tasks: AsistenQaTask[], testcasesCreated: number) {
   const testsGenerated = testcasesCreated;
   const activeTasks = tasks.filter((t) => ACTIVE_TASK_STATUSES.has(t.taskStatus)).length;
   return { testsGenerated, activeTasks };
@@ -395,7 +398,7 @@ export default function AgentsPage() {
           <div className="space-y-2 p-5">
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--muted-soft)]">Open in</p>
             <Link
-              href={`/projects/${projectId}/agents/zyra`}
+              href={`/projects/${projectId}/agents/asistenqa`}
               className="group flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-4 py-3 transition hover:border-[var(--brand-primary)]"
             >
               <div className="flex items-center gap-3">
@@ -421,7 +424,7 @@ export default function AgentsPage() {
               <IconArrowRight size={16} stroke={1.75} className="text-[var(--muted-soft)] transition-colors group-hover:text-[var(--accent-light)]" />
             </Link>
             <Link
-              href={`/projects/${projectId}/agents/zyra/settings`}
+              href={`/projects/${projectId}/agents/asistenqa/settings`}
               className="group flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-4 py-3 transition hover:border-[var(--brand-primary)]"
             >
               <div className="flex items-center gap-3">

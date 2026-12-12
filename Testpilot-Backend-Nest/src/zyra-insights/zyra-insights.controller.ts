@@ -6,7 +6,7 @@ import { ZyraInsightsService } from "./zyra-insights.service";
 export class ZyraInsightsController {
   constructor(private readonly zyraInsights: ZyraInsightsService) {}
 
-  @Post("/api/projects/:projectId/agents/zyra/triage-failure")
+  @Post("/api/projects/:projectId/agents/asistenqa/triage-failure")
   triageFailure(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -15,7 +15,7 @@ export class ZyraInsightsController {
     return this.zyraInsights.triageFailure(req.userId, projectId, body || {});
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/analyze-performance")
+  @Post("/api/projects/:projectId/agents/asistenqa/analyze-performance")
   analyzePerformance(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -28,7 +28,7 @@ export class ZyraInsightsController {
     );
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/generate-test-data")
+  @Post("/api/projects/:projectId/agents/asistenqa/generate-test-data")
   generateTestData(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -37,7 +37,7 @@ export class ZyraInsightsController {
     return this.zyraInsights.generateTestData(req.userId, projectId, body || {});
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/generate-automation")
+  @Post("/api/projects/:projectId/agents/asistenqa/generate-automation")
   generateAutomation(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,

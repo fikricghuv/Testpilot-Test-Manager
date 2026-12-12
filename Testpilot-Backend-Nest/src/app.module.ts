@@ -26,7 +26,6 @@ import { ScriptRunnerModule } from "./script-runner/script-runner.module";
 import { AutomationAgentsModule } from "./automation-agents/automation-agents.module";
 import { PerformanceTestsModule } from "./performance-tests/performance-tests.module";
 import { DataValidationModule } from "./data-validation/data-validation.module";
-// NYRA (App Exploration Agent) disabled — module unmounted from active routes.
 import { ZyraArchiveSweepModule } from "./zyra-archive-sweep/zyra-archive-sweep.module";
 import { ZyraInsightsModule } from "./zyra-insights/zyra-insights.module";
 import { DueDateSweepModule } from "./due-date-sweep/due-date-sweep.module";
@@ -63,7 +62,6 @@ import { AiEvalModule } from "./ai-eval/ai-eval.module";
     AutomationAgentsModule,
     PerformanceTestsModule,
     DataValidationModule,
-    // NyraModule disabled
     ZyraInsightsModule,
     AiEvalModule
   ],

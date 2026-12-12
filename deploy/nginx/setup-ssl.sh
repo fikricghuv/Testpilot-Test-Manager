@@ -85,6 +85,9 @@ server {
     ssl_session_cache   shared:SSL:10m;
     ssl_session_timeout 10m;
 
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+
     # Knowledge base / attachment uploads allow files up to 100MB each, batched up to 10
     # per request (see MAX_UPLOAD_SIZE and KB_UPLOAD_BATCH_SIZE) — cap comfortably above
     # that worst case (10 x 100MB) rather than the per-file limit.

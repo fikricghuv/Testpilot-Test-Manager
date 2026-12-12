@@ -96,6 +96,10 @@ async function bootstrap() {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Permitted-Cross-Domain-Policies", "none");
+    // Default API responses are never framed or executed as documents; inline file previews in
+    // file-delivery.ts override these as needed.
+    res.setHeader("X-Frame-Options", "DENY");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
     const forwardedProto = req.header("x-forwarded-proto");
     const secure = req.secure || forwardedProto?.trim().toLowerCase() === "https";
     if (secure) {

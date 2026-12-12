@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { IconClipboardCheck, IconExternalLink, IconSettings, IconSparkles, IconX } from "@tabler/icons-react";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { Select } from "@/components/ui";
-import { ZyraWorkspace } from "@/components/agents/ZyraWorkspace";
+import { AsistenQaWorkspace } from "@/components/agents/AsistenQaWorkspace";
 
 export function ZyraCopilotDrawer({
   open,
@@ -100,7 +100,7 @@ export function ZyraCopilotDrawer({
                   <span className="hidden sm:inline">Tasks</span>
                 </Link>
                 <Link
-                  href={`/projects/${activeProjectId}/agents/zyra/settings`}
+                  href={`/projects/${activeProjectId}/agents/asistenqa/settings`}
                   onClick={onClose}
                   title="Asisten QA settings"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
@@ -108,7 +108,7 @@ export function ZyraCopilotDrawer({
                   <IconSettings size={14} stroke={1.75} />
                 </Link>
                 <Link
-                  href={`/projects/${activeProjectId}/agents/zyra`}
+                  href={`/projects/${activeProjectId}/agents/asistenqa`}
                   onClick={onClose}
                   title="Open full workspace"
                   className="inline-flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
@@ -129,7 +129,7 @@ export function ZyraCopilotDrawer({
         </div>
 
         {activeProjectId ? (
-          <ZyraWorkspace
+          <AsistenQaWorkspace
             key={activeProjectId}
             projectId={activeProjectId}
             projectName={activeProject?.name ?? ""}

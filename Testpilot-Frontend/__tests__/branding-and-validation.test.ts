@@ -18,6 +18,7 @@ describe("Branding configuration", () => {
     assert.equal(isBuiltInLogo(null), true);
     assert.equal(isBuiltInLogo(undefined), true);
     assert.equal(isBuiltInLogo(DEFAULT_LOGO_URL), true);
+    assert.equal(isBuiltInLogo("/brand/ruangqa-logo-dark-mode.svg"), true);
     assert.equal(isBuiltInLogo("/brand/testpilot-logo-dark.svg"), true);
     assert.equal(isBuiltInLogo("https://cdn.example.com/custom-logo.png"), false);
   });

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useParams } from "@/lib/routeParams";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   IconChevronDown,
@@ -14,6 +14,7 @@ import {
   IconArchive,
   IconFolderOff,
   IconFolders,
+  IconGripVertical,
   IconLayoutGrid,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
@@ -33,6 +34,7 @@ import {
   createSuite,
   updateSuite,
   deleteSuite,
+  reorderSuites,
   getTestCase,
   createTestCase,
   updateTestCase,
@@ -527,6 +529,54 @@ export default function TestCasesPage() {
 
   const [deleteSuiteId, setDeleteSuiteId] = useState<string | null>(null);
   const [deleteSuiteSaving, setDeleteSuiteSaving] = useState(false);
+  const [draggingSuiteId, setDraggingSuiteId] = useState<string | null>(null);
+  const [dragOverSuiteId, setDragOverSuiteId] = useState<string | null>(null);
+  const dragSnapshotRef = useRef<SuiteNode[] | null>(null);
+  const didDropSuiteRef = useRef(false);
+  const suiteRowRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const prevSuiteTopsRef = useRef<Map<string, number>>(new Map());
+
+  const setSuiteRowRef = useCallback(
+    (id: string) => (el: HTMLElement | null) => {
+      if (el) suiteRowRefs.current.set(id, el);
+      else suiteRowRefs.current.delete(id);
+    },
+    [],
+  );
+
+  function captureSuitePositions() {
+    const tops = new Map<string, number>();
+    for (const [id, el] of suiteRowRefs.current) {
+      tops.set(id, el.getBoundingClientRect().top);
+    }
+    prevSuiteTopsRef.current = tops;
+  }
+
+  useLayoutEffect(() => {
+    const prevTops = prevSuiteTopsRef.current;
+    if (prevTops.size === 0) return;
+    prevSuiteTopsRef.current = new Map();
+
+    const reducedMotion =
+      typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reducedMotion) return;
+
+    for (const [id, el] of suiteRowRefs.current) {
+      const prevTop = prevTops.get(id);
+      if (prevTop === undefined) continue;
+      const nextTop = el.getBoundingClientRect().top;
+      const deltaY = prevTop - nextTop;
+      if (Math.abs(deltaY) < 1) continue;
+
+      el.style.transition = "none";
+      el.style.transform = `translateY(${deltaY}px)`;
+      void el.getBoundingClientRect();
+      requestAnimationFrame(() => {
+        el.style.transition = "transform 220ms cubic-bezier(0.23, 1, 0.32, 1)";
+        el.style.transform = "translateY(0)";
+      });
+    }
+  }, [suites]);
 
   const [isRenameSuiteModalOpen, setIsRenameSuiteModalOpen] = useState(false);
   const [renameSuiteId, setRenameSuiteId] = useState<string | null>(null);
@@ -1501,6 +1551,93 @@ export default function TestCasesPage() {
     }
   }
 
+  function handleSuiteDragStart(e: React.DragEvent, suite: SuiteNode) {
+    didDropSuiteRef.current = false;
+    dragSnapshotRef.current = suites;
+    setDraggingSuiteId(suite.id);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", suite.id);
+  }
+
+  function handleSuiteDragOver(e: React.DragEvent, targetSuite: SuiteNode) {
+    if (!draggingSuiteId) return;
+    const draggedSuite = suites.find((s) => s.id === draggingSuiteId);
+    if (!draggedSuite) return;
+    const parentKey = targetSuite.parentId ?? null;
+    if ((draggedSuite.parentId ?? null) !== parentKey) return;
+
+    // Must call preventDefault() on every same-level sibling — including the dragged row itself
+    // once it swaps into the cursor's slot — otherwise the browser cancels drop and dragEnd rolls back.
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+
+    if (draggingSuiteId === targetSuite.id) return;
+    if (dragOverSuiteId !== targetSuite.id) {
+      setDragOverSuiteId(targetSuite.id);
+    }
+
+    const siblings = sortSuites(suites.filter((s) => (s.parentId ?? null) === parentKey));
+    const fromIdx = siblings.findIndex((s) => s.id === draggingSuiteId);
+    const toIdx = siblings.findIndex((s) => s.id === targetSuite.id);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const offsetY = e.clientY - rect.top;
+    if (fromIdx < toIdx && offsetY < rect.height * 0.35) return;
+    if (fromIdx > toIdx && offsetY > rect.height * 0.65) return;
+
+    const reordered = [...siblings];
+    const [moved] = reordered.splice(fromIdx, 1);
+    reordered.splice(toIdx, 0, moved);
+    const positionById = new Map(reordered.map((s, idx) => [s.id, idx]));
+
+    captureSuitePositions();
+    setSuites((prev) =>
+      prev.map((s) => (positionById.has(s.id) ? { ...s, position: positionById.get(s.id)! } : s)),
+    );
+  }
+
+  async function handleSuiteDrop(e: React.DragEvent, targetSuite: SuiteNode) {
+    e.preventDefault();
+    if (!draggingSuiteId) return;
+    const draggedSuite = suites.find((s) => s.id === draggingSuiteId);
+    const parentKey = targetSuite.parentId ?? null;
+    if (!draggedSuite || (draggedSuite.parentId ?? null) !== parentKey) {
+      setDraggingSuiteId(null);
+      setDragOverSuiteId(null);
+      return;
+    }
+
+    didDropSuiteRef.current = true;
+    const orderedIds = sortSuites(suites.filter((s) => (s.parentId ?? null) === parentKey)).map((s) => s.id);
+    const snapshot = dragSnapshotRef.current;
+
+    setDraggingSuiteId(null);
+    setDragOverSuiteId(null);
+    dragSnapshotRef.current = null;
+    applyTestCasesPatch({ suites });
+
+    try {
+      await reorderSuites(projectId, orderedIds);
+    } catch (err) {
+      console.error("Failed to reorder suites:", err);
+      if (snapshot) {
+        captureSuitePositions();
+        applyTestCasesPatch({ suites: snapshot });
+      }
+    }
+  }
+
+  function handleSuiteDragEnd() {
+    if (!didDropSuiteRef.current && dragSnapshotRef.current) {
+      captureSuitePositions();
+      setSuites(dragSnapshotRef.current);
+    }
+    dragSnapshotRef.current = null;
+    setDraggingSuiteId(null);
+    setDragOverSuiteId(null);
+  }
+
   async function handleDeleteSuiteConfirm(mode: "deleteTestcases" | "moveToDefault") {
     if (!deleteSuiteId || deleteSuiteSaving) return;
     setDeleteSuiteSaving(true);
@@ -1788,7 +1925,7 @@ export default function TestCasesPage() {
               <button
                 type="button"
                 onClick={() => setIsImportModalOpen(true)}
-                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"
+                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
               >
                 <IconDownload size={13} stroke={1.75} />
                 Import
@@ -1797,7 +1934,7 @@ export default function TestCasesPage() {
                 <button
                   type="button"
                   onClick={() => setIsImportExportMenuOpen((v) => !v)}
-                  className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"
+                  className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
                 >
                   <IconUpload size={13} stroke={1.75} />
                   Export
@@ -1986,13 +2123,36 @@ export default function TestCasesPage() {
                       // Server-computed: itself + every descendant, at any depth (not just this
                       // suite's direct children) — see SuiteNode.recursiveTestCaseCount.
                       const rollupCount = suite.recursiveTestCaseCount;
+                      const isDragging = draggingSuiteId === suite.id;
+                      const isDragOver = dragOverSuiteId === suite.id && !isDragging;
                       return (
-                        <div key={suite.id} className="mb-0.5">
+                        <div
+                          key={suite.id}
+                          ref={setSuiteRowRef(suite.id)}
+                          draggable
+                          onDragStart={(e) => handleSuiteDragStart(e, suite)}
+                          onDragOver={(e) => handleSuiteDragOver(e, suite)}
+                          onDrop={(e) => void handleSuiteDrop(e, suite)}
+                          onDragEnd={handleSuiteDragEnd}
+                          className={`mb-0.5 rounded-[6px] transition-opacity duration-150 ease-out ${
+                            isDragging ? "opacity-45" : ""
+                          }`}
+                        >
                           <div
-                            className={`group flex h-8 items-center gap-1 rounded-[6px] pl-1 pr-1 transition-colors ${
-                              isActive ? "bg-[var(--brand-soft)]" : "hover:bg-[var(--surface-secondary)]"
-                            }`}
+                            className={`group flex h-8 items-center gap-1 rounded-[6px] pl-0.5 pr-1 transition-[background-color,transform] duration-150 ease-out ${
+                              isActive
+                                ? "bg-[var(--brand-soft)]"
+                                : isDragOver
+                                  ? "bg-[var(--surface-secondary)] ring-1 ring-[var(--accent-light)]/40"
+                                  : "hover:bg-[var(--surface-secondary)]"
+                            } ${isDragging ? "scale-[0.98]" : ""}`}
                           >
+                            <span
+                              title="Drag to reorder"
+                              className="flex h-5 w-3.5 shrink-0 cursor-grab items-center justify-center text-[var(--muted)] opacity-30 transition-opacity duration-150 group-hover:opacity-80 active:cursor-grabbing"
+                            >
+                              <IconGripVertical size={12} stroke={1.75} />
+                            </span>
                             {hasChildren ? (
                               <button
                                 type="button"
@@ -2075,13 +2235,31 @@ export default function TestCasesPage() {
                             <div className="relative ml-[19px] mt-0.5 border-l border-[var(--border)] pl-2">
                               {children.map((child) => {
                                 const childActive = activeSuiteId === child.id;
+                                const childDragging = draggingSuiteId === child.id;
+                                const childDragOver = dragOverSuiteId === child.id && !childDragging;
                                 return (
                                   <div
                                     key={child.id}
-                                    className={`group flex h-[30px] items-center gap-1.5 rounded-[6px] px-1.5 transition-colors ${
-                                      childActive ? "bg-[var(--brand-soft)]" : "hover:bg-[var(--surface-secondary)]"
-                                    }`}
+                                    ref={setSuiteRowRef(child.id)}
+                                    draggable
+                                    onDragStart={(e) => handleSuiteDragStart(e, child)}
+                                    onDragOver={(e) => handleSuiteDragOver(e, child)}
+                                    onDrop={(e) => void handleSuiteDrop(e, child)}
+                                    onDragEnd={handleSuiteDragEnd}
+                                    className={`group flex h-[30px] items-center gap-1.5 rounded-[6px] px-1 transition-[background-color,opacity,transform] duration-150 ease-out ${
+                                      childActive
+                                        ? "bg-[var(--brand-soft)]"
+                                        : childDragOver
+                                          ? "bg-[var(--surface-secondary)] ring-1 ring-[var(--accent-light)]/40"
+                                          : "hover:bg-[var(--surface-secondary)]"
+                                    } ${childDragging ? "scale-[0.98] opacity-45" : ""}`}
                                   >
+                                    <span
+                                      title="Drag to reorder"
+                                      className="flex h-4 w-3 shrink-0 cursor-grab items-center justify-center text-[var(--muted)] opacity-30 transition-opacity duration-150 group-hover:opacity-80 active:cursor-grabbing"
+                                    >
+                                      <IconGripVertical size={11} stroke={1.75} />
+                                    </span>
                                     <IconFileText
                                       size={13}
                                       stroke={1.75}
@@ -2377,7 +2555,7 @@ export default function TestCasesPage() {
                       <button
                         type="button"
                         onClick={clearSuiteFilters}
-                        className="flex h-[30px] shrink-0 items-center rounded-[6px] border border-[var(--ink-200)] px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"
+                        className="flex h-[30px] shrink-0 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
                       >
                         Clear all
                       </button>

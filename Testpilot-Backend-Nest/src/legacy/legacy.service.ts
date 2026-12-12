@@ -3863,6 +3863,10 @@ export class LegacyService implements OnModuleInit {
       jira: Array<{ key: string; summary: string }>;
       existingTestcases: Array<{ externalId?: unknown; title?: unknown }>;
       bugs: Array<{ id?: unknown; title?: unknown }>;
+      manualRequirements?: Array<{ key: string; title: string }>;
+      qaAssessment?: boolean;
+      recentCycles?: Array<{ key: string; title: string }>;
+      releaseChecklist?: boolean;
     }
   ): void {
     if (!onStage) return;
@@ -3871,6 +3875,42 @@ export class LegacyService implements OnModuleInit {
     onStage("context:jira", { items: gathered.jira.map((j) => ({ key: j.key, summary: j.summary })), count: gathered.jira.length });
     onStage("context:testcases", { items: gathered.existingTestcases.map((tc) => ({ externalId: tc.externalId, title: tc.title })), count: gathered.existingTestcases.length });
     onStage("context:bugs", LegacyService.zyraGatedBacklogMeta(capabilities.knowledgeBase, gathered.bugs.map((b) => ({ id: b.id, title: b.title })), kbOff));
+    if (gathered.manualRequirements !== undefined) {
+      onStage(
+        "context:requirements",
+        LegacyService.zyraGatedBacklogMeta(
+          capabilities.manualRequirements,
+          gathered.manualRequirements.map((r) => ({ key: r.key, title: r.title })),
+          "Manual requirements access is off for this project"
+        )
+      );
+    }
+    if (gathered.qaAssessment !== undefined) {
+      onStage(
+        "context:qa_assessment",
+        LegacyService.zyraGatedBacklogMeta(
+          capabilities.qaAssessment,
+          gathered.qaAssessment ? [{ key: "QA", title: "QA Assessment loaded" }] : [],
+          "QA Assessment access is off for this project"
+        )
+      );
+    }
+    if (gathered.recentCycles !== undefined) {
+      onStage("context:cycles", {
+        items: gathered.recentCycles.map((c) => ({ key: c.key, title: c.title })),
+        count: gathered.recentCycles.length
+      });
+    }
+    if (gathered.releaseChecklist !== undefined) {
+      onStage(
+        "context:release",
+        LegacyService.zyraGatedBacklogMeta(
+          capabilities.releaseReadiness,
+          gathered.releaseChecklist ? [{ key: "REL", title: "Release readiness & document checklist loaded" }] : [],
+          "Release readiness & document checklist access is off for this project"
+        )
+      );
+    }
   }
 
   /** How many drafts a generation call actually returned — read off its create operations. */
@@ -4123,7 +4163,10 @@ export class LegacyService implements OnModuleInit {
       performanceTestsRes,
       recentFailedExecutionsRes,
       automationScriptsRes,
-      projectQualityRes
+      projectQualityRes,
+      manualRequirementsContext,
+      qaAssessmentContext,
+      releaseChecklistContext
     ] = await Promise.all([
       this.db.query(
         `SELECT c.id, c.name, c.environment, c.status,
@@ -4226,7 +4269,10 @@ export class LegacyService implements OnModuleInit {
          JOIN cycles c ON c.id = ci.cycle_id
          WHERE c.project_id = $1 AND c.deleted_at IS NULL AND e.deleted_at IS NULL`,
         [projectId]
-      ).catch(() => ({ rows: [] as Body[] }))
+      ).catch(() => ({ rows: [] as Body[] })),
+      capabilities.manualRequirements ? this.manualRequirementsSnapshot(projectId, message) : Promise.resolve(""),
+      capabilities.qaAssessment ? this.qaAssessmentSnapshot(projectId, message) : Promise.resolve(""),
+      capabilities.releaseReadiness ? this.releaseAndChecklistSnapshot(projectId, message) : Promise.resolve("")
     ]);
     const defaultAutomationUrl = automationAuthRes.rows[0]?.login_url ? String(automationAuthRes.rows[0].login_url) : null;
     const selectedCasesSummary = selectedCasesRes.rows.length
@@ -4237,34 +4283,50 @@ export class LegacyService implements OnModuleInit {
         )
         .join("\n")
       : "No test cases explicitly selected in chat.";
+    const wantsCycles = LegacyService.wantsCycleSummary(message);
+    const wantsBugs = LegacyService.wantsBugContext(message);
+    const wantsAutomation = Boolean(selectedTestcaseIds?.length) || LegacyService.wantsAutomationContext(message);
+    const wantsPerf = LegacyService.wantsPerformanceContext(message);
     const existingRunsSummary = existingRunsRes.rows.length
-      ? existingRunsRes.rows.map((r) => {
-          const total = Number(r.total_executions ?? 0);
-          const stats = total > 0
-            ? `, passed: ${r.passed_count ?? 0}, failed: ${r.failed_count ?? 0}, blocked: ${r.blocked_count ?? 0}, untested: ${r.untested_count ?? 0}`
-            : "";
-          return `${r.name} (id: ${r.id}, status: ${r.status || "planned"}${r.environment ? `, env: ${r.environment}` : ""}${stats})`;
-        }).join("\n")
+      ? wantsCycles
+        ? existingRunsRes.rows.slice(0, 10).map((r) => {
+            const total = Number(r.total_executions ?? 0);
+            const stats = total > 0
+              ? `, P:${r.passed_count ?? 0} F:${r.failed_count ?? 0} B:${r.blocked_count ?? 0} U:${r.untested_count ?? 0}`
+              : "";
+            return `${r.name} (id: ${r.id}, ${r.status || "planned"}${r.environment ? `, ${r.environment}` : ""}${stats})`;
+          }).join("\n")
+        : `${existingRunsRes.rows.length} test run(s) in project (ask about runs/cycles for details).`
       : "No existing test runs.";
+    const recentCyclesContext = wantsCycles
+      ? existingRunsRes.rows.slice(0, 5).map((r) => {
+          const total = Number(r.total_executions ?? 0);
+          return `${r.name} | ${r.status || "planned"} | P:${r.passed_count ?? 0} F:${r.failed_count ?? 0} B:${r.blocked_count ?? 0} U:${r.untested_count ?? 0}${total > 0 ? ` (${total} exec)` : ""}`;
+        }).join("\n").slice(0, 600)
+      : "";
     const recentFailedExecutionsSummary = recentFailedExecutionsRes.rows.length
-      ? recentFailedExecutionsRes.rows
-        .map((f) => {
-          const when = f.executed_at ? new Date(String(f.executed_at)).toISOString() : "—";
-          const reason = String(f.error_message || f.actual_result || "").trim().slice(0, 140);
-          return `${f.external_id || f.title} (${f.cycle_name}, executedAt: ${when})${reason ? ` — ${reason}` : ""}`;
-        })
-        .join("\n")
+      ? wantsCycles || wantsBugs
+        ? recentFailedExecutionsRes.rows
+          .map((f) => {
+            const when = f.executed_at ? new Date(String(f.executed_at)).toISOString() : "—";
+            const reason = String(f.error_message || f.actual_result || "").trim().slice(0, 140);
+            return `${f.external_id || f.title} (${f.cycle_name}, executedAt: ${when})${reason ? ` — ${reason}` : ""}`;
+          })
+          .join("\n")
+        : `${recentFailedExecutionsRes.rows.length} recent failed execution(s) (ask about runs/failures for details).`
       : "No recent failed executions.";
     const automationScriptsSummary = automationScriptsRes.rows.length
-      ? automationScriptsRes.rows
-        .map((s) => {
-          const ranAt = s.ran_at ? new Date(String(s.ran_at)).toISOString() : "—";
-          const runPart = s.last_run_status
-            ? `lastRun: ${s.last_run_status} (${s.duration_ms ?? "—"}ms, ranAt: ${ranAt}${s.failure_title ? `, failure: ${s.failure_title}` : ""})`
-            : "lastRun: never run";
-          return `${s.external_id || s.testcase_id} | ${s.title} | scriptStatus: ${s.script_status || "draft"} | ${runPart}`;
-        })
-        .join("\n")
+      ? wantsAutomation
+        ? automationScriptsRes.rows
+          .map((s) => {
+            const ranAt = s.ran_at ? new Date(String(s.ran_at)).toISOString() : "—";
+            const runPart = s.last_run_status
+              ? `lastRun: ${s.last_run_status} (${s.duration_ms ?? "—"}ms, ranAt: ${ranAt}${s.failure_title ? `, failure: ${s.failure_title}` : ""})`
+              : "lastRun: never run";
+            return `${s.external_id || s.testcase_id} | ${s.title} | scriptStatus: ${s.script_status || "draft"} | ${runPart}`;
+          })
+          .join("\n")
+        : `${automationScriptsRes.rows.length} Playwright script(s) saved (ask about automation/scripts for details).`
       : "No Playwright automation scripts saved yet.";
     const qRow = projectQualityRes.rows[0];
     const qTotal = Number(qRow?.total_executions ?? 0);
@@ -4274,20 +4336,25 @@ export class LegacyService implements OnModuleInit {
       ? `Total executions: ${qTotal} (Passed: ${qRow.passed ?? 0}, Failed: ${qRow.failed ?? 0}, Blocked: ${qRow.blocked ?? 0}, Untested: ${qRow.untested ?? 0}) | Executed Pass Rate: ${passRatePct}%.`
       : "No execution metrics recorded yet.";
     const existingBugsSummary = existingBugsRes.rows.length
-      ? existingBugsRes.rows.map((b) => `${b.external_id || b.id} | ${b.title} | status: ${b.status || "open"} | severity: ${b.severity || "medium"} | priority: ${b.priority || "medium"}`).join("\n")
+      ? wantsBugs
+        ? existingBugsRes.rows.map((b) => `${b.external_id || b.id} | ${b.title} | ${b.status || "open"} | ${b.severity || "medium"} | ${b.priority || "medium"}`).join("\n")
+        : `${existingBugsRes.rows.length} bug(s) in project (ask about bugs/defects for details).`
       : "No existing bugs.";
     const performanceTestsSummary = performanceTestsRes.rows.length
-      ? performanceTestsRes.rows
-        .map((p) => {
-          if (!p.run_id) {
-            return `${p.name} (id: ${p.id}, mode: ${p.mode}) | latestRun: none`;
-          }
-          const errPct = p.error_rate !== null && p.error_rate !== undefined ? `${(Number(p.error_rate) * 100).toFixed(2)}%` : "—";
-          const ranAt = p.ran_at ? new Date(String(p.ran_at)).toISOString() : "—";
-          return `${p.name} (id: ${p.id}, mode: ${p.mode}) | latestRun ${p.run_id} (ranAt: ${ranAt}): status=${p.run_status}, vus=${p.vus ?? "—"}, duration=${p.duration_sec ?? "—"}s, totalRequests=${p.total_requests ?? "—"}, rps=${p.rps ?? "—"}, avg=${p.avg_ms ?? "—"}ms, p95=${p.p95_ms ?? "—"}ms, errorRate=${errPct}, thresholdsPassed=${p.thresholds_passed ?? "—"}${p.error_message ? `, error="${String(p.error_message).slice(0, 120)}"` : ""}`;
-        })
-        .join("\n")
+      ? wantsPerf
+        ? performanceTestsRes.rows
+          .map((p) => {
+            if (!p.run_id) {
+              return `${p.name} (id: ${p.id}, mode: ${p.mode}) | latestRun: none`;
+            }
+            const errPct = p.error_rate !== null && p.error_rate !== undefined ? `${(Number(p.error_rate) * 100).toFixed(2)}%` : "—";
+            const ranAt = p.ran_at ? new Date(String(p.ran_at)).toISOString() : "—";
+            return `${p.name} (id: ${p.id}, mode: ${p.mode}) | latestRun ${p.run_id} (ranAt: ${ranAt}): status=${p.run_status}, vus=${p.vus ?? "—"}, duration=${p.duration_sec ?? "—"}s, totalRequests=${p.total_requests ?? "—"}, rps=${p.rps ?? "—"}, avg=${p.avg_ms ?? "—"}ms, p95=${p.p95_ms ?? "—"}ms, errorRate=${errPct}, thresholdsPassed=${p.thresholds_passed ?? "—"}${p.error_message ? `, error="${String(p.error_message).slice(0, 120)}"` : ""}`;
+          })
+          .join("\n")
+        : `${performanceTestsRes.rows.length} k6 performance test(s) saved (ask about performance/k6 for details).`
       : "No existing Grafana k6 performance tests.";
+    const { suites: _omitSuitesForCompactPrompt, ...compactProjectSnapshot } = projectSnapshot;
 
     const knowledgeForChat = kbEnabled ? knowledge : [];
     const bugsForChat = kbEnabled ? bugs : [];
@@ -4303,11 +4370,30 @@ export class LegacyService implements OnModuleInit {
     // Emitted before the AI-key check below, not after: the gathering above has already run either
     // way, and the degraded reply still answers from exactly this context.
     const knowledgeBacklogItems = LegacyService.dedupeZyraKnowledgeItems(knowledgeForChat);
+    const manualReqTraceItems = manualRequirementsContext
+      ? manualRequirementsContext
+          .split("\n")
+          .filter((line) => /^REQ-/i.test(line))
+          .map((line) => {
+            const [key = "REQ", title = ""] = line.split(" | ");
+            return { key: key.trim(), title: title.trim() };
+          })
+      : [];
+    const recentCycleTraceItems = recentCyclesContext
+      ? recentCyclesContext.split("\n").filter(Boolean).map((line) => {
+          const [name = "Run", status = ""] = line.split(" | ");
+          return { key: "RUN", title: `${name.trim()} (${status.trim()})` };
+        })
+      : [];
     LegacyService.emitZyraContextSteps(onStage, capabilities, {
       knowledge: knowledgeBacklogItems,
       jira: mentionedJira,
       existingTestcases,
-      bugs: bugsForChat
+      bugs: bugsForChat,
+      ...(LegacyService.wantsManualRequirements(message) ? { manualRequirements: manualReqTraceItems } : {}),
+      ...(LegacyService.isTrivialZyraMessage(message) ? {} : { qaAssessment: Boolean(qaAssessmentContext) }),
+      ...(LegacyService.wantsCycleSummary(message) ? { recentCycles: recentCycleTraceItems } : {}),
+      ...(LegacyService.wantsReleaseOrChecklist(message) ? { releaseChecklist: Boolean(releaseChecklistContext) } : {})
     });
     const key = allocation.key;
     if (!key) {
@@ -4323,7 +4409,7 @@ export class LegacyService implements OnModuleInit {
     const context = [
       "You are Asisten QA, an expert test engineer and edge-case designer for this product.",
       "Your workflow is: understand the user's query, decide which project context is needed, choose exactly one supported action, then return a structured plan.",
-      `Enabled capabilities for this project — generation (author new testcases): ${capabilities.generation ? "ON" : "OFF"}; knowledge base access: ${capabilities.knowledgeBase ? "ON" : "OFF"}; testcase storage (create/update/archive/bulk): ${capabilities.testcaseStorage ? "ON" : "OFF"}; suite operations (create/move): ${capabilities.suiteOperations ? "ON" : "OFF"}; run operations (create/update/delete): ${capabilities.runOperations ? "ON" : "OFF"}; bug operations (create/update/delete): ${capabilities.bugOperations ? "ON" : "OFF"}; automation operations (generate/run Playwright scripts): ${capabilities.automationOperations ? "ON" : "OFF"}; performance operations (create/run/analyze Grafana k6 load tests): ${capabilities.performanceOperations ? "ON" : "OFF"}.`,
+      `Enabled capabilities for this project — generation (author new testcases): ${capabilities.generation ? "ON" : "OFF"}; knowledge base access: ${capabilities.knowledgeBase ? "ON" : "OFF"}; testcase storage (create/update/archive/bulk): ${capabilities.testcaseStorage ? "ON" : "OFF"}; suite operations (create/move): ${capabilities.suiteOperations ? "ON" : "OFF"}; run operations (create/update/delete): ${capabilities.runOperations ? "ON" : "OFF"}; bug operations (create/update/delete): ${capabilities.bugOperations ? "ON" : "OFF"}; automation operations (generate/run Playwright scripts): ${capabilities.automationOperations ? "ON" : "OFF"}; performance operations (create/run/analyze Grafana k6 load tests): ${capabilities.performanceOperations ? "ON" : "OFF"}; manual requirements access: ${capabilities.manualRequirements ? "ON" : "OFF"}; QA assessment access: ${capabilities.qaAssessment ? "ON" : "OFF"}; release readiness & doc checklist access: ${capabilities.releaseReadiness ? "ON" : "OFF"}.`,
       `Configured test case volume for this project: "${projectTestcaseRange}" (${this.testcaseRangeConfig(projectTestcaseRange).instruction}). This is the default when the user does not ask for a specific number — do not promise or propose a count that contradicts it, and do not report requestedCount unless the user actually named one.`,
       "Before proposing or authoring anything, ground yourself in the context below: the knowledge base (semantic retrieval plus any folder the user named), the Jira tickets, and the existing testcases. Coverage answers must be based on the existing testcases shown, never guessed; new testcases must fill gaps in that coverage rather than duplicate it. Say which sources you used in reasoningSummary.",
       "If the user asks for an action whose capability is OFF, do NOT emit those operations — choose action 'answer' and briefly say that capability is disabled in Asisten QA settings and how to enable it. Never silently substitute a different mutation (e.g. do not create testcases when storage or generation is OFF).",
@@ -4344,18 +4430,15 @@ export class LegacyService implements OnModuleInit {
       "- move_to_suite: move/assign EXISTING testcases into a suite when the user asks to move/assign/organize/group/put existing testcases into a suite. The target suite goes in operation.suiteName (it is created automatically if it does not already exist, so you do not need a separate create_suite op for the same suite). List the testcases to move in operation.externalIds (use the external IDs shown under 'Existing suites' / 'Existing testcases'), set operation.allExisting=true when the user means every existing testcase, or set operation.fromLastPlan=true when the user refers to 'all'/'the N cases' from a recent generation batch (see 'Most recently generated batch' below) — fromLastPlan is exact and does not depend on you correctly recalling every external ID from earlier in the conversation, so prefer it over externalIds whenever the user is clearly referring to a just-generated batch rather than naming specific unrelated testcases.",
       "- create_run / update_run / delete_run: create, update, or delete a test run (cycle) when the user asks to manage test runs. Put runId or runName in the operation, and put fields (name, description, environment, buildVersion, releaseName, startDate, dueDate, status) in operation.fields.",
       "- create_bug / update_bug / delete_bug: create, update, or delete a bug when the user asks to report, edit, triage, or delete a bug. Put bugId, bugExternalId (e.g. BUG-1), or bugTitle in the operation, and put fields (title, description, severity, priority, status, externalUrl, dueDate) in operation.fields.",
-      `- generate_script / run_script: generate (3-Agent Playwright generator/healer) or execute a Playwright TypeScript automation script for EXPLICITLY SELECTED or NAMED test case(s) ONLY. Put target test case IDs in operation.testcaseIds / operation.externalIds (or testcaseId / externalId). Optional: operation.targetUrl (if not supplied by user, use scriptTargetUrl or project automation loginUrl${defaultAutomationUrl ? `: ${defaultAutomationUrl}` : ""}; if no URL exists anywhere for generate_script, choose 'answer' and ask the user for the Target URL), operation.browser ('chromium'|'firefox'|'webkit'|'all' for run_script), operation.instructions. CRITICAL: NEVER emit generate_script or run_script without at least one explicit selected or named test case — if no test case is selected/named, choose 'answer' and ask the user to select test case(s) first.`,
-      "- create_performance_test / run_performance_test / analyze_performance_test: create, execute, or analyze a Grafana k6 performance/load test. For create_performance_test: put operation.performanceTestName (short descriptive title), operation.targetUrl (if missing and no URL is given, choose 'answer' and ask for the Target URL), and operation.fields with optional { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', vus: number, durationSec: number, loadProfile: 'fixed'|'ramping'|'constant-arrival-rate', targetRps: number, p95ThresholdMs: number, errorRateThresholdPct: number, abortOnFail: boolean, customMetrics: boolean, headers: {}, body: string }. If the user asks to create AND run in one message, emit create_performance_test followed by run_performance_test with the same performanceTestName. For run_performance_test or analyze_performance_test: set operation.performanceTestId or operation.performanceTestName.",
+      ...(wantsAutomation ? [`- generate_script / run_script: generate (3-Agent Playwright generator/healer) or execute a Playwright TypeScript automation script for EXPLICITLY SELECTED or NAMED test case(s) ONLY. Put target test case IDs in operation.testcaseIds / operation.externalIds (or testcaseId / externalId). Optional: operation.targetUrl (if not supplied by user, use scriptTargetUrl or project automation loginUrl${defaultAutomationUrl ? `: ${defaultAutomationUrl}` : ""}; if no URL exists anywhere for generate_script, choose 'answer' and ask the user for the Target URL), operation.browser ('chromium'|'firefox'|'webkit'|'all' for run_script), operation.instructions. CRITICAL: NEVER emit generate_script or run_script without at least one explicit selected or named test case — if no test case is selected/named, choose 'answer' and ask the user to select test case(s) first.`] : []),
+      ...(wantsPerf ? ["- create_performance_test / run_performance_test / analyze_performance_test: create, execute, or analyze a Grafana k6 performance/load test. For create_performance_test: put operation.performanceTestName (short descriptive title), operation.targetUrl (if missing and no URL is given, choose 'answer' and ask for the Target URL), and operation.fields with optional { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', vus: number, durationSec: number, loadProfile: 'fixed'|'ramping'|'constant-arrival-rate', targetRps: number, p95ThresholdMs: number, errorRateThresholdPct: number, abortOnFail: boolean, customMetrics: boolean, headers: {}, body: string }. If the user asks to create AND run in one message, emit create_performance_test followed by run_performance_test with the same performanceTestName. For run_performance_test or analyze_performance_test: set operation.performanceTestId or operation.performanceTestName."] : []),
       "Selected test cases in chat (always use these exact IDs/externalIds when the user refers to 'selected test cases', 'test case ini', or asks to generate/run Playwright automation):",
       selectedCasesSummary,
-      "Existing Grafana k6 performance tests & latest run metrics in this project (use these real numbers when the user asks to analyze, list, or run performance tests):",
-      performanceTestsSummary,
+      ...(wantsPerf ? ["Existing Grafana k6 performance tests & latest run metrics in this project:", performanceTestsSummary] : []),
       "Project execution quality overview (analytics):",
       projectQualitySummary,
-      "Recent failed test executions:",
-      recentFailedExecutionsSummary,
-      "Playwright automation scripts & latest run status:",
-      automationScriptsSummary,
+      ...(wantsCycles || wantsBugs ? ["Recent failed test executions:", recentFailedExecutionsSummary] : []),
+      ...(wantsAutomation ? ["Playwright automation scripts & latest run status:", automationScriptsSummary] : []),
       "CRITICAL: 'create'/'update'/'archive' operations are STAGED for review, not applied immediately — nothing is inserted, changed, or removed in the repository until the user separately reviews and saves the staged batch. Still emit the operation as soon as you are confident the user wants it — do not add an extra 'would you like me to save these?' round-trip of your own in the chat, the review step already exists downstream and is not yours to gate. But your WORDING must match reality: describe what you produce as DRAFTED/PROPOSED and staged for review — never as 'created', 'saved', 'updated', or 'archived' (all past tense, all claims about work this turn did not do), however many testcases your reply text lists. If the user wants testcases, choose 'create' now; otherwise do not enumerate any as if they existed.",
       `What you create is staged as a draft pending the user's review — it does not exist in the repository yet. Once saved it lands with status Draft, in the suite the request named, or in "${LegacyService.ZYRA_DRAFT_SUITE_NAME}" if it named none. So say where it WILL be filed once saved, never where it "is" — nothing you create this turn is openable or runnable until the user reviews and saves it.`,
       `"Save them" / "save them to <suite>" after you already emitted a create operation is a move, not a new create: emit move_to_suite with fromLastPlan=true and the target suiteName — fromLastPlan reaches BOTH a batch already saved to the repository AND a batch still only staged/drafted (re-pointing the unsaved ones at the new suite; they still need the user's own Save afterwards, so describe that as staged/drafted, never as saved or moved). Re-creating them would duplicate every case. The signal for "was anything drafted for this" is the transcript's PROPOSAL annotation on a create-routed turn, or the recent-batch counts below (saved + staged) — NOT whether that turn "saved" anything, since a staged create always shows saved nothing and still has real drafts to move. Only treat "save them" as a brand-new create when NEITHER signal shows anything: a plain answer turn that only described hypothetical cases in prose, with no tracked batch below.`,
@@ -4397,8 +4480,8 @@ export class LegacyService implements OnModuleInit {
         lastPendingDraftCount ? `${lastPendingDraftCount} testcase(s) drafted and staged for review but NOT saved yet — fromLastPlan can still re-target their suite now; say staged/drafted about these, never saved or moved, until the user actually saves them.` : ""
       ].filter(Boolean).join(" ") || "No tracked batch yet in this session — nothing has been generated here, so there is no batch to move or file.",
       "",
-      "Project snapshot:",
-      JSON.stringify(projectSnapshot),
+      "Project snapshot (suites listed above):",
+      JSON.stringify(compactProjectSnapshot),
       "",
       "Knowledge base:",
       capabilities.knowledgeBase
@@ -4421,6 +4504,9 @@ export class LegacyService implements OnModuleInit {
       "Related bugs from this project's bug tracker:",
       bugsForChat.map((b) => `${b.title} | ${b.status} | ${b.priority || "unset"}\n${b.description}`).join("\n\n") || "No related bugs found.",
       "",
+      ...(manualRequirementsContext ? ["Manual requirements (token-capped summary, top matches — reference REQ-* keys in drafted test case descriptions for traceability, and highlight uncovered requirements when auditing coverage):", manualRequirementsContext, ""] : []),
+      ...(qaAssessmentContext ? ["QA Assessment summary (handover / risk — prioritize high-risk impact areas):", qaAssessmentContext, ""] : []),
+      ...(releaseChecklistContext ? ["Release readiness & document checklist (token-capped summary — use a concise table for go/no-go checks):", releaseChecklistContext, ""] : []),
       "Recent chat (each assistant turn is annotated with what it actually wrote to the repository —",
       "trust the annotation over the wording of the reply, which may describe testcases that were never saved):",
       this.zyraTranscript(chronologicalHistory),
@@ -9621,6 +9707,164 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
   // from Jira), not read by Zyra at all before this. Modeled directly on relevantJiraSnapshot
   // below: same term-matching helper, same "relevance is required, not padded" principle — an
   // unrelated bug in the citation list is worse than no bug.
+  private static isTrivialZyraMessage(message: string): boolean {
+    const trimmed = message.trim().toLowerCase();
+    if (!trimmed) return true;
+    return /^(hi|hello|halo|hai|hey|pagi|siang|sore|malam|thanks|thank you|terima kasih|makasih|ok|oke|okay|yes|ya|no|tidak|sip|mantap)[!.?,\s]*$/i.test(trimmed);
+  }
+
+  private static wantsManualRequirements(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(req(?:uirement)?s?|req-[a-z0-9-]+|coverage|cakupan|modul|module|create|buat|buatkan|generate|bikin|audit|review|gap|missing|test\s*cases?)\b/i.test(message);
+  }
+
+  private static wantsCycleSummary(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(run|runs|cycle|cycles|fail(?:ed|ing|ure)?|gagal|pass(?:ed)?|lulus|blocked|regression|regresi|status|hasil|summary|ringkasan|laporan|report|release|rilis)\b/i.test(message);
+  }
+
+  private static wantsReleaseOrChecklist(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(release|rilis|ready|readiness|siap|checklist|dokumen|document|doc|sign[\s-]?off|go[\s-]?live|deploy)\b/i.test(message);
+  }
+
+  private static wantsBugContext(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(bug|bugs|defect|defects|issue|error|errors|crash|broken|rusak|gagal|fail(?:ed|ing|ure)?|triage|severity|bug-\d+)\b/i.test(message);
+  }
+
+  private static wantsAutomationContext(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(playwright|script|scripts|automasi|automation|generate_script|run_script|chromium|firefox|webkit|e2e|selector|locator)\b/i.test(message);
+  }
+
+  private static wantsPerformanceContext(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(k6|perf(?:ormance)?|load\s*test|stress\s*test|spike|soak|rps|p95|latency|vu|vus|throughput)\b/i.test(message);
+  }
+
+  private async manualRequirementsSnapshot(
+    projectId: string,
+    message: string,
+    charBudget = 1800,
+    limit = 8
+  ): Promise<string> {
+    if (!LegacyService.wantsManualRequirements(message)) return "";
+    const explicitKey = /REQ-(?:MANUAL-)?\d+/i.exec(message)?.[0] ?? null;
+    const terms = this.zyraSearchTerms(message);
+    let rows: Body[] = [];
+    if (explicitKey) {
+      const res = await this.db.query(
+        `SELECT mr.req_key, mr.title, mr.module, mr.priority, mr.status, mr.description,
+                (SELECT COUNT(*)::int FROM testcase_manual_requirements tmr WHERE tmr.requirement_id = mr.id) AS linked_count
+         FROM manual_requirements mr
+         WHERE mr.project_id = $1 AND mr.deleted_at IS NULL AND lower(mr.req_key) = lower($2)
+         LIMIT 1`,
+        [projectId, explicitKey]
+      ).catch(() => ({ rows: [] as Body[] }));
+      rows = res.rows;
+    }
+    if (!rows.length && terms.length) {
+      const res = await this.db.query(
+        `SELECT mr.req_key, mr.title, mr.module, mr.priority, mr.status, mr.description,
+                (SELECT COUNT(*)::int FROM testcase_manual_requirements tmr WHERE tmr.requirement_id = mr.id) AS linked_count
+         FROM manual_requirements mr
+         WHERE mr.project_id = $1 AND mr.deleted_at IS NULL
+           AND (lower(mr.req_key) LIKE ANY($2::text[]) OR lower(mr.title) LIKE ANY($2::text[]) OR lower(mr.module) LIKE ANY($2::text[]) OR lower(mr.description) LIKE ANY($2::text[]))
+         ORDER BY CASE WHEN lower(mr.title) LIKE ANY($2::text[]) THEN 0 ELSE 1 END, linked_count ASC, mr.updated_at DESC
+         LIMIT $3`,
+        [projectId, terms.map((term) => `%${term}%`), limit]
+      ).catch(() => ({ rows: [] as Body[] }));
+      rows = res.rows;
+    }
+    if (!rows.length) {
+      const res = await this.db.query(
+        `SELECT mr.req_key, mr.title, mr.module, mr.priority, mr.status, mr.description,
+                (SELECT COUNT(*)::int FROM testcase_manual_requirements tmr WHERE tmr.requirement_id = mr.id) AS linked_count
+         FROM manual_requirements mr
+         WHERE mr.project_id = $1 AND mr.deleted_at IS NULL
+         ORDER BY linked_count ASC, mr.created_at ASC
+         LIMIT $2`,
+        [projectId, limit]
+      ).catch(() => ({ rows: [] as Body[] }));
+      rows = res.rows;
+    }
+    if (!rows.length) return "";
+    const parts: string[] = [];
+    let used = 0;
+    for (const r of rows) {
+      const head = `${r.req_key} | ${String(r.title || "").slice(0, 140)} | ${r.module || "-"} | ${r.priority || "Medium"} | ${r.status || "Approved"} | Linked TCs: ${Number(r.linked_count ?? 0)}`;
+      const descLimit = explicitKey ? 600 : 140;
+      const desc = String(r.description || "").replace(/\s+/g, " ").trim().slice(0, descLimit);
+      const line = desc ? `${head}\n  ${desc}` : head;
+      if (used + line.length + 1 > charBudget && parts.length > 0) break;
+      parts.push(line);
+      used += line.length + 1;
+    }
+    return parts.join("\n").slice(0, charBudget);
+  }
+
+  private async qaAssessmentSnapshot(projectId: string, message: string, charBudget = 600): Promise<string> {
+    if (LegacyService.isTrivialZyraMessage(message)) return "";
+    const res = await this.db.query(
+      `SELECT data FROM project_qa_assessments WHERE project_id = $1 LIMIT 1`,
+      [projectId]
+    ).catch(() => ({ rows: [] as Body[] }));
+    const data = res.rows[0]?.data;
+    if (!data || typeof data !== "object") return "";
+    const fields: string[] = [];
+    if (data.picQa) fields.push(`PIC QA: ${String(data.picQa).slice(0, 80)}`);
+    if (data.finalRiskLevel) fields.push(`Risk: ${String(data.finalRiskLevel).slice(0, 40)}`);
+    if (Array.isArray(data.impactAreas) && data.impactAreas.length) {
+      fields.push(`Impact: ${data.impactAreas.map((v: unknown) => String(v)).slice(0, 6).join(", ")}`);
+    }
+    if (data.scopeSummary) fields.push(`Scope: ${String(data.scopeSummary).replace(/\s+/g, " ").slice(0, 180)}`);
+    if (data.testingEnvironment) fields.push(`Env: ${String(data.testingEnvironment).slice(0, 80)}`);
+    if (data.notes) fields.push(`Notes: ${String(data.notes).replace(/\s+/g, " ").slice(0, 140)}`);
+    return fields.join(" | ").slice(0, charBudget);
+  }
+
+  private async releaseAndChecklistSnapshot(projectId: string, message: string, charBudget = 600): Promise<string> {
+    if (!LegacyService.wantsReleaseOrChecklist(message)) return "";
+    const [relRes, docRes] = await Promise.all([
+      this.db.query(`SELECT data FROM project_release_readiness WHERE project_id = $1 LIMIT 1`, [projectId]).catch(() => ({ rows: [] as Body[] })),
+      this.db.query(
+        `SELECT doc_name, status, is_mandatory
+         FROM project_document_checklists
+         WHERE project_id = $1 AND deleted_at IS NULL
+         ORDER BY is_mandatory DESC, position ASC, created_at ASC
+         LIMIT 30`,
+        [projectId]
+      ).catch(() => ({ rows: [] as Body[] }))
+    ]);
+    const lines: string[] = [];
+    const rel = relRes.rows[0]?.data;
+    if (rel && typeof rel === "object") {
+      const rParts: string[] = [];
+      if (rel.decision || rel.status || rel.releaseStatus) rParts.push(`Status: ${String(rel.decision || rel.status || rel.releaseStatus).slice(0, 40)}`);
+      if (rel.targetRelease || rel.version) rParts.push(`Target: ${String(rel.targetRelease || rel.version).slice(0, 60)}`);
+      if (rel.summary || rel.notes) rParts.push(`Note: ${String(rel.summary || rel.notes).replace(/\s+/g, " ").slice(0, 140)}`);
+      if (rParts.length) lines.push(`Release: ${rParts.join(" | ")}`);
+    }
+    if (docRes.rows.length) {
+      const counts = new Map<string, number>();
+      const pendingMandatory: string[] = [];
+      for (const row of docRes.rows) {
+        const st = String(row.status || "Pending");
+        counts.set(st, (counts.get(st) ?? 0) + 1);
+        if (row.is_mandatory && !/^(done|approved|complete|completed|ready)$/i.test(st) && pendingMandatory.length < 5) {
+          pendingMandatory.push(String(row.doc_name || "").slice(0, 60));
+        }
+      }
+      const statStr = Array.from(counts.entries()).map(([k, v]) => `${k}: ${v}`).join(", ");
+      lines.push(`Documents (${docRes.rows.length}): ${statStr}`);
+      if (pendingMandatory.length) {
+        lines.push(`Pending mandatory: ${pendingMandatory.join(", ")}`);
+      }
+    }
+    return lines.join("\n").slice(0, charBudget);
+  }
+
   private async bugsSnapshot(
     projectId: string,
     message: string,
@@ -9640,7 +9884,7 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     return res.rows.map((row) => ({
       id: String(row.id || ""),
       title: String(row.title || "Untitled bug").slice(0, 512),
-      description: String(row.description || "").slice(0, 2000),
+      description: String(row.description || "").slice(0, 400),
       status: String(row.status || "Open"),
       priority: String(row.priority || "")
     })).filter((item) => item.id);

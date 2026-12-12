@@ -42,6 +42,10 @@ export async function deleteSuite(suiteId: string, mode: "deleteTestcases" | "mo
   await api(`/api/suites/${suiteId}?mode=${mode}`, { method: "DELETE" });
 }
 
+export async function reorderSuites(projectId: string, suiteIds: string[]): Promise<void> {
+  await api(`/api/projects/${projectId}/suites/reorder`, { method: "POST", body: { suiteIds } });
+}
+
 // Test cases
 export interface TestCaseListItem {
   id: string;

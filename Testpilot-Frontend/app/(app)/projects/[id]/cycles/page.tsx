@@ -338,7 +338,7 @@ export default function TestRunsPage() {
                 {SHOW_SCHEDULE_BUTTON && (
                   <Link
                     href={`/projects/${projectId}/cycles/schedule`}
-                    className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-[var(--ink-200)] px-4 text-[13px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"
+                    className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
                   >
                     <IconCalendarEvent size={15} stroke={1.75} />
                     Schedule

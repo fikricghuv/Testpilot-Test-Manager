@@ -68,7 +68,7 @@ function resolveNotificationHref(n: AppNotification): string | null {
     case "requirements":
       return `/projects/${id}/requirements`;
     case "zyra_chat":
-      return `/projects/${id}/agents/zyra`;
+      return `/projects/${id}/agents/asistenqa`;
     case "zyra_task":
       return projectId && entityId ? `/projects/${projectId}/agents/tasks/${entityId}` : null;
     case "knowledge_document":

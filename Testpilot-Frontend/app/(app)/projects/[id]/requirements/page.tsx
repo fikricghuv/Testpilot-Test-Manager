@@ -10,7 +10,7 @@ import {
   getJiraStatus,
   getLinearStatus,
   getNotionStatus,
-  createZyraTask,
+  createAsistenQaTask,
   listJiraTickets,
   listLinearTickets,
   listNotionPages,
@@ -663,7 +663,7 @@ export default function RequirementsPage() {
           ? `Regenerate testcase coverage for ${ticket.key}. Update existing linked testcases where coverage overlaps, and add new testcases for new or changed ${provider} requirements. Mark regenerated cases clearly with Asisten QA/${provider} tags. Existing linked testcase count: ${existingCount}.`
           : `Generate testcase coverage for ${ticket.key}. Mark generated cases clearly with Asisten QA/${provider} tags.`
       ].filter(Boolean).join("\n\n");
-      await createZyraTask(projectId, {
+      await createAsistenQaTask(projectId, {
         story,
         context,
         jiraIssueKeys: ticket.source === "jira" ? [ticket.key] : undefined,

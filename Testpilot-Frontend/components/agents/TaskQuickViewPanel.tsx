@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconSparkles, IconUser, IconX } from "@tabler/icons-react";
-import { closeZyraTask, zyraTaskTicketKeys, type ZyraTask } from "@/lib/api";
+import { closeAsistenQaTask, asistenQaTaskTicketKeys, type AsistenQaTask } from "@/lib/api";
 import { Button, CopyButton, StatusChip, PriorityBadge, type Priority, type Severity } from "@/components/ui";
 import { toTsv } from "@/lib/tsv";
 import { isMarkdownSource, renderMarkdown } from "@/lib/markdown";
@@ -36,7 +36,7 @@ export function taskStatusTone(status: string): "neutral" | "info" | "success" |
 // instead of making the user open the Activity tab to find out what happened. `fallback` lets the
 // quick view pass its localized text; other callers keep the English default.
 export function latestFailureDetail(
-  activities: ZyraTask["activities"],
+  activities: AsistenQaTask["activities"],
   fallback = "Asisten QA failed to generate testcase drafts.",
 ): string | null {
   for (let i = activities.length - 1; i >= 0; i -= 1) {
@@ -50,7 +50,7 @@ export function latestFailureDetail(
 // sources, generated drafts, closed, saved...) is status/process narration. The backend marks
 // the one entry that is genuine feedback with `kind: "feedback"`; rows written before that field
 // existed carry no `kind`, so entries are also matched by their fixed title as a fallback.
-export function isFeedbackActivity(activity: ZyraTask["activities"][number]): boolean {
+export function isFeedbackActivity(activity: AsistenQaTask["activities"][number]): boolean {
   return activity.kind === "feedback" || activity.title === "Review feedback submitted";
 }
 
@@ -61,8 +61,8 @@ export function isFeedbackActivity(activity: ZyraTask["activities"][number]): bo
 // with their original index, which stays stable as new entries arrive and so serves as the React key.
 // Callers that read the log chronologically (latestFailureDetail) keep using the raw array.
 export function sortActivitiesNewestFirst(
-  activities: ZyraTask["activities"],
-): Array<{ activity: ZyraTask["activities"][number]; index: number }> {
+  activities: AsistenQaTask["activities"],
+): Array<{ activity: AsistenQaTask["activities"][number]; index: number }> {
   return activities
     .map((activity, index) => ({ activity, index, time: Date.parse(activity?.createdAt ?? "") }))
     .sort((a, b) => {
@@ -138,10 +138,10 @@ function stepsText(stepsJson: string): string {
 type PanelTab = "testcases" | "feedback" | "sources" | "activity";
 
 type TaskQuickViewPanelProps = {
-  task: ZyraTask;
+  task: AsistenQaTask;
   projectId: string;
   onClose: () => void;
-  onTaskUpdated: (task: ZyraTask) => void;
+  onTaskUpdated: (task: AsistenQaTask) => void;
 };
 
 export default function TaskQuickViewPanel({ task, projectId, onClose, onTaskUpdated }: TaskQuickViewPanelProps) {
@@ -181,7 +181,7 @@ export default function TaskQuickViewPanel({ task, projectId, onClose, onTaskUpd
   // A task's ticket lives in jiraIssueKeys, linearIssueKeys OR notionPageIds depending on its source. Reading only
   // the Jira list left every Linear task showing a bare "—" placeholder beside its status. Same
   // combined list the full task page uses; a task with no ticket gets no key slot at all.
-  const ticketKey = zyraTaskTicketKeys(task)[0];
+  const ticketKey = asistenQaTaskTicketKeys(task)[0];
   const draftsTsv = toTsv(
     [t("col.title"), t("col.priority"), t("col.severity"), t("col.component"), t("col.preconditions"), t("col.steps"), t("col.expectedResultCap"), t("col.tags")],
     task.drafts.map((draft) => [
@@ -200,7 +200,7 @@ export default function TaskQuickViewPanel({ task, projectId, onClose, onTaskUpd
     setWorking(true);
     setError(null);
     try {
-      const updated = await closeZyraTask(projectId, task.id);
+      const updated = await closeAsistenQaTask(projectId, task.id);
       onTaskUpdated(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("task.err.close"));

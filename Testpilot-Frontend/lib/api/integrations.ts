@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { ZyraTask } from "./zyra";
+import type { AsistenQaTask } from "./zyra";
 
 export type IntegrationProvider = "jira" | "linear" | "notion";
 
@@ -16,7 +16,7 @@ export function notionPageKey(pageId: string): string {
 }
 
 /** Every ticket a Zyra task was built from, as display keys (Notion page ids shown by their short key). */
-export function zyraTaskTicketKeys(task: Pick<ZyraTask, "jiraIssueKeys" | "linearIssueKeys" | "notionPageIds" | "notionPageKeys">): string[] {
+export function asistenQaTaskTicketKeys(task: Pick<AsistenQaTask, "jiraIssueKeys" | "linearIssueKeys" | "notionPageIds" | "notionPageKeys">): string[] {
   return [...task.jiraIssueKeys, ...(task.linearIssueKeys ?? []), ...(task.notionPageIds ?? []).map((id, i) => task.notionPageKeys?.[i] || notionPageKey(id))];
 }
 

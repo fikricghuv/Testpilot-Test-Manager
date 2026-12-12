@@ -512,6 +512,9 @@ export type ZyraCapabilities = {
   bugOperations: boolean;       // create, update, and delete bugs
   automationOperations: boolean; // generate/heal and run Playwright scripts for selected test cases
   performanceOperations: boolean; // create, run, and analyze Grafana k6 performance tests
+  manualRequirements: boolean;  // read manual requirements (REQ-MANUAL-*) and coverage counts
+  qaAssessment: boolean;        // read QA Assessment risk/handover summary
+  releaseReadiness: boolean;    // read release readiness & document checklist
 };
 
 export type ZyraChatProjectSnapshot = {

@@ -911,7 +911,7 @@ export default function BugsPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="flex h-[30px] shrink-0 items-center rounded-[6px] border border-[var(--ink-200)] px-3 text-[12px] font-medium text-[var(--ink-600)] hover:bg-[var(--ink-100)]"
+                  className="flex h-[30px] shrink-0 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
                 >
                   Clear all
                 </button>

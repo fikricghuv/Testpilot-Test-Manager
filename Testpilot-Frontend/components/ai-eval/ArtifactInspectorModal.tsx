@@ -23,8 +23,17 @@ export function ArtifactInspectorModal({
   const active = bundle?.attempts[selectedIndex];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-[var(--radius-card)] border border-[var(--glass-border)] bg-[var(--surface)] p-5 text-[var(--foreground)] shadow-2xl">
+    <div
+      role="presentation"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4 backdrop-blur-sm animate-modal-backdrop"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="flex max-h-[85vh] w-full max-w-4xl flex-col rounded-[10px] border border-[var(--border)] bg-[var(--surface-overlay)] p-5 text-[var(--foreground)] shadow-[var(--shadow-elevated)] animate-modal-scale"
+      >
         <div className="flex items-center justify-between border-b border-[var(--glass-border)] pb-3">
           <div>
             <h3 className="text-base font-semibold">Underlying Evaluation Artifacts (Read-Only)</h3>

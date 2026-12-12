@@ -22,7 +22,8 @@ export const metadata: Metadata = {
   description: "AI-Powered Test Case Management",
   icons: {
     icon: [
-      { url: "/brand/testpilot-logo-light.svg", type: "image/svg+xml" },
+      { url: "/brand/ruangqa-logo-light-mode.svg", type: "image/svg+xml", media: "(prefers-color-scheme: light)" },
+      { url: "/brand/ruangqa-logo-dark-mode.svg", type: "image/svg+xml", media: "(prefers-color-scheme: dark)" },
     ],
   },
 };

@@ -162,7 +162,12 @@ export function applyFileHeaders(res: Response, delivery: FileDelivery, fileName
   // encodeURIComponent leaves no quote, CR or LF in the value, so a hostile filename cannot split the header.
   res.setHeader("Content-Disposition", `${delivery.inline ? "inline" : "attachment"}; filename="${encodeURIComponent(fileName)}"`);
   res.setHeader("X-Content-Type-Options", "nosniff");
-  if (!exemptFromSandbox(delivery.contentType)) {
+  if (delivery.inline) {
+    res.removeHeader?.("X-Frame-Options");
+  }
+  if (exemptFromSandbox(delivery.contentType)) {
+    res.removeHeader?.("Content-Security-Policy");
+  } else {
     res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'");
   }
 }

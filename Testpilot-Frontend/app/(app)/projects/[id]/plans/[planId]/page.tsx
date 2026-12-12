@@ -446,7 +446,7 @@ export default function PlanDetailPage() {
                       }
                     }}
                     disabled={!qaPlan || exportingPdf}
-                    className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)] disabled:opacity-50"
+                    className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98] disabled:opacity-50"
                   >
                     {exportingPdf ? <IconLoader2 size={13} className="animate-spin" /> : <IconPrinter size={13} stroke={1.75} />}
                     Download PDF
@@ -454,7 +454,7 @@ export default function PlanDetailPage() {
                   <button
                     type="button"
                     onClick={() => { setEditName(planName); setEditDesc(planDescription); setEditRelease(planTargetRelease); setEditStartDate(planStartDate); setEditDueDate(planDueDate); setEditError(null); setEditing(true); }}
-                    className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"
+                    className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
                   >
                     <IconPencil size={13} stroke={1.75} />
                     Edit
@@ -462,7 +462,7 @@ export default function PlanDetailPage() {
                   <button
                     type="button"
                     onClick={handleDelete}
-                    className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:border-[var(--error)] hover:text-[var(--error-foreground)]"
+                    className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:border-[var(--error)] hover:text-[var(--error-foreground)] active:scale-[0.98]"
                   >
                     <IconTrash size={13} stroke={1.75} />
                     Delete

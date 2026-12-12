@@ -54,7 +54,7 @@ describe("denyApiTokenRequest: what a token may reach", () => {
       ["GET", `/api/projects/${PROJECT}/ai/keys`, "AI keys"],
       ["GET", `/api/projects/${PROJECT}/jira/status`, "integration secrets"],
       ["GET", `/api/projects/${PROJECT}/knowledge-base/files/abc/download`, "knowledge base"],
-      ["GET", `/api/projects/${PROJECT}/agents/zyra`, "agents"],
+      ["GET", `/api/projects/${PROJECT}/agents/asistenqa`, "agents"],
       ["DELETE", `/api/projects/${PROJECT}`, "deleting the project itself"],
       ["GET", `/api/projects/${PROJECT}`, "the bare project"],
       ["GET", "/api/projects", "listing every project"],

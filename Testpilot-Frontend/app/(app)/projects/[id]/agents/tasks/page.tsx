@@ -6,13 +6,13 @@ import { useParams } from "@/lib/routeParams";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { IconEye, IconPencil, IconSparkles } from "@tabler/icons-react";
 import {
-  createZyraTask,
+  createAsistenQaTask,
   getZyraAgent,
   listKnowledgeDocuments,
   type KnowledgeDocument,
   type ZyraAgentState,
-  type ZyraTask,
-  zyraTaskTicketKeys,
+  type AsistenQaTask,
+  asistenQaTaskTicketKeys,
 } from "@/lib/api";
 import { Button, Field, FieldLabel, Modal, PageLoader, Select, StatusChip, Textarea } from "@/components/ui";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
@@ -124,12 +124,12 @@ export default function ZyraTasksPage() {
   const [activeView, setActiveView] = useState<TaskView>("tasks");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [quickViewTask, setQuickViewTask] = useState<ZyraTask | null>(null);
+  const [quickViewTask, setQuickViewTask] = useState<AsistenQaTask | null>(null);
   // Guards the poll loop below against piling up requests if one tick is still in flight
   // (a slow response, or the tab waking from sleep) when the next interval fires.
   const pollInFlightRef = useRef(false);
 
-  function handleTaskUpdated(updated: ZyraTask) {
+  function handleTaskUpdated(updated: AsistenQaTask) {
     setQuickViewTask(updated);
     setState((prev) => (prev ? { ...prev, tasks: prev.tasks.map((t) => (t.id === updated.id ? updated : t)) } : prev));
   }
@@ -196,7 +196,7 @@ export default function ZyraTasksPage() {
   }, [hasActiveTask, refreshTasks]);
 
   const tasksByColumn = useMemo(() => {
-    const grouped = new Map<string, ZyraTask[]>();
+    const grouped = new Map<string, AsistenQaTask[]>();
     for (const column of columns) grouped.set(column.key, []);
     for (const task of state?.tasks || []) {
       const key = normalizeStatus(task.taskStatus);
@@ -211,7 +211,7 @@ export default function ZyraTasksPage() {
     setMessage(null);
     setError(null);
     try {
-      await createZyraTask(projectId, {
+      await createAsistenQaTask(projectId, {
         story,
         context,
         acceptanceCriteria,
@@ -306,8 +306,8 @@ export default function ZyraTasksPage() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={() => setCreateOpen(true)} disabled={!state.agent.active}>Create task</Button>
-              <Link href={`/projects/${projectId}/agents/zyra`} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-secondary)]">Chat</Link>
-              <Link href={`/projects/${projectId}/agents/zyra/settings`} className="rounded-xl border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-secondary)]">Settings</Link>
+              <Link href={`/projects/${projectId}/agents/asistenqa`} className="inline-flex h-9 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]">Chat</Link>
+              <Link href={`/projects/${projectId}/agents/asistenqa/settings`} className="inline-flex h-9 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]">Settings</Link>
             </div>
           }
         />
@@ -380,11 +380,11 @@ export default function ZyraTasksPage() {
                 </div>
                 <div><StatusChip tone={tone(task.taskStatus)}>{taskStatusLabel(task.taskStatus)}</StatusChip></div>
                 <div className="flex flex-wrap gap-1.5">
-                  {zyraTaskTicketKeys(task).slice(0, 2).map((key) => (
+                  {asistenQaTaskTicketKeys(task).slice(0, 2).map((key) => (
                     <span key={key} className={JIRA_BADGE_CLASS}>{key}</span>
                   ))}
-                  {zyraTaskTicketKeys(task).length === 0 && <span className="text-xs text-[var(--muted)]">No tickets</span>}
-                  {zyraTaskTicketKeys(task).length > 2 && <span className="text-xs text-[var(--muted)]">+{zyraTaskTicketKeys(task).length - 2}</span>}
+                  {asistenQaTaskTicketKeys(task).length === 0 && <span className="text-xs text-[var(--muted)]">No tickets</span>}
+                  {asistenQaTaskTicketKeys(task).length > 2 && <span className="text-xs text-[var(--muted)]">+{asistenQaTaskTicketKeys(task).length - 2}</span>}
                 </div>
                 <span className="text-sm text-[var(--foreground)]">{task.generatedCount} testcase{task.generatedCount === 1 ? "" : "s"}</span>
                 <span className="font-mono text-sm text-[var(--muted)]">{task.tokenUsage.total}</span>
@@ -423,14 +423,14 @@ export default function ZyraTasksPage() {
                         <p className="mt-1 line-clamp-2 text-xs text-[var(--error-foreground)]">{latestFailureDetail(task.activities)}</p>
                       )}
                       {task.context?.trim() && <p className="mt-1 line-clamp-2 text-xs text-[var(--muted)]">{markdownToPlainText(task.context)}</p>}
-                      {zyraTaskTicketKeys(task).length > 0 && (
+                      {asistenQaTaskTicketKeys(task).length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
-                          {zyraTaskTicketKeys(task).slice(0, 3).map((key) => (
+                          {asistenQaTaskTicketKeys(task).slice(0, 3).map((key) => (
                             <span key={key} className={JIRA_BADGE_CLASS}>{key}</span>
                           ))}
-                          {zyraTaskTicketKeys(task).length > 3 && (
+                          {asistenQaTaskTicketKeys(task).length > 3 && (
                             <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">
-                              +{zyraTaskTicketKeys(task).length - 3}
+                              +{asistenQaTaskTicketKeys(task).length - 3}
                             </span>
                           )}
                         </div>

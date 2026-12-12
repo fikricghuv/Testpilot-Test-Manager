@@ -377,7 +377,7 @@ export default function ProjectDashboardPage() {
               )}
               <Link
                 href={`/projects/${projectId}/cycles?create=1`}
-                className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-[var(--ink-200)] px-4 text-[13px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"
+                className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
               >
                 <IconPlayerPlay size={15} stroke={1.75} />
                 New run
@@ -438,7 +438,7 @@ export default function ProjectDashboardPage() {
             <div className="flex shrink-0 items-center gap-2">
               <Link
                 href={`/projects/${projectId}/qa-assessment`}
-                className="inline-flex min-h-[44px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] transition-colors hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+                className="inline-flex min-h-[44px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
               >
                 {qaAssessment ? "Buka / Cetak PDF" : "Isi QA Assessment"}
               </Link>

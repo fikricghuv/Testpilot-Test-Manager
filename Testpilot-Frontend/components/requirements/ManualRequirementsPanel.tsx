@@ -513,8 +513,17 @@ const ManualRequirementsPanel = forwardRef<
 
       {/* Create / Edit Modal */}
       {formOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-xl">
+        <div
+          role="presentation"
+          onClick={() => setFormOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4 backdrop-blur-sm animate-modal-backdrop"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-[10px] border border-[var(--border)] bg-[var(--surface-overlay)] p-5 shadow-[var(--shadow-elevated)] animate-modal-scale"
+          >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-[var(--foreground)]">
                 {editingItem ? "Edit Requirement" : "New Manual Requirement"}
@@ -541,7 +550,7 @@ const ManualRequirementsPanel = forwardRef<
                   <Input
                     value={reqKey}
                     onChange={(e) => setReqKey(e.target.value)}
-                    placeholder="Auto (e.g. REQ-001)"
+                    placeholder="Auto (e.g. REQ-MANUAL-001)"
                   />
                 </div>
                 <div>
@@ -628,8 +637,17 @@ const ManualRequirementsPanel = forwardRef<
 
       {/* Link Test Cases Modal */}
       {linkingReq && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="flex max-h-[80vh] w-full max-w-xl flex-col rounded-xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-xl">
+        <div
+          role="presentation"
+          onClick={() => setLinkingReq(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4 backdrop-blur-sm animate-modal-backdrop"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[80vh] w-full max-w-xl flex-col rounded-[10px] border border-[var(--border)] bg-[var(--surface-overlay)] p-5 shadow-[var(--shadow-elevated)] animate-modal-scale"
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-semibold text-[var(--foreground)]">

@@ -6,11 +6,17 @@ import { DEFAULT_LOGO_URL, DEFAULT_PRODUCT_NAME, isBuiltInLogo } from "@/lib/bra
 
 type BrandLogoProps = {
   className?: string;
+  textClassName?: string;
   alt?: string;
   decorative?: boolean;
 };
 
-export function BrandLogo({ className = "h-10 w-auto object-contain", alt, decorative = false }: BrandLogoProps) {
+export function BrandLogo({
+  className = "h-10 w-auto object-contain",
+  textClassName = "text-[17px]",
+  alt,
+  decorative = false,
+}: BrandLogoProps) {
   const [branding, setBranding] = useState({ productName: DEFAULT_PRODUCT_NAME, logoUrl: DEFAULT_LOGO_URL });
 
   useEffect(() => {
@@ -33,7 +39,7 @@ export function BrandLogo({ className = "h-10 w-auto object-contain", alt, decor
     if (decorative) {
       return (
         <span
-          className={`tp-brand-logo inline-block aspect-[200/177] ${className}`}
+          className={`tp-brand-logo inline-block aspect-square ${className}`}
           aria-hidden="true"
         />
       );
@@ -44,8 +50,8 @@ export function BrandLogo({ className = "h-10 w-auto object-contain", alt, decor
         role="img"
         aria-label={label}
       >
-        <span className="tp-brand-logo inline-block h-[85%] aspect-[200/177] shrink-0" aria-hidden="true" />
-        <span className="font-semibold tracking-tight text-[var(--foreground)] text-[16px] leading-none whitespace-nowrap">
+        <span className="tp-brand-logo inline-block h-full aspect-square shrink-0" aria-hidden="true" />
+        <span className={`font-semibold tracking-tight text-[var(--foreground)] ${textClassName} leading-none whitespace-nowrap`}>
           {branding.productName || DEFAULT_PRODUCT_NAME}
         </span>
       </span>

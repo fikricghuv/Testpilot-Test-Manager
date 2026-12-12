@@ -180,6 +180,43 @@ export class TestcasesService {
   }
 
   /**
+   * Atomically updates `position` for an ordered list of sibling suites in a single query,
+   * preserving hierarchy while persisting drag-and-drop order.
+   */
+  async reorderSuites(userId: string | null | undefined, projectId: string, body: Body) {
+    await this.legacy.requireProjectAccess(this.requireUser(userId), projectId);
+    if (!Array.isArray(body.suiteIds) || body.suiteIds.length === 0) {
+      throw new BadRequestException("suiteIds must be a non-empty array");
+    }
+    if (body.suiteIds.length > 500) {
+      throw new BadRequestException("Too many suites in reorder request");
+    }
+    const seen = new Set<string>();
+    const orderedIds: string[] = [];
+    for (const raw of body.suiteIds) {
+      const id = typeof raw === "string" ? raw.trim() : "";
+      if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
+        throw new BadRequestException("Each suiteId must be a valid UUID");
+      }
+      if (!seen.has(id)) {
+        seen.add(id);
+        orderedIds.push(id);
+      }
+    }
+    const positions = orderedIds.map((_, idx) => idx);
+    await this.db.query(
+      `UPDATE suites s
+       SET position = v.pos, updated_at = now()
+       FROM UNNEST($2::uuid[], $3::int[]) AS v(id, pos)
+       WHERE s.id = v.id AND s.project_id = $1 AND s.deleted_at IS NULL`,
+      [projectId, orderedIds, positions]
+    );
+    await this.suitesCache.invalidate(projectId);
+    await this.testcasesListCache.invalidate(projectId);
+    return { ok: true };
+  }
+
+  /**
    * Soft-deletes a suite and its whole descendant subtree, instead of the hard `DELETE`s this used
    * to issue (see migrations/V110_suites_soft_delete.sql and the Zyra context integrity progress
    * log's Phase 3/4 inspection for the full audit). `suites.parent_id` used to be `ON DELETE

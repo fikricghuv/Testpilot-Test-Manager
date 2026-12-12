@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deleteZyraTaskDraft, editZyraTaskDraft, saveZyraTask, closeZyraTask, getZyraTask, type ZyraChatTestcaseRow, type ZyraTask } from "@/lib/api";
+import { deleteAsistenQaTaskDraft, editZyraTaskDraft, saveAsistenQaTask, closeAsistenQaTask, getAsistenQaTask, type ZyraChatTestcaseRow, type AsistenQaTask } from "@/lib/api";
 import { refreshPageCachesAfterZyraSave } from "@/lib/zyraCacheSync";
 import { recallZyraSelection, rememberZyraSelection, subscribeZyraLiveBatch, zyraLiveBatchProgress } from "@/lib/zyraLiveBatches";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -87,7 +87,7 @@ const TECHNIQUE_BADGE_CLASS =
 /** How long a generating panel waits for a live event before re-reading the batch itself. */
 const LIVE_FALLBACK_MS = 4000;
 
-function rowsFromTask(task: ZyraTask): ZyraChatTestcaseRow[] {
+function rowsFromTask(task: AsistenQaTask): ZyraChatTestcaseRow[] {
   return (task.drafts as unknown as ZyraChatTestcaseRow[]).map((row, index) => ({ ...row, draftIndex: index }));
 }
 
@@ -162,7 +162,7 @@ export function ZyraChatReviewPanel({
   const resync = useCallback(async () => {
     resyncPendingRef.current = false;
     try {
-      const task = await getZyraTask(projectId, reviewRequestId);
+      const task = await getAsistenQaTask(projectId, reviewRequestId);
       if (task.taskStatus !== "in_review") return;
       const next = rowsFromTask(task);
       const shown = Math.min(rowsRef.current.length, next.length);
@@ -234,7 +234,7 @@ export function ZyraChatReviewPanel({
 
   useEffect(() => {
     let cancelled = false;
-    getZyraTask(projectId, reviewRequestId)
+    getAsistenQaTask(projectId, reviewRequestId)
       .then((task) => {
         if (cancelled) return;
         if (task.taskStatus === "in_review") {
@@ -293,7 +293,7 @@ export function ZyraChatReviewPanel({
     try {
       // The server's response IS the batch after the removal — used as-is rather than mirrored by
       // local index arithmetic, so the cards can never drift from what the next action addresses.
-      const task = await deleteZyraTaskDraft(projectId, reviewRequestId, index);
+      const task = await deleteAsistenQaTaskDraft(projectId, reviewRequestId, index);
       setRows(rowsFromTask(task));
       setSelected((prev) => prev.filter((item) => item !== index).map((item) => (item > index ? item - 1 : item)));
       if (editingIndex === index) setEditingIndex(null);
@@ -350,7 +350,7 @@ export function ZyraChatReviewPanel({
     setMessage(null);
     try {
       const savedSet = new Set(selected);
-      const result = await saveZyraTask(projectId, reviewRequestId, { selectedDraftIndexes: selected });
+      const result = await saveAsistenQaTask(projectId, reviewRequestId, { selectedDraftIndexes: selected });
       // Fire-and-forget: refreshes every module whose cache holds test-case-derived data, in the
       // background, without making this save feel slower. See lib/zyraCacheSync.ts.
       refreshPageCachesAfterZyraSave(projectId, workspace?.id);
@@ -365,7 +365,7 @@ export function ZyraChatReviewPanel({
         // start before it lands and then be overwritten by this older read. A failed re-read keeps
         // the locally-pruned rows above, which already mirror the same removal.
         try {
-          setRows(rowsFromTask(await getZyraTask(projectId, reviewRequestId)));
+          setRows(rowsFromTask(await getAsistenQaTask(projectId, reviewRequestId)));
         } catch {
           // keep the locally-pruned rows
         }
@@ -382,7 +382,7 @@ export function ZyraChatReviewPanel({
     startWork();
     setError(null);
     try {
-      await closeZyraTask(projectId, reviewRequestId);
+      await closeAsistenQaTask(projectId, reviewRequestId);
       closedRef.current = true;
       setLive(null);
       setRows([]);

@@ -183,7 +183,10 @@ export const ZYRA_RU = {
     runOperations: "Операции с тестовыми прогонами (создание, обновление, удаление)",
     bugOperations: "Операции с багами (создание, обновление, удаление)",
     automationOperations: "Операции автоматизации Playwright (генерация, исправление, запуск скриптов)",
-    performanceOperations: "Операции нагрузочного тестирования Grafana k6 (создание, запуск, анализ)"
+    performanceOperations: "Операции нагрузочного тестирования Grafana k6 (создание, запуск, анализ)",
+    manualRequirements: "Доступ к ручным требованиям (REQ-MANUAL-*)",
+    qaAssessment: "Доступ к QA Assessment (риски и передача в тестирование)",
+    releaseReadiness: "Доступ к готовности к релизу и чеклисту документов"
   } as Record<string, string>,
   // Verb first: the labels differ in gender and number, so "<label> отключено" would not agree.
   capabilityDisabled: (label: string) =>

@@ -2029,8 +2029,17 @@ export function RepositoryTestCaseGrid({
 
       {/* Manual Paste Modal */}
       {pasteManualOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl rounded-xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-xl">
+        <div
+          role="presentation"
+          onClick={() => setPasteManualOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4 backdrop-blur-sm animate-modal-backdrop"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl rounded-[10px] border border-[var(--border)] bg-[var(--surface-overlay)] p-5 shadow-[var(--shadow-elevated)] animate-modal-scale"
+          >
             <div className="flex items-center justify-between">
               <h3 className="text-[15px] font-semibold text-[var(--foreground)]">
                 Paste from Google Sheets / Excel
@@ -2077,8 +2086,17 @@ export function RepositoryTestCaseGrid({
 
       {/* Paste Preview & Confirm Modal */}
       {pasteRows && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="flex max-h-[85vh] w-full max-w-6xl flex-col rounded-xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-xl">
+        <div
+          role="presentation"
+          onClick={() => setPasteRows(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4 backdrop-blur-sm animate-modal-backdrop"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[85vh] w-full max-w-6xl flex-col rounded-[10px] border border-[var(--border)] bg-[var(--surface-overlay)] p-5 shadow-[var(--shadow-elevated)] animate-modal-scale"
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--foreground)]">
@@ -2192,8 +2210,17 @@ export function RepositoryTestCaseGrid({
       )}
       {/* Review Comments Modal */}
       {reviewTc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="flex max-h-[85vh] w-full max-w-xl flex-col rounded-xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-xl">
+        <div
+          role="presentation"
+          onClick={() => setReviewTc(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4 backdrop-blur-sm animate-modal-backdrop"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[85vh] w-full max-w-xl flex-col rounded-[10px] border border-[var(--border)] bg-[var(--surface-overlay)] p-5 shadow-[var(--shadow-elevated)] animate-modal-scale"
+          >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -2327,8 +2354,17 @@ export function RepositoryTestCaseGrid({
       )}
       {/* Manual Requirement Picker Modal */}
       {reqPickerTc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-xl border border-[var(--border)] bg-[var(--background)] p-5 shadow-xl">
+        <div
+          role="presentation"
+          onClick={() => setReqPickerTc(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4 backdrop-blur-sm animate-modal-backdrop"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-[10px] border border-[var(--border)] bg-[var(--surface-overlay)] p-5 shadow-[var(--shadow-elevated)] animate-modal-scale"
+          >
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--foreground)]">

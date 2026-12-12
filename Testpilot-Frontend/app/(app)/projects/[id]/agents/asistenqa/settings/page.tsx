@@ -48,6 +48,9 @@ const DEFAULT_CAPABILITIES: ZyraCapabilities = {
   bugOperations: true,
   automationOperations: true,
   performanceOperations: true,
+  manualRequirements: true,
+  qaAssessment: true,
+  releaseReadiness: true,
 };
 
 const CAPABILITY_FIELDS: { key: keyof ZyraCapabilities; label: string; description: string }[] = [
@@ -59,6 +62,9 @@ const CAPABILITY_FIELDS: { key: keyof ZyraCapabilities; label: string; descripti
   { key: "bugOperations", label: "Bug operations", description: "Create, update, and delete bugs from chat." },
   { key: "automationOperations", label: "Playwright automation operations", description: "Generate, heal, and execute Playwright scripts from chat for selected test cases." },
   { key: "performanceOperations", label: "Grafana k6 performance operations", description: "Create, run, and analyze Grafana k6 load & performance tests from chat." },
+  { key: "manualRequirements", label: "Manual requirements access", description: "Let Asisten QA read manual requirements (REQ-MANUAL-*) and coverage counts." },
+  { key: "qaAssessment", label: "QA Assessment access", description: "Let Asisten QA read the project's QA Assessment risk and handover summary." },
+  { key: "releaseReadiness", label: "Release readiness & doc checklist", description: "Let Asisten QA read release readiness status and pending mandatory documents." },
 ];
 
 function capitalize(value: string): string {
@@ -218,8 +224,8 @@ export default function ZyraSettingsPage() {
       }
       actions={
         <Link
-          href={`/projects/${projectId}/agents/zyra`}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border)] px-4 text-[13px] font-medium text-[var(--foreground)] hover:bg-[var(--surface-secondary)]"
+          href={`/projects/${projectId}/agents/asistenqa`}
+          className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
         >
           <IconMessage2Bolt size={15} stroke={1.9} />
           Open Asisten QA chat

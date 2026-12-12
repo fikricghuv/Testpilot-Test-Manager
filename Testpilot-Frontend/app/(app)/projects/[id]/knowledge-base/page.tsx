@@ -1429,7 +1429,7 @@ function KnowledgeBasePageInner() {
               <button
                 type="button"
                 onClick={() => setTrashOpen(true)}
-                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"
+                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
               >
                 <IconTrash size={13} stroke={1.75} />
                 Trash
@@ -1437,7 +1437,7 @@ function KnowledgeBasePageInner() {
               {selectedFolderId && (
                 <a
                   href={getKnowledgeFolderExportUrl(projectId, selectedFolderId)}
-                  className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--ink-200)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-600)] transition-colors hover:bg-[var(--ink-100)]"
+                  className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
                 >
                   <IconDownload size={13} stroke={1.75} />
                   Export

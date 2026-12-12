@@ -100,6 +100,11 @@ export class TestcasesController {
     return this.testcases.createSuiteForUser(req.userId, projectId, body);
   }
 
+  @Post("/api/projects/:projectId/suites/reorder")
+  reorderSuites(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Body() body: Record<string, any>) {
+    return this.testcases.reorderSuites(req.userId, projectId, body);
+  }
+
   @Patch("/api/suites/:suiteId")
   updateSuite(@Req() req: AuthenticatedRequest, @Param("suiteId") suiteId: string, @Body() body: Record<string, any>) {
     return this.testcases.updateSuite(req.userId, suiteId, body);

@@ -1342,13 +1342,13 @@ export class IntegrationsLegacyService {
     );
     let maxNum = 0;
     for (const row of res.rows) {
-      const m = /^REQ-(\d+)$/i.exec(row.req_key.trim());
+      const m = /^REQ-MANUAL-(\d+)$/i.exec(row.req_key.trim());
       if (m) {
         const n = Number.parseInt(m[1], 10);
         if (Number.isFinite(n) && n > maxNum) maxNum = n;
       }
     }
-    return `REQ-${String(maxNum + 1).padStart(3, "0")}`;
+    return `REQ-MANUAL-${String(maxNum + 1).padStart(3, "0")}`;
   }
 
   async listManualRequirements(projectId: string, userId: string | null | undefined, query: Body = {}) {

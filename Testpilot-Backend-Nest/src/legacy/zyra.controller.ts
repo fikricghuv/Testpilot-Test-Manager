@@ -46,37 +46,37 @@ export class ZyraController {
     return this.legacy.aiSave(projectId, req.userId, requestId, body);
   }
 
-  @Get("/api/projects/:projectId/agents/zyra")
+  @Get("/api/projects/:projectId/agents/asistenqa")
   zyraAgent(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
     return this.legacy.zyraAgent(projectId, req.userId);
   }
 
-  @Get("/api/projects/:projectId/agents/zyra/test")
+  @Get("/api/projects/:projectId/agents/asistenqa/test")
   testZyraConnection(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
     return this.legacy.testZyraAiConnection(projectId, req.userId);
   }
 
-  @Patch("/api/projects/:projectId/agents/zyra/settings")
+  @Patch("/api/projects/:projectId/agents/asistenqa/settings")
   updateZyraSettings(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Body() body: Record<string, any>) {
     return this.legacy.updateZyraSettings(projectId, req.userId, body);
   }
 
-  @Get("/api/projects/:projectId/agents/zyra/chat/sessions")
+  @Get("/api/projects/:projectId/agents/asistenqa/chat/sessions")
   zyraChatSessions(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
     return this.legacy.zyraChatSessions(projectId, req.userId);
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/chat/sessions")
+  @Post("/api/projects/:projectId/agents/asistenqa/chat/sessions")
   createZyraChatSession(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Body() body: Record<string, any>) {
     return this.legacy.createZyraChatSession(projectId, req.userId, body);
   }
 
-  @Get("/api/projects/:projectId/agents/zyra/chat/sessions/:sessionId")
+  @Get("/api/projects/:projectId/agents/asistenqa/chat/sessions/:sessionId")
   zyraChatSession(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Param("sessionId") sessionId: string) {
     return this.legacy.zyraChatSession(projectId, req.userId, sessionId);
   }
 
-  @Patch("/api/projects/:projectId/agents/zyra/chat/sessions/:sessionId")
+  @Patch("/api/projects/:projectId/agents/asistenqa/chat/sessions/:sessionId")
   renameZyraChatSession(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -86,12 +86,12 @@ export class ZyraController {
     return this.legacy.renameZyraChatSession(projectId, req.userId, sessionId, body);
   }
 
-  @Delete("/api/projects/:projectId/agents/zyra/chat/sessions/:sessionId")
+  @Delete("/api/projects/:projectId/agents/asistenqa/chat/sessions/:sessionId")
   deleteZyraChatSession(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Param("sessionId") sessionId: string) {
     return this.legacy.deleteZyraChatSession(projectId, req.userId, sessionId);
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/chat/sessions/:sessionId/messages")
+  @Post("/api/projects/:projectId/agents/asistenqa/chat/sessions/:sessionId/messages")
   async sendZyraChatMessage(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -150,7 +150,7 @@ export class ZyraController {
   // requireProjectAccess and "this session belongs to this project" in one call) — a turnId is an
   // unguessable v4 UUID, but that is not the same as authorized, so this still runs before ever
   // touching the in-memory turn registry.
-  @Sse("/api/projects/:projectId/agents/zyra/chat/sessions/:sessionId/turns/:turnId/events")
+  @Sse("/api/projects/:projectId/agents/asistenqa/chat/sessions/:sessionId/turns/:turnId/events")
   async zyraTurnEvents(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -176,7 +176,7 @@ export class ZyraController {
    * the page keeps polling the session, which stays the source of truth (an instance that is not the
    * one running the plan simply has nothing to say). Same access check and kill switch as above.
    */
-  @Sse("/api/projects/:projectId/agents/zyra/chat/sessions/:sessionId/plan/events")
+  @Sse("/api/projects/:projectId/agents/asistenqa/chat/sessions/:sessionId/plan/events")
   async zyraPlanEvents(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -196,7 +196,7 @@ export class ZyraController {
     return merge(events, heartbeat);
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/chat/sessions/:sessionId/messages/:messageId/continue")
+  @Post("/api/projects/:projectId/agents/asistenqa/chat/sessions/:sessionId/messages/:messageId/continue")
   async continueZyraChatMessage(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -222,7 +222,7 @@ export class ZyraController {
     return this.legacy.continueZyraChatMessage(projectId, req.userId, sessionId, messageId, onStage, onSettled, Boolean(body?.narrow));
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/chat/sessions/:sessionId/stop-plan")
+  @Post("/api/projects/:projectId/agents/asistenqa/chat/sessions/:sessionId/stop-plan")
   stopZyraChatPlan(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -231,7 +231,7 @@ export class ZyraController {
     return this.legacy.stopZyraChatPlan(projectId, req.userId, sessionId);
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/chat/sessions/:sessionId/resume-plan")
+  @Post("/api/projects/:projectId/agents/asistenqa/chat/sessions/:sessionId/resume-plan")
   resumeZyraChatPlan(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -240,17 +240,17 @@ export class ZyraController {
     return this.legacy.resumeZyraChatPlan(projectId, req.userId, sessionId);
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/tasks")
+  @Post("/api/projects/:projectId/agents/asistenqa/tasks")
   createZyraTask(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Body() body: Record<string, any>) {
     return this.legacy.aiGenerate(projectId, req.userId, body);
   }
 
-  @Get("/api/projects/:projectId/agents/zyra/tasks/:taskId")
+  @Get("/api/projects/:projectId/agents/asistenqa/tasks/:taskId")
   getZyraTask(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Param("taskId") taskId: string) {
     return this.legacy.zyraTask(projectId, req.userId, taskId);
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/tasks/:taskId/feedback")
+  @Post("/api/projects/:projectId/agents/asistenqa/tasks/:taskId/feedback")
   feedbackZyraTask(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -260,7 +260,7 @@ export class ZyraController {
     return this.legacy.zyraFeedback(projectId, req.userId, taskId, body);
   }
 
-  @Delete("/api/projects/:projectId/agents/zyra/tasks/:taskId/drafts/:draftIndex")
+  @Delete("/api/projects/:projectId/agents/asistenqa/tasks/:taskId/drafts/:draftIndex")
   deleteZyraDraft(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -270,7 +270,7 @@ export class ZyraController {
     return this.legacy.zyraDeleteDraft(projectId, req.userId, taskId, Number(draftIndex));
   }
 
-  @Patch("/api/projects/:projectId/agents/zyra/tasks/:taskId/drafts/:draftIndex")
+  @Patch("/api/projects/:projectId/agents/asistenqa/tasks/:taskId/drafts/:draftIndex")
   editZyraDraft(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
@@ -281,22 +281,22 @@ export class ZyraController {
     return this.legacy.zyraEditDraft(projectId, req.userId, taskId, Number(draftIndex), body);
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/tasks/:taskId/close")
+  @Post("/api/projects/:projectId/agents/asistenqa/tasks/:taskId/close")
   closeZyraTask(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Param("taskId") taskId: string) {
     return this.legacy.zyraCloseTask(projectId, req.userId, taskId);
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/tasks/:taskId/save")
+  @Post("/api/projects/:projectId/agents/asistenqa/tasks/:taskId/save")
   saveZyraTask(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Param("taskId") taskId: string, @Body() body: Record<string, any>) {
     return this.legacy.zyraSave(projectId, req.userId, taskId, body);
   }
 
-  @Get("/api/projects/:projectId/agents/zyra/tasks/:taskId/ticket-comments")
+  @Get("/api/projects/:projectId/agents/asistenqa/tasks/:taskId/ticket-comments")
   zyraTaskTicketComments(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string, @Param("taskId") taskId: string) {
     return this.legacy.zyraTaskTicketComments(projectId, req.userId, taskId);
   }
 
-  @Post("/api/projects/:projectId/agents/zyra/tasks/:taskId/ticket-comments/:commentId/retry")
+  @Post("/api/projects/:projectId/agents/asistenqa/tasks/:taskId/ticket-comments/:commentId/retry")
   retryZyraTicketComment(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,

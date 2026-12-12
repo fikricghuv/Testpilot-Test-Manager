@@ -1884,7 +1884,10 @@ export class ZyraAiService {
       runOperations: caps.runOperations !== false,
       bugOperations: caps.bugOperations !== false,
       automationOperations: caps.automationOperations !== false,
-      performanceOperations: caps.performanceOperations !== false
+      performanceOperations: caps.performanceOperations !== false,
+      manualRequirements: caps.manualRequirements !== false,
+      qaAssessment: caps.qaAssessment !== false,
+      releaseReadiness: caps.releaseReadiness !== false
     };
   }
 
@@ -1906,7 +1909,10 @@ export class ZyraAiService {
     runOperations: "Test run operations are off for this project",
     bugOperations: "Bug operations are off for this project",
     automationOperations: "Playwright automation operations are off for this project",
-    performanceOperations: "Grafana k6 performance operations are off for this project"
+    performanceOperations: "Grafana k6 performance operations are off for this project",
+    manualRequirements: "Manual requirements access is off for this project",
+    qaAssessment: "QA Assessment access is off for this project",
+    releaseReadiness: "Release readiness & document checklist access is off for this project"
   };
 
   zyraCapabilityDisabled(capability: keyof ZyraCapabilities, existingCount: number): ZyraChatDecision {
@@ -1918,7 +1924,10 @@ export class ZyraAiService {
       runOperations: "Test run operations (create, update, delete)",
       bugOperations: "Bug operations (create, update, delete)",
       automationOperations: "Playwright automation operations (generate, heal, run scripts)",
-      performanceOperations: "Grafana k6 performance operations (create, run, analyze load tests)"
+      performanceOperations: "Grafana k6 performance operations (create, run, analyze load tests)",
+      manualRequirements: "Manual requirements access (REQ-MANUAL-*)",
+      qaAssessment: "QA Assessment access (risk & handover summary)",
+      releaseReadiness: "Release readiness & document checklist access"
     };
     const reason = zyraReplyLanguage() === "ru"
       ? ZYRA_RU.capabilityDisabled(ZYRA_RU.capabilityLabel[capability])

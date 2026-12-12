@@ -114,7 +114,7 @@ export async function trackAiGenerationSaved(
   });
 }
 
-export interface ZyraTask {
+export interface AsistenQaTask {
   id: string;
   // "zyra_chat" for a chat-staged batch, "zyra_archive_sweep" for a sweep-staged one — not just
   // "openai" | "anthropic" (real task-board generation calls), matching what the backend actually
@@ -155,6 +155,9 @@ export interface ZyraCapabilities {
   bugOperations: boolean;
   automationOperations: boolean;
   performanceOperations: boolean;
+  manualRequirements: boolean;
+  qaAssessment: boolean;
+  releaseReadiness: boolean;
 }
 
 export interface ZyraAgentState {
@@ -191,7 +194,7 @@ export interface ZyraAgentState {
    * derived from `tasks` below, which is capped to the 50 most recently updated rows.
    */
   approvalRate: number | null;
-  tasks: ZyraTask[];
+  tasks: AsistenQaTask[];
 }
 
 export interface ZyraChatTestcaseRow {
@@ -339,75 +342,47 @@ export interface ZyraChatSession {
 }
 
 export async function getZyraAgent(projectId: string): Promise<ZyraAgentState> {
-  return api<ZyraAgentState>(`/api/projects/${projectId}/agents/zyra`);
-}
-
-export interface NyraProject {
-  id: string;
-  name: string;
-  appUrl: string | null;
-  hasTestAccount: boolean;
-  username: string | null;
-  loginMethod: string | null;
-  createdAt: string | null;
-}
-
-export interface NyraCreateInput {
-  name: string;
-  appUrl: string;
-  testAccount?: { loginUrl?: string; username?: string; loginMethod?: "password"; password?: string };
-}
-
-export async function getNyraAgent(projectId: string): Promise<{ configured: boolean }> {
-  return api(`/api/projects/${projectId}/agents/nyra`);
-}
-
-export async function listNyraProjects(projectId: string): Promise<{ list: NyraProject[] }> {
-  return api(`/api/projects/${projectId}/agents/nyra/projects`);
-}
-
-export async function createNyraProject(projectId: string, data: NyraCreateInput): Promise<NyraProject> {
-  return api(`/api/projects/${projectId}/agents/nyra/projects`, { method: "POST", body: data });
+  return api<ZyraAgentState>(`/api/projects/${projectId}/agents/asistenqa`);
 }
 
 export async function testZyraAiConnection(projectId: string): Promise<{ ok: boolean; provider: string; model: string; error?: string; latencyMs: number }> {
-  return api(`/api/projects/${projectId}/agents/zyra/test`);
+  return api(`/api/projects/${projectId}/agents/asistenqa/test`);
 }
 
 export async function updateZyraSettings(
   projectId: string,
   data: { testcaseRange?: string; capabilities?: Partial<ZyraCapabilities> }
 ): Promise<{ testcaseCount: number; testcaseRange: string; capabilities: ZyraCapabilities }> {
-  return api<{ testcaseCount: number; testcaseRange: string; capabilities: ZyraCapabilities }>(`/api/projects/${projectId}/agents/zyra/settings`, {
+  return api<{ testcaseCount: number; testcaseRange: string; capabilities: ZyraCapabilities }>(`/api/projects/${projectId}/agents/asistenqa/settings`, {
     method: "PATCH",
     body: data,
   });
 }
 
 export async function listZyraChatSessions(projectId: string): Promise<{ list: ZyraChatSession[] }> {
-  return api<{ list: ZyraChatSession[] }>(`/api/projects/${projectId}/agents/zyra/chat/sessions`);
+  return api<{ list: ZyraChatSession[] }>(`/api/projects/${projectId}/agents/asistenqa/chat/sessions`);
 }
 
 export async function createZyraChatSession(projectId: string, data: { title?: string } = {}): Promise<ZyraChatSession> {
-  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/zyra/chat/sessions`, {
+  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/asistenqa/chat/sessions`, {
     method: "POST",
     body: data,
   });
 }
 
 export async function getZyraChatSession(projectId: string, sessionId: string): Promise<ZyraChatSession> {
-  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}`);
+  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}`);
 }
 
 export async function renameZyraChatSession(projectId: string, sessionId: string, title: string): Promise<ZyraChatSession> {
-  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}`, {
+  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}`, {
     method: "PATCH",
     body: { title },
   });
 }
 
 export async function deleteZyraChatSession(projectId: string, sessionId: string): Promise<{ success: boolean }> {
-  return api(`/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}`, { method: "DELETE" });
+  return api(`/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}`, { method: "DELETE" });
 }
 
 /**
@@ -422,7 +397,7 @@ export async function sendZyraChatMessage(
   message: string,
   opts: { turnId?: string; selectedTestcaseIds?: string[] } = {}
 ): Promise<{ message: ZyraChatMessage; session: ZyraChatSession }> {
-  return api(`/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}/messages`, {
+  return api(`/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}/messages`, {
     method: "POST",
     body: {
       message,
@@ -450,7 +425,7 @@ export async function startZyraChatMessage(
   message: string,
   opts: { turnId?: string; choice?: { messageId: string; optionId: string }; selectedTestcaseIds?: string[] } = {}
 ): Promise<{ accepted: true; userMessageId: string; session: ZyraChatSession }> {
-  return api(`/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}/messages`, {
+  return api(`/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}/messages`, {
     method: "POST",
     body: {
       message,
@@ -485,7 +460,7 @@ export async function continueZyraChatMessage(
   messageId: string,
   opts: { turnId?: string; narrow?: boolean } = {}
 ): Promise<{ session: ZyraChatSession; accepted: boolean }> {
-  return api(`/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}/messages/${messageId}/continue`, {
+  return api(`/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}/messages/${messageId}/continue`, {
     method: "POST",
     body: { turnId: opts.turnId, narrow: opts.narrow },
   });
@@ -514,7 +489,7 @@ export type ZyraPlanEvent =
   | { kind: "unknown" };
 
 export function openZyraPlanEvents(projectId: string, sessionId: string): EventSource {
-  return new EventSource(`${API_BASE}/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}/plan/events`, { withCredentials: true });
+  return new EventSource(`${API_BASE}/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}/plan/events`, { withCredentials: true });
 }
 
 /**
@@ -528,24 +503,24 @@ export function openZyraPlanEvents(projectId: string, sessionId: string): EventS
  */
 export function openZyraTurnProgress(projectId: string, sessionId: string, turnId: string): EventSource {
   return new EventSource(
-    `${API_BASE}/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}/turns/${turnId}/events`,
+    `${API_BASE}/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}/turns/${turnId}/events`,
     { withCredentials: true }
   );
 }
 
 export async function stopZyraChatPlan(projectId: string, sessionId: string): Promise<ZyraChatSession> {
-  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}/stop-plan`, {
+  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}/stop-plan`, {
     method: "POST",
   });
 }
 
 export async function resumeZyraChatPlan(projectId: string, sessionId: string): Promise<ZyraChatSession> {
-  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/zyra/chat/sessions/${sessionId}/resume-plan`, {
+  return api<ZyraChatSession>(`/api/projects/${projectId}/agents/asistenqa/chat/sessions/${sessionId}/resume-plan`, {
     method: "POST",
   });
 }
 
-export async function createZyraTask(
+export async function createAsistenQaTask(
   projectId: string,
   data: {
     story: string;
@@ -557,30 +532,30 @@ export async function createZyraTask(
     knowledgeItemIds?: string[];
     count?: number;
   }
-): Promise<GenerateAiTestCasesResponse & { task: ZyraTask; tokenUsage: { input: number; output: number; total: number } }> {
-  return api(`/api/projects/${projectId}/agents/zyra/tasks`, {
+): Promise<GenerateAiTestCasesResponse & { task: AsistenQaTask; tokenUsage: { input: number; output: number; total: number } }> {
+  return api(`/api/projects/${projectId}/agents/asistenqa/tasks`, {
     method: "POST",
     body: data,
   });
 }
 
-export async function getZyraTask(projectId: string, taskId: string): Promise<ZyraTask> {
-  return api<ZyraTask>(`/api/projects/${projectId}/agents/zyra/tasks/${taskId}`);
+export async function getAsistenQaTask(projectId: string, taskId: string): Promise<AsistenQaTask> {
+  return api<AsistenQaTask>(`/api/projects/${projectId}/agents/asistenqa/tasks/${taskId}`);
 }
 
-export async function sendZyraFeedback(
+export async function sendAsistenQaFeedback(
   projectId: string,
   taskId: string,
   data: string | { feedback: string; referenceNote?: string; jiraIssueKeys?: string[]; linearIssueKeys?: string[]; notionPageIds?: string[] }
-): Promise<GenerateAiTestCasesResponse & { task: ZyraTask; tokenUsage: { input: number; output: number; total: number } }> {
-  return api(`/api/projects/${projectId}/agents/zyra/tasks/${taskId}/feedback`, {
+): Promise<GenerateAiTestCasesResponse & { task: AsistenQaTask; tokenUsage: { input: number; output: number; total: number } }> {
+  return api(`/api/projects/${projectId}/agents/asistenqa/tasks/${taskId}/feedback`, {
     method: "POST",
     body: typeof data === "string" ? { feedback: data } : data,
   });
 }
 
-export async function deleteZyraTaskDraft(projectId: string, taskId: string, draftIndex: number): Promise<ZyraTask> {
-  return api<ZyraTask>(`/api/projects/${projectId}/agents/zyra/tasks/${taskId}/drafts/${draftIndex}`, {
+export async function deleteAsistenQaTaskDraft(projectId: string, taskId: string, draftIndex: number): Promise<AsistenQaTask> {
+  return api<AsistenQaTask>(`/api/projects/${projectId}/agents/asistenqa/tasks/${taskId}/drafts/${draftIndex}`, {
     method: "DELETE",
   });
 }
@@ -591,15 +566,15 @@ export async function editZyraTaskDraft(
   taskId: string,
   draftIndex: number,
   fields: Record<string, unknown>
-): Promise<ZyraTask> {
-  return api<ZyraTask>(`/api/projects/${projectId}/agents/zyra/tasks/${taskId}/drafts/${draftIndex}`, {
+): Promise<AsistenQaTask> {
+  return api<AsistenQaTask>(`/api/projects/${projectId}/agents/asistenqa/tasks/${taskId}/drafts/${draftIndex}`, {
     method: "PATCH",
     body: fields,
   });
 }
 
-export async function closeZyraTask(projectId: string, taskId: string): Promise<ZyraTask> {
-  return api<ZyraTask>(`/api/projects/${projectId}/agents/zyra/tasks/${taskId}/close`, {
+export async function closeAsistenQaTask(projectId: string, taskId: string): Promise<AsistenQaTask> {
+  return api<AsistenQaTask>(`/api/projects/${projectId}/agents/asistenqa/tasks/${taskId}/close`, {
     method: "POST",
   });
 }
@@ -617,19 +592,19 @@ export interface ZyraTicketComment {
   updatedAt: string;
 }
 
-export async function listZyraTaskTicketComments(projectId: string, taskId: string): Promise<ZyraTicketComment[]> {
-  const res = await api<{ list: ZyraTicketComment[] }>(`/api/projects/${projectId}/agents/zyra/tasks/${taskId}/ticket-comments`);
+export async function listAsistenQaTaskTicketComments(projectId: string, taskId: string): Promise<ZyraTicketComment[]> {
+  const res = await api<{ list: ZyraTicketComment[] }>(`/api/projects/${projectId}/agents/asistenqa/tasks/${taskId}/ticket-comments`);
   return res.list || [];
 }
 
 /** Re-sends a failed ticket comment; resolves with its outcome (posted, or failed with the reason). */
-export async function retryZyraTicketComment(projectId: string, taskId: string, commentId: string): Promise<ZyraTicketComment> {
-  return api<ZyraTicketComment>(`/api/projects/${projectId}/agents/zyra/tasks/${taskId}/ticket-comments/${commentId}/retry`, {
+export async function retryAsistenQaTicketComment(projectId: string, taskId: string, commentId: string): Promise<ZyraTicketComment> {
+  return api<ZyraTicketComment>(`/api/projects/${projectId}/agents/asistenqa/tasks/${taskId}/ticket-comments/${commentId}/retry`, {
     method: "POST",
   });
 }
 
-export async function saveZyraTask(
+export async function saveAsistenQaTask(
   projectId: string,
   taskId: string,
   data: { selectedDraftIndexes: number[]; suiteId?: string; suiteName?: string }
@@ -640,7 +615,7 @@ export async function saveZyraTask(
   /** Chat-staged batches only: drafts left un-saved by a partial selection, still pending review. */
   remaining?: number;
 }> {
-  return api(`/api/projects/${projectId}/agents/zyra/tasks/${taskId}/save`, {
+  return api(`/api/projects/${projectId}/agents/asistenqa/tasks/${taskId}/save`, {
     method: "POST",
     body: data,
   });
@@ -697,27 +672,27 @@ export async function zyraTriageFailure(
   projectId: string,
   data: { runId?: string; executionId?: string; testcaseId?: string }
 ): Promise<ZyraFailureTriageResult> {
-  return api(`/api/projects/${projectId}/agents/zyra/triage-failure`, { method: "POST", body: data });
+  return api(`/api/projects/${projectId}/agents/asistenqa/triage-failure`, { method: "POST", body: data });
 }
 
 export async function zyraAnalyzePerformance(
   projectId: string,
   data: { performanceTestId: string; runId?: string }
 ): Promise<ZyraPerformanceInsightsResult> {
-  return api(`/api/projects/${projectId}/agents/zyra/analyze-performance`, { method: "POST", body: data });
+  return api(`/api/projects/${projectId}/agents/asistenqa/analyze-performance`, { method: "POST", body: data });
 }
 
 export async function zyraGenerateTestData(
   projectId: string,
   data: { testcaseId?: string; prompt?: string }
 ): Promise<ZyraTestDataResult> {
-  return api(`/api/projects/${projectId}/agents/zyra/generate-test-data`, { method: "POST", body: data });
+  return api(`/api/projects/${projectId}/agents/asistenqa/generate-test-data`, { method: "POST", body: data });
 }
 
 export async function zyraGenerateAutomation(
   projectId: string,
   data: { testcaseId: string; targetUrl: string; instructions?: string | null }
 ): Promise<TestAgentJobRecord> {
-  return api(`/api/projects/${projectId}/agents/zyra/generate-automation`, { method: "POST", body: data });
+  return api(`/api/projects/${projectId}/agents/asistenqa/generate-automation`, { method: "POST", body: data });
 }
 

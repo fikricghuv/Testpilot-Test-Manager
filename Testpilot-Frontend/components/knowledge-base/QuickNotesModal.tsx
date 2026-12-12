@@ -197,7 +197,8 @@ export default function QuickNotesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[1px]"
+      role="presentation"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay-backdrop)] p-4 backdrop-blur-sm animate-modal-backdrop"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -206,7 +207,7 @@ export default function QuickNotesModal({
         role="dialog"
         aria-modal="true"
         aria-label="Quick Notes"
-        className="flex h-[min(85vh,720px)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl"
+        className="flex h-[min(85vh,720px)] w-full max-w-5xl flex-col overflow-hidden rounded-[10px] border border-[var(--border)] bg-[var(--surface-overlay)] shadow-[var(--shadow-elevated)] animate-modal-scale"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">

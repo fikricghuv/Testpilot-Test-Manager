@@ -76,7 +76,9 @@ function ZyraMark({ size = 24 }: { size?: number }) {
 // ─── Quick actions shown on empty chat ───────────────────────────────────────
 // Label and prompt text are "quick.<id>.label" / "quick.<id>.prompt" in lib/zyra-i18n.ts — both
 // localized, so a Russian session's chip puts a Russian prompt in the composer.
-const QUICK_ACTIONS = ["smoke", "gaps", "negative", "expected", "regression", "review", "edge", "api"] as const;
+import { ASISTENQA_QUICK_ACTIONS, asistenqaItemTag } from "@/lib/asistenqa-constants";
+
+const QUICK_ACTIONS = ASISTENQA_QUICK_ACTIONS;
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
 function formatTime(value?: string, locale?: string) {
@@ -480,7 +482,7 @@ function MessageBubble({
     return (
       <article className="flex justify-end">
         <div className="flex max-w-[70%] flex-col items-end gap-1">
-          <div className="rounded-[10px] border border-[var(--brand-border)] bg-[var(--brand-soft)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--foreground)]">
+          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--foreground)] dark:border-[var(--brand-border)] dark:bg-[var(--brand-soft)]">
             <div className="whitespace-pre-wrap">{text}</div>
           </div>
           <time className="px-1 font-mono text-[10px] text-[var(--muted)]">{formatTime(message.createdAt, t.locale)}</time>
@@ -539,14 +541,14 @@ function MessageBubble({
           <summary className="cursor-pointer text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] select-none">
             {t("msg.reasoning")}
           </summary>
-          <div className="mt-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-2 text-xs leading-5 text-[var(--muted)]">
+          <div className="mt-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs leading-5 text-[var(--muted)]">
             {reasoning}
           </div>
         </details>
       )}
 
       <div
-        className="zyra-prose max-w-[720px] text-[13px] leading-[1.7] text-[var(--muted)]"
+        className="zyra-prose max-w-[720px] rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[13px] leading-[1.7] text-[var(--foreground)] dark:text-[var(--muted)]"
         dangerouslySetInnerHTML={{ __html: renderMarkdown(text) }}
       />
 
@@ -799,10 +801,7 @@ const ZYRA_TAGS: Record<ZyraTraceStepStatus, { text: string; tag: string; marker
 
 /** The item-row tag: a real key when the source has one, `DOC` for a knowledge item (no key of its own), nothing for a bug (its `id` is a UUID, never shown). */
 function zyraItemTag(stage: string, item: Record<string, unknown>): string {
-  if (item.externalId) return String(item.externalId);
-  if (item.key) return String(item.key);
-  if (stage === "context:knowledge") return "DOC";
-  return "";
+  return asistenqaItemTag(stage, item);
 }
 
 function zyraStepKey(step: ZyraBacklogStep): string {
@@ -1045,7 +1044,7 @@ function NoKeyBanner({ projectId }: { projectId: string }) {
         <Link href="/settings?tab=ai" className="inline-flex items-center justify-center gap-1 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-white hover:bg-amber-700">
           {t("nokey.setup")}
         </Link>
-        <Link href={`/projects/${projectId}/agents/zyra/settings`} className="text-xs text-amber-700/70 hover:underline dark:text-amber-400/70">
+        <Link href={`/projects/${projectId}/agents/asistenqa/settings`} className="text-xs text-amber-700/70 hover:underline dark:text-amber-400/70">
           {t("nokey.settings")}
         </Link>
       </div>
@@ -1058,7 +1057,7 @@ function createLocalMessageId() {
   return `local-${Date.now()}`;
 }
 
-export function ZyraWorkspace({
+export function AsistenQaWorkspace({
   projectId,
   projectName = "",
   mode = "page",
@@ -1732,11 +1731,11 @@ export function ZyraWorkspace({
                     {agent.agent.active ? t("top.aiConnected") : t("top.noAiKey")}
                   </StatusChip>
                 )}
-                <Link href={`/projects/${projectId}/agents/tasks`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-secondary)]">
+                <Link href={`/projects/${projectId}/agents/tasks`} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]">
                   <IconClipboardCheck size={15} stroke={1.9} />
                   {t("top.taskBoard")}
                 </Link>
-                <Link href={`/projects/${projectId}/agents/zyra/settings`} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--surface-secondary)]">
+                <Link href={`/projects/${projectId}/agents/asistenqa/settings`} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]">
                   <IconSettings size={15} stroke={1.9} />
                   {t("top.settings")}
                 </Link>
