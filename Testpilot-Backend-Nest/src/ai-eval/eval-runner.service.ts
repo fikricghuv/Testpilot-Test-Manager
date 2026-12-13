@@ -1,4 +1,4 @@
-import { HttpException, Injectable } from "@nestjs/common";
+import { forwardRef, HttpException, Inject, Injectable } from "@nestjs/common";
 import { execSync } from "child_process";
 import { createHash } from "crypto";
 import * as fs from "fs";
@@ -121,7 +121,7 @@ function formatAttemptPath(datasetId: string, attemptNumber: number): string {
 
 @Injectable()
 export class EvalRunnerService {
-  constructor(private readonly legacyService: LegacyService) {}
+  constructor(@Inject(forwardRef(() => LegacyService)) private readonly legacyService: LegacyService) {}
 
   async executeDataset(
     items: GoldenDatasetItem[],

@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useParams } from "@/lib/routeParams";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { IconEye, IconPencil, IconSparkles } from "@tabler/icons-react";
+import { IconEye, IconPencil, IconSearch, IconSparkles } from "@tabler/icons-react";
 import {
   createAsistenQaTask,
   getZyraAgent,
   listKnowledgeDocuments,
+  listManualRequirements,
   type KnowledgeDocument,
+  type ManualRequirementItem,
   type ZyraAgentState,
   type AsistenQaTask,
   asistenQaTaskTicketKeys,
@@ -26,7 +28,32 @@ import { getPageCache, setPageCache } from "@/lib/pageDataCache";
 interface AgentsTasksPageData {
   state: ZyraAgentState;
   knowledgeItems: KnowledgeDocument[];
+  manualRequirements?: ManualRequirementItem[];
 }
+
+const TASK_TEMPLATES = [
+  {
+    id: "feature",
+    label: "New Feature",
+    story: "As a [role], I want to [action] so that [benefit].",
+    context: "### Business Rules\n- Describe core rules, validation, and permissions.\n\n### Edge Cases\n- Empty/invalid input\n- Unauthorized access\n- Network/API failure",
+    acceptanceCriteria: "1. Given ..., when ..., then ...\n2. Given invalid input, when submitting, then show a clear validation error.\n3. Given changes are saved, when refreshing the page, then the state persists.",
+  },
+  {
+    id: "api",
+    label: "API Endpoint",
+    story: "As an API consumer, I want [METHOD /endpoint] to handle [action] reliably with proper validation and status codes.",
+    context: "### Request & Response\n- Endpoint: `METHOD /api/...`\n- Auth: required role / token scope\n- Payload constraints & boundary values",
+    acceptanceCriteria: "1. Valid request returns 200/201 with the expected response schema.\n2. Missing or malformed fields return 400.\n3. Unauthenticated or unauthorized request returns 401/403.\n4. Duplicate/conflict case returns 409 or proper error message.",
+  },
+  {
+    id: "bugfix",
+    label: "Bug Fix / Regression",
+    story: "Verify that [bug description] is fixed and does not regress existing flows.",
+    context: "### Root Cause & Fix Scope\n- Previous broken behavior:\n- Expected fixed behavior:\n- Related modules that must remain unaffected:",
+    acceptanceCriteria: "1. Reproducing the original steps now succeeds without error.\n2. Boundary/edge inputs around the fix behave consistently.\n3. Existing happy-path flows in the same module pass.",
+  },
+] as const;
 
 const columns = [
   { key: "todo", label: "To Do", dot: "var(--muted-soft)" },
@@ -37,6 +64,24 @@ const columns = [
 ] as const;
 
 type TaskView = "tasks" | "kanban" | "review";
+type TaskTypeKey = "generate_testcases" | "coverage_audit" | "requirements";
+
+const TASK_TYPES: Array<{ key: TaskTypeKey; label: string; prefix: string; description: string }> = [
+  { key: "generate_testcases", label: "Test Cases", prefix: "", description: "Generate test cases from Story & AC" },
+  { key: "requirements", label: "Requirements", prefix: "", description: "Generate manual REQ-MANUAL-* drafts" },
+  { key: "coverage_audit", label: "Coverage Audit", prefix: "[Coverage Audit]", description: "Identify missing scenarios & gaps" },
+];
+
+function detectTaskType(userStory: string, storedTaskType?: string): TaskTypeKey {
+  if (storedTaskType === "requirements") return "requirements";
+  const s = (userStory || "").trim();
+  if (/^\[Coverage Audit\]/i.test(s)) return "coverage_audit";
+  return "generate_testcases";
+}
+
+function taskTypeBadgeLabel(type: TaskTypeKey): string {
+  return TASK_TYPES.find((t) => t.key === type)?.label ?? "Test Cases";
+}
 
 function htmlToPlainText(html: string): string {
   // The knowledge-base editor only ever produces rich-text markup (paragraphs, lists, headings,
@@ -107,6 +152,12 @@ export default function ZyraTasksPage() {
   const cached = getPageCache<AgentsTasksPageData>(cacheKey);
   const [state, setState] = useState<ZyraAgentState | null>(cached?.state ?? null);
   const [knowledgeItems, setKnowledgeItems] = useState<KnowledgeDocument[]>(cached?.knowledgeItems ?? []);
+  const [manualRequirements, setManualRequirements] = useState<ManualRequirementItem[]>(cached?.manualRequirements ?? []);
+  const [selectedReqIds, setSelectedReqIds] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [taskTypeFilter, setTaskTypeFilter] = useState<string>("all");
+  const [taskType, setTaskType] = useState<TaskTypeKey>("generate_testcases");
   const [story, setStory] = useState("");
   const [context, setContext] = useState("");
   // Context is prone to holding a large Jira/Linear-synced Markdown dump (see
@@ -136,13 +187,18 @@ export default function ZyraTasksPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const agentState = await getZyraAgent(projectId);
+      const [agentState, kb, reqs] = await Promise.all([
+        getZyraAgent(projectId),
+        listKnowledgeDocuments(projectId).catch(() => ({ list: [], total: 0 })),
+        listManualRequirements(projectId).catch(() => ({ list: [] as ManualRequirementItem[] })),
+      ]);
       setState(agentState);
-      const kb = await listKnowledgeDocuments(projectId).catch(() => ({ list: [], total: 0 }));
       const items = kb.list || [];
+      const reqList = reqs.list || [];
       setKnowledgeItems(items);
+      setManualRequirements(reqList);
       setError(null);
-      setPageCache(`agents-tasks:${projectId}`, { state: agentState, knowledgeItems: items });
+      setPageCache(`agents-tasks:${projectId}`, { state: agentState, knowledgeItems: items, manualRequirements: reqList });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load agent tasks.");
     } finally {
@@ -157,6 +213,7 @@ export default function ZyraTasksPage() {
     if (existing) {
       setState(existing.state);
       setKnowledgeItems(existing.knowledgeItems);
+      setManualRequirements(existing.manualRequirements ?? []);
       setLoading(false);
     } else {
       setLoading(true);
@@ -195,15 +252,30 @@ export default function ZyraTasksPage() {
     return () => clearInterval(timer);
   }, [hasActiveTask, refreshTasks]);
 
+  const filteredTasks = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return (state?.tasks || []).filter((task) => {
+      if (statusFilter !== "all" && normalizeStatus(task.taskStatus) !== statusFilter) return false;
+      if (taskTypeFilter !== "all" && detectTaskType(task.userStory, task.taskType) !== taskTypeFilter) return false;
+      if (!q) return true;
+      const tickets = asistenQaTaskTicketKeys(task).join(" ").toLowerCase();
+      return (
+        task.userStory.toLowerCase().includes(q) ||
+        (task.context || "").toLowerCase().includes(q) ||
+        tickets.includes(q)
+      );
+    });
+  }, [state, searchQuery, statusFilter, taskTypeFilter]);
+
   const tasksByColumn = useMemo(() => {
     const grouped = new Map<string, AsistenQaTask[]>();
     for (const column of columns) grouped.set(column.key, []);
-    for (const task of state?.tasks || []) {
+    for (const task of filteredTasks) {
       const key = normalizeStatus(task.taskStatus);
       grouped.set(key, [...(grouped.get(key) || []), task]);
     }
     return grouped;
-  }, [state]);
+  }, [filteredTasks]);
 
   async function handleCreateTask(event: React.FormEvent) {
     event.preventDefault();
@@ -211,18 +283,26 @@ export default function ZyraTasksPage() {
     setMessage(null);
     setError(null);
     try {
+      const typeMeta = TASK_TYPES.find((t) => t.key === taskType);
+      const prefixedStory =
+        typeMeta?.prefix && !story.trim().toLowerCase().startsWith(typeMeta.prefix.toLowerCase())
+          ? `${typeMeta.prefix} ${story.trim()}`
+          : story;
       await createAsistenQaTask(projectId, {
-        story,
+        story: prefixedStory,
         context,
         acceptanceCriteria,
         knowledgeItemIds: selectedKnowledgeItemIds,
         count: state?.settings.testcaseCount,
+        taskType: taskType === "requirements" ? "requirements" : "test_cases",
       });
       setStory("");
       setContext("");
       setContextEditing(false);
       setAcceptanceCriteria("");
       setSelectedKnowledgeItemIds([]);
+      setSelectedReqIds([]);
+      setTaskType("generate_testcases");
       setCreateOpen(false);
       setMessage("Task created in Todo. Asisten QA will pick it up and move it to In Progress.");
       await loadData();
@@ -231,6 +311,36 @@ export default function ZyraTasksPage() {
     } finally {
       setWorking(false);
     }
+  }
+
+  function handleApplyTemplate(templateId: (typeof TASK_TEMPLATES)[number]["id"]) {
+    const tpl = TASK_TEMPLATES.find((t) => t.id === templateId);
+    if (!tpl) return;
+    setStory(tpl.story);
+    setContext(tpl.context);
+    setContextEditing(true);
+    setAcceptanceCriteria(tpl.acceptanceCriteria);
+  }
+
+  function handleSelectManualRequirement(reqId: string) {
+    if (!reqId || selectedReqIds.includes(reqId)) return;
+    const req = manualRequirements.find((r) => r.id === reqId);
+    if (!req) return;
+    setSelectedReqIds((prev) => [...prev, reqId]);
+    const label = `${req.reqKey}: ${req.title}`;
+    setStory((prev) => (!prev.trim() ? label : prev.includes(req.reqKey) ? prev : `${prev.trim()}\n${label}`));
+    const meta = [
+      `### Requirement ${req.reqKey}`,
+      req.module ? `- **Module:** ${req.module}` : "",
+      `- **Priority:** ${req.priority} | **Status:** ${req.status}`,
+      req.description ? `\n${req.description}` : "",
+    ].filter(Boolean).join("\n");
+    setContext((prev) => (!prev.trim() ? meta : `${prev.trim()}\n\n${meta}`));
+    setContextEditing(true);
+    setAcceptanceCriteria((prev) => {
+      const acLine = `- Verify ${req.reqKey} (${req.title}) meets expected behavior and handles invalid/edge inputs.`;
+      return !prev.trim() ? acLine : `${prev.trim()}\n${acLine}`;
+    });
   }
 
   function handleSelectKnowledgeItem(id: string) {
@@ -284,7 +394,7 @@ export default function ZyraTasksPage() {
     );
   }
 
-  const tasks = state.tasks || [];
+  const tasks = filteredTasks;
 
   return (
     <StandardPageLayout
@@ -353,8 +463,39 @@ export default function ZyraTasksPage() {
         </div>
       </div>
 
+      {activeView !== "review" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[220px] flex-1 max-w-sm">
+            <IconSearch size={15} stroke={1.75} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search tasks by story, context, or ticket..."
+              className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-[13px] text-[var(--foreground)] outline-none transition-colors focus:border-[var(--border-strong)]"
+            />
+          </div>
+          <div className="w-44">
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="all">All statuses</option>
+              {columns.map((col) => (
+                <option key={col.key} value={col.key}>{col.label}</option>
+              ))}
+            </Select>
+          </div>
+          <div className="w-44">
+            <Select value={taskTypeFilter} onChange={(e) => setTaskTypeFilter(e.target.value)}>
+              <option value="all">All task types</option>
+              {TASK_TYPES.map((t) => (
+                <option key={t.key} value={t.key}>{t.label}</option>
+              ))}
+            </Select>
+          </div>
+        </div>
+      )}
+
       {activeView === "tasks" ? (
-        <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <section className="animate-page-enter overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
           <div className="grid grid-cols-[minmax(240px,1fr)_140px_180px_150px_120px] gap-3 border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-3 text-xs font-semibold uppercase text-[var(--muted)] max-lg:hidden">
             <span>Task</span>
             <span>Status</span>
@@ -368,9 +509,14 @@ export default function ZyraTasksPage() {
                 type="button"
                 key={task.id}
                 onClick={() => setQuickViewTask(task)}
-                className="grid w-full gap-3 px-4 py-4 text-left transition-colors hover:bg-[var(--surface-secondary)] lg:grid-cols-[minmax(240px,1fr)_140px_180px_150px_120px] lg:items-center"
+                className="grid w-full gap-3 px-4 py-4 text-left transition-[background-color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.995] lg:grid-cols-[minmax(240px,1fr)_140px_180px_150px_120px] lg:items-center"
               >
                 <div className="min-w-0">
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex rounded-[4px] border border-[var(--border)] bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--muted)]">
+                      {taskTypeBadgeLabel(detectTaskType(task.userStory, task.taskType))}
+                    </span>
+                  </div>
                   <h2 className="line-clamp-2 text-sm font-semibold text-[var(--foreground)]">{task.userStory}</h2>
                   {normalizeStatus(task.taskStatus) === "failed" ? (
                     <p className="mt-1 line-clamp-2 text-xs text-[var(--error-foreground)]">{latestFailureDetail(task.activities)}</p>
@@ -396,7 +542,7 @@ export default function ZyraTasksPage() {
       ) : activeView === "review" ? (
         <ReviewBoard projectId={projectId} />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-5">
+        <div className="animate-page-enter grid gap-4 xl:grid-cols-5">
           {columns.map((column) => {
             const columnTasks = tasksByColumn.get(column.key) || [];
             const isDone = column.key === "done";
@@ -415,9 +561,14 @@ export default function ZyraTasksPage() {
                       type="button"
                       key={task.id}
                       onClick={() => setQuickViewTask(task)}
-                      className={`block w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition-[opacity,border-color] hover:border-[var(--brand-primary)] ${isDone ? "opacity-75 hover:opacity-100" : ""}`}
+                      className={`block w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition-[opacity,border-color,transform] duration-150 hover:border-[var(--brand-primary)] active:scale-[0.985] ${isDone ? "opacity-75 hover:opacity-100" : ""}`}
                     >
-                      <StatusChip tone={tone(task.taskStatus)}>{taskStatusLabel(task.taskStatus)}</StatusChip>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusChip tone={tone(task.taskStatus)}>{taskStatusLabel(task.taskStatus)}</StatusChip>
+                        <span className="inline-flex rounded-[4px] border border-[var(--border)] bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted)]">
+                          {taskTypeBadgeLabel(detectTaskType(task.userStory, task.taskType))}
+                        </span>
+                      </div>
                       <h3 className="mt-2 line-clamp-3 text-sm font-semibold text-[var(--foreground)]">{task.userStory}</h3>
                       {normalizeStatus(task.taskStatus) === "failed" && (
                         <p className="mt-1 line-clamp-2 text-xs text-[var(--error-foreground)]">{latestFailureDetail(task.activities)}</p>
@@ -457,6 +608,75 @@ export default function ZyraTasksPage() {
 
       <Modal open={createOpen} onClose={() => !working && setCreateOpen(false)} title="Create Asisten QA task" className="max-w-3xl">
         <form onSubmit={handleCreateTask} className="space-y-4">
+          <div className="grid gap-2 sm:grid-cols-3">
+            {TASK_TYPES.map((t) => {
+              const active = taskType === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => {
+                    setTaskType(t.key);
+                    if (t.key === "coverage_audit" && !story.trim()) {
+                      setStory("Audit missing test coverage for target module");
+                      setContext("### Coverage Audit Scope\n- Compare existing test cases against requirements/business rules.\n- Highlight positive, negative, and boundary gaps.");
+                      setContextEditing(true);
+                      setAcceptanceCriteria("1. List uncovered requirements or flows.\n2. Draft test cases covering every identified gap without duplicating existing ones.");
+                    }
+                  }}
+                  className={`rounded-[8px] border px-3 py-2 text-left transition-[background-color,border-color,transform] duration-150 active:scale-[0.985] ${
+                    active
+                      ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] text-[var(--foreground)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)]"
+                  }`}
+                >
+                  <div className="text-xs font-semibold text-[var(--foreground)]">{t.label}</div>
+                  <div className="mt-0.5 text-[11px] leading-snug text-[var(--muted)]">{t.description}</div>
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-[var(--muted)]">Quick template:</span>
+            {TASK_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => handleApplyTemplate(tpl.id)}
+                className="inline-flex h-7 items-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--foreground)] transition-[background-color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.97]"
+              >
+                {tpl.label}
+              </button>
+            ))}
+          </div>
+          {manualRequirements.length > 0 && (
+            <Field>
+              <FieldLabel>Manual Requirements (auto-fill Story &amp; Context)</FieldLabel>
+              <Select value="" onChange={(event) => handleSelectManualRequirement(event.target.value)}>
+                <option value="">Select requirement (REQ-MANUAL-*)...</option>
+                {manualRequirements.map((req) => (
+                  <option key={req.id} value={req.id}>{req.reqKey} — {req.title}</option>
+                ))}
+              </Select>
+              {selectedReqIds.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {selectedReqIds.map((reqId) => {
+                    const req = manualRequirements.find((r) => r.id === reqId);
+                    return (
+                      <button
+                        type="button"
+                        key={reqId}
+                        onClick={() => setSelectedReqIds((prev) => prev.filter((id) => id !== reqId))}
+                        className="rounded-full border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 py-0.5 text-xs font-mono text-[var(--foreground)] hover:bg-[var(--surface-secondary)]"
+                      >
+                        {req?.reqKey || "REQ"} ×
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </Field>
+          )}
           <div className="grid gap-3 lg:grid-cols-2">
             <Field>
               <FieldLabel>Story</FieldLabel>

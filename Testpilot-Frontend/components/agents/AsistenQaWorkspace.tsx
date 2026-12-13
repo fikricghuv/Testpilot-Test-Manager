@@ -33,6 +33,7 @@ import {
   type ZyraTraceStepStatus,
   type ZyraTurnProgressEvent,
   type ZyraTurnTrace,
+  createAsistenQaTask,
 } from "@/lib/api";
 import {
   Button,
@@ -204,6 +205,298 @@ function TestcaseTable({ rows, projectId }: { rows: ZyraChatTestcaseRow[]; proje
                 </td>
               </tr>
             ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ─── ActionResultsTable (non-testcase mutations) ──────────────────────────────
+interface ZyraActionResultRow {
+  entityType: "plan" | "requirement" | "bug" | "run" | "doc_checklist" | "release_readiness" | "qa_assessment" | "report" | "knowledge" | "other";
+  entityId: string;
+  key: string;
+  name: string;
+  module: string;
+  category: string;
+  environment: string;
+  targetRelease: string;
+  picName: string;
+  priority: string;
+  status: string;
+  action: string;
+  rawTitle: string;
+}
+
+function inferEntityTypeFromActivity(title: string): ZyraActionResultRow["entityType"] {
+  if (/test plan/i.test(title)) return "plan";
+  if (/requirement/i.test(title)) return "requirement";
+  if (/\bbug\b/i.test(title)) return "bug";
+  if (/test run/i.test(title)) return "run";
+  if (/checklist/i.test(title)) return "doc_checklist";
+  if (/release readiness|defect summary/i.test(title)) return "release_readiness";
+  if (/qa assessment/i.test(title)) return "qa_assessment";
+  if (/\breport\b|export\s+(?:overview|execution|matrix|repository|insights|trends)/i.test(title)) return "report";
+  if (/\bkb\b|knowledge\s*base|ai\s*memory/i.test(title)) return "knowledge";
+  return "other";
+}
+
+function inferActionVerb(title: string): string {
+  if (/created|added/i.test(title)) return "created";
+  if (/updated/i.test(title)) return "updated";
+  if (/deleted/i.test(title)) return "deleted";
+  if (/moved/i.test(title)) return "moved";
+  return "done";
+}
+
+function extractActionResultRows(activity: ZyraChatMessage["activity"] | undefined): ZyraActionResultRow[] {
+  if (!Array.isArray(activity) || !activity.length) return [];
+  return activity
+    .filter((entry) => {
+      const title = String(entry.title || "").trim();
+      if (!title) return false;
+      if (/could not|skipped|failed|not found|no testcases matched|staged test ?case/i.test(title)) return false;
+      return entry.meta?.entityType || /^(created|added|updated|deleted|moved)\b/i.test(title);
+    })
+    .map((entry) => {
+      const meta = entry.meta || {};
+      const title = String(entry.title || "").trim();
+      const detail = String(entry.detail || "").trim();
+      const entityType = (
+        meta.entityType && ["plan", "requirement", "bug", "run", "doc_checklist", "release_readiness", "qa_assessment", "report", "knowledge"].includes(meta.entityType)
+          ? meta.entityType
+          : inferEntityTypeFromActivity(title)
+      ) as ZyraActionResultRow["entityType"];
+      const reqMatch = !meta.key && entityType === "requirement" ? /^(REQ-[A-Z0-9-]+)\s+(.*)$/i.exec(detail) : null;
+      const bugMatch = !meta.key && entityType === "bug" ? /^(BUG-[A-Z0-9-]+)\s+(.*)$/i.exec(detail) : null;
+      const key = String(meta.key || reqMatch?.[1] || bugMatch?.[1] || "").trim();
+      const name = String(meta.name || reqMatch?.[2] || bugMatch?.[2] || detail || title).trim();
+      return {
+        entityType,
+        entityId: String(meta.entityId || "").trim(),
+        key,
+        name,
+        module: String(meta.module || "").trim(),
+        category: String(meta.category || "").trim(),
+        environment: String(meta.environment || "").trim(),
+        targetRelease: String(meta.targetRelease || "").trim(),
+        picName: String(meta.picName || "").trim(),
+        priority: String(meta.priority || "").trim(),
+        status: String(meta.status || "").trim(),
+        action: String(meta.action || inferActionVerb(title)).trim(),
+        rawTitle: title,
+      };
+    });
+}
+
+function actionResultHref(projectId: string, row: ZyraActionResultRow): string | null {
+  if (row.entityType === "plan") return row.entityId ? `/projects/${projectId}/plans/${row.entityId}` : `/projects/${projectId}/plans`;
+  if (row.entityType === "requirement") return `/projects/${projectId}/requirements`;
+  if (row.entityType === "bug") return row.entityId ? `/projects/${projectId}/bugs/${row.entityId}` : `/projects/${projectId}/bugs`;
+  if (row.entityType === "run") return row.entityId ? `/projects/${projectId}/cycles/${row.entityId}` : `/projects/${projectId}/cycles`;
+  if (row.entityType === "doc_checklist") return `/projects/${projectId}/document-checklist`;
+  if (row.entityType === "release_readiness") return `/projects/${projectId}/release-readiness`;
+  if (row.entityType === "qa_assessment") return `/projects/${projectId}/qa-assessment`;
+  if (row.entityType === "report") {
+    if (row.action === "exported" && row.entityId.startsWith("/api/")) return row.entityId;
+    return `/projects/${projectId}/reports`;
+  }
+  if (row.entityType === "knowledge") return `/projects/${projectId}/knowledge-base`;
+  return null;
+}
+
+function entityGroupLabel(entityType: ZyraActionResultRow["entityType"], count: number): string {
+  const s = count === 1 ? "" : "s";
+  if (entityType === "plan") return `${count} Test Plan${s}`;
+  if (entityType === "requirement") return `${count} Requirement${s}`;
+  if (entityType === "bug") return `${count} Bug${s}`;
+  if (entityType === "run") return `${count} Test Run${s}`;
+  if (entityType === "doc_checklist") return `${count} Checklist Item${s}`;
+  if (entityType === "release_readiness") return "Release Readiness";
+  if (entityType === "qa_assessment") return "QA Assessment";
+  if (entityType === "report") return "Reports & Insights";
+  if (entityType === "knowledge") return "Knowledge Base";
+  return `${count} Action${s}`;
+}
+
+function summarizeActionResults(rows: ZyraActionResultRow[]): string | null {
+  if (!rows.length) return null;
+  const primary = rows[0];
+  const verb = primary.action === "updated" ? "updated" : primary.action === "deleted" ? "deleted" : "created";
+  const allSame = rows.every((r) => r.entityType === primary.entityType);
+  if (allSame) return `${entityGroupLabel(primary.entityType, rows.length).toLowerCase()} ${verb}`;
+  return `${rows.length} item${rows.length === 1 ? "" : "s"} ${verb}`;
+}
+
+function ActionResultsTable({ rows, projectId }: { rows: ZyraActionResultRow[]; projectId: string }) {
+  const t = useZyraText();
+  if (!rows.length) return null;
+  const firstType = rows[0].entityType;
+  const unifiedType = rows.every((r) => r.entityType === firstType) ? firstType : "other";
+
+  const headers =
+    unifiedType === "plan" ? ["Name", "Status", "Target Release", "Action"]
+      : unifiedType === "requirement" ? ["ID", "Title", "Module", "Priority", "Status", "Action"]
+      : unifiedType === "bug" ? ["ID", "Title", "Priority", "Status", "Action"]
+      : unifiedType === "run" ? ["Name", "Environment", "Status", "Action"]
+      : unifiedType === "doc_checklist" ? ["Document", "Category", "Status", "PIC", "Action"]
+      : unifiedType === "release_readiness" ? ["Release / Summary", "Type", "Decision", "Checklist", "Action"]
+      : unifiedType === "qa_assessment" ? ["Summary", "Risk Level", "Severity", "Impact Areas", "Action"]
+      : unifiedType === "report" ? ["Report / Export", "View", "Metric / Format", "Details", "Action"]
+      : unifiedType === "knowledge" ? ["Item", "Type", "Status", "Details", "Action"]
+      : ["Action", "Item", "Status"];
+
+  const tsvRows = rows.map((row) =>
+    unifiedType === "plan" ? [row.name, row.status || "Active", row.targetRelease || "-", row.action]
+      : unifiedType === "requirement" ? [row.key || "-", row.name, row.module || "-", row.priority || "Medium", row.status || "Approved", row.action]
+      : unifiedType === "bug" ? [row.key || "-", row.name, row.priority || "-", row.status || "Open", row.action]
+      : unifiedType === "run" ? [row.name, row.environment || "-", row.status || "Active", row.action]
+      : unifiedType === "doc_checklist" ? [row.name, row.category || "QA", row.status || "Pending", row.picName || "-", row.action]
+      : unifiedType === "release_readiness" ? [row.name, row.category || "TRD/CR", row.status || "Pending", row.targetRelease || "-", row.action]
+      : unifiedType === "qa_assessment" ? [row.name, row.priority || "-", row.status || "-", row.category || "-", row.action]
+      : unifiedType === "report" ? [row.name, row.category || "overview", row.status || "-", row.targetRelease || "-", row.action]
+      : unifiedType === "knowledge" ? [row.name, row.category || "document", row.status || "-", row.targetRelease || "-", row.action]
+      : [row.rawTitle, row.name, row.status || row.action]
+  );
+  const tsv = toTsv(headers, tsvRows);
+
+  return (
+    <div className="mt-3 overflow-hidden rounded-lg border border-[var(--border)]">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--background)] px-3 py-1.5">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+          {entityGroupLabel(unifiedType, rows.length)}
+        </span>
+        <CopyButton value={tsv} label={t("copy")} copiedLabel={t("copied")} size="sm" />
+      </div>
+      <div className="overflow-x-auto">
+        <table className="min-w-full divide-y divide-[var(--border)] text-sm">
+          <thead className="bg-[var(--background)]">
+            <tr className="text-left text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              {headers.map((h) => (
+                <th key={h} className="px-3 py-2">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
+            {rows.map((row, i) => {
+              const href = actionResultHref(projectId, row);
+              const nameNode = href ? (
+                <Link href={href} className="font-medium text-[var(--foreground)] underline-offset-2 hover:text-[var(--brand-primary)] hover:underline">
+                  {row.name}
+                </Link>
+              ) : (
+                <span>{row.name}</span>
+              );
+              const actionBadge = (
+                <span className={`text-[11px] font-semibold capitalize ${actionColor(row.action)}`}>{row.action}</span>
+              );
+              if (unifiedType === "plan") {
+                return (
+                  <tr key={`${row.entityId || row.name}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                    <td className="px-3 py-3 text-[12px]">{nameNode}</td>
+                    <td className="px-3 py-3"><StatusChip tone={statusTone(row.status)} className="!px-[9px] !py-[2px] !text-[11px] !font-medium">{row.status || "Active"}</StatusChip></td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.targetRelease || "—"}</td>
+                    <td className="px-3 py-3">{actionBadge}</td>
+                  </tr>
+                );
+              }
+              if (unifiedType === "requirement") {
+                return (
+                  <tr key={`${row.entityId || row.key || row.name}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                    <td className="px-3 py-3 font-mono text-[11px] text-[var(--muted)]">{row.key || "—"}</td>
+                    <td className="max-w-[280px] px-3 py-3 text-[12px] leading-snug">{nameNode}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.module || "—"}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--foreground)]">{row.priority || "Medium"}</td>
+                    <td className="px-3 py-3"><StatusChip tone={statusTone(row.status)} className="!px-[9px] !py-[2px] !text-[11px] !font-medium">{row.status || "Approved"}</StatusChip></td>
+                    <td className="px-3 py-3">{actionBadge}</td>
+                  </tr>
+                );
+              }
+              if (unifiedType === "bug") {
+                return (
+                  <tr key={`${row.entityId || row.key || row.name}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                    <td className="px-3 py-3 font-mono text-[11px] text-[var(--muted)]">{row.key || "—"}</td>
+                    <td className="max-w-[280px] px-3 py-3 text-[12px] leading-snug">{nameNode}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--foreground)]">{row.priority || "—"}</td>
+                    <td className="px-3 py-3"><StatusChip tone={statusTone(row.status)} className="!px-[9px] !py-[2px] !text-[11px] !font-medium">{row.status || "Open"}</StatusChip></td>
+                    <td className="px-3 py-3">{actionBadge}</td>
+                  </tr>
+                );
+              }
+              if (unifiedType === "run") {
+                return (
+                  <tr key={`${row.entityId || row.name}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                    <td className="px-3 py-3 text-[12px]">{nameNode}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.environment || "—"}</td>
+                    <td className="px-3 py-3"><StatusChip tone={statusTone(row.status)} className="!px-[9px] !py-[2px] !text-[11px] !font-medium">{row.status || "Active"}</StatusChip></td>
+                    <td className="px-3 py-3">{actionBadge}</td>
+                  </tr>
+                );
+              }
+              if (unifiedType === "doc_checklist") {
+                return (
+                  <tr key={`${row.entityId || row.name}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                    <td className="px-3 py-3 text-[12px]">{nameNode}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.category || "QA"}</td>
+                    <td className="px-3 py-3"><StatusChip tone={statusTone(row.status)} className="!px-[9px] !py-[2px] !text-[11px] !font-medium">{row.status || "Pending"}</StatusChip></td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.picName || "—"}</td>
+                    <td className="px-3 py-3">{actionBadge}</td>
+                  </tr>
+                );
+              }
+              if (unifiedType === "release_readiness") {
+                return (
+                  <tr key={`${row.entityId || row.name}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                    <td className="px-3 py-3 text-[12px]">{nameNode}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.category || "TRD/CR"}</td>
+                    <td className="px-3 py-3"><StatusChip tone={statusTone(row.status)} className="!px-[9px] !py-[2px] !text-[11px] !font-medium">{row.status || "Pending"}</StatusChip></td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.targetRelease || "—"}</td>
+                    <td className="px-3 py-3">{actionBadge}</td>
+                  </tr>
+                );
+              }
+              if (unifiedType === "qa_assessment") {
+                return (
+                  <tr key={`${row.entityId || row.name}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                    <td className="px-3 py-3 text-[12px]">{nameNode}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--foreground)]">{row.priority || "—"}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--foreground)]">{row.status || "—"}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.category || "—"}</td>
+                    <td className="px-3 py-3">{actionBadge}</td>
+                  </tr>
+                );
+              }
+              if (unifiedType === "report") {
+                return (
+                  <tr key={`${row.entityId || row.name}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                    <td className="px-3 py-3 text-[12px]">{nameNode}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.category || "overview"}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--foreground)]">{row.status || "—"}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.targetRelease || "—"}</td>
+                    <td className="px-3 py-3">{actionBadge}</td>
+                  </tr>
+                );
+              }
+              if (unifiedType === "knowledge") {
+                return (
+                  <tr key={`${row.entityId || row.name}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                    <td className="px-3 py-3 text-[12px]">{nameNode}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.category || "document"}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--foreground)]">{row.status || "—"}</td>
+                    <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.targetRelease || "—"}</td>
+                    <td className="px-3 py-3">{actionBadge}</td>
+                  </tr>
+                );
+              }
+              return (
+                <tr key={`${row.rawTitle}-${i}`} className="align-middle hover:bg-[var(--surface-secondary)] transition-colors">
+                  <td className="px-3 py-3 text-[12px] text-[var(--muted)]">{row.rawTitle}</td>
+                  <td className="px-3 py-3 text-[12px]">{nameNode}</td>
+                  <td className="px-3 py-3">{actionBadge}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -435,6 +728,7 @@ function MessageBubble({
   onContinue,
   optionsOpen = false,
   onChoose,
+  sourcePrompt,
 }: {
   message: ZyraChatMessage;
   projectId: string;
@@ -450,10 +744,13 @@ function MessageBubble({
   // Whether this message's question (message.options) can still be answered — see ZyraChatOptionList.
   optionsOpen?: boolean;
   onChoose?: (message: ZyraChatMessage, choice: ZyraChoice) => void;
+  sourcePrompt?: string;
 }) {
   const isUser = message.role === "user";
   const t = useZyraText();
   const [copied, setCopied] = useState(false);
+  const [sendingToTask, setSendingToTask] = useState(false);
+  const [sentToTask, setSentToTask] = useState(false);
   // Guards only the click-to-ack round trip (fast — the backend responds before the actual resume
   // finishes) against a double-click; the potentially-minutes-long wait itself is shown by
   // ResumingBubble below, driven by message.status === ZYRA_MESSAGE_RESUMING from the server, not
@@ -466,6 +763,32 @@ function MessageBubble({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
+  }
+
+  const isRequirementTurn =
+    message.actionType === "requirement" ||
+    (/requirement dibuat|manual requirement|req-manual-\d+|user story dengan acceptance criteria/i.test(text) &&
+      !/\btest\s*cases? (?:drafted|created|generated|dibuat)\b/i.test(text)) ||
+    (/\b(req(?:uirement)?s?|req-manual)\b/i.test(sourcePrompt || "") &&
+      !/\b(test\s*cases?|skenario|scenario)\b/i.test(sourcePrompt || ""));
+
+  async function handleSendToTaskBoard() {
+    if (sendingToTask || sentToTask) return;
+    setSendingToTask(true);
+    try {
+      const baseStory = (sourcePrompt || text.split("\n")[0] || "Asisten QA Task").trim().slice(0, 220);
+      await createAsistenQaTask(projectId, {
+        story: baseStory,
+        context: text.slice(0, 4000),
+        acceptanceCriteria: sourcePrompt ? `Based on chat request: ${sourcePrompt.slice(0, 500)}` : undefined,
+        taskType: isRequirementTurn ? "requirements" : "test_cases",
+      });
+      setSentToTask(true);
+    } catch {
+      // Keep button retryable if request fails.
+    } finally {
+      setSendingToTask(false);
+    }
   }
 
   async function handleContinueClick(opts?: { narrow?: boolean }) {
@@ -498,11 +821,77 @@ function MessageBubble({
     return <ZyraBacklog steps={backlogSteps?.length ? backlogSteps : zyraStepsFromTrace(message.trace)} />;
   }
 
-  const metaLabel = summarizeTestcaseActions(testcases, t);
   // Proposed rows aren't in the repository yet — they get the review panel (select/edit/discard/
   // save) instead of the plain read-only table, and don't count toward "View test cases" below.
-  const proposedRows = testcases.filter((row) => typeof row.action === "string" && row.action.startsWith("proposed-"));
-  const appliedRows = testcases.filter((row) => !(typeof row.action === "string" && row.action.startsWith("proposed-")));
+  const validTestcases = testcases.filter((row) => Boolean(row && (row.title || row.externalId || row.id)));
+  const proposedRows = validTestcases.filter((row) => typeof row.action === "string" && row.action.startsWith("proposed-"));
+  const appliedRows = validTestcases.filter((row) => !(typeof row.action === "string" && row.action.startsWith("proposed-")));
+  const actionResultRows = extractActionResultRows(message.activity);
+  const nonTestcaseActionType = ["plan", "requirement", "bug", "run", "doc_checklist", "qa_assessment", "suite", "automation", "performance", "data_validation", "ai_eval"].includes(message.actionType || "");
+  const effectiveEntityType =
+    actionResultRows.length > 0 && actionResultRows[0].entityType !== "other"
+      ? actionResultRows[0].entityType
+      : nonTestcaseActionType
+        ? message.actionType
+        : null;
+  const metaLabel =
+    validTestcases.length > 0 && !nonTestcaseActionType
+      ? summarizeTestcaseActions(validTestcases, t)
+      : summarizeActionResults(actionResultRows);
+  const primaryLink = (() => {
+    if (appliedRows.length > 0 && !nonTestcaseActionType) {
+      return { href: `/projects/${projectId}/testcases`, label: t("msg.viewTestCases") };
+    }
+    if (effectiveEntityType === "plan") {
+      const singleId = actionResultRows.length === 1 ? actionResultRows[0].entityId : "";
+      return { href: singleId ? `/projects/${projectId}/plans/${singleId}` : `/projects/${projectId}/plans`, label: singleId ? "Open test plan" : "View test plans" };
+    }
+    if (effectiveEntityType === "requirement") {
+      return { href: `/projects/${projectId}/requirements`, label: "View requirements" };
+    }
+    if (effectiveEntityType === "bug") {
+      const singleId = actionResultRows.length === 1 ? actionResultRows[0].entityId : "";
+      return { href: singleId ? `/projects/${projectId}/bugs/${singleId}` : `/projects/${projectId}/bugs`, label: singleId ? "Open bug" : "View bugs" };
+    }
+    if (effectiveEntityType === "run") {
+      const singleId = actionResultRows.length === 1 ? actionResultRows[0].entityId : "";
+      return { href: singleId ? `/projects/${projectId}/cycles/${singleId}` : `/projects/${projectId}/cycles`, label: singleId ? "Open test run" : "View test runs" };
+    }
+    if (effectiveEntityType === "doc_checklist") {
+      return { href: `/projects/${projectId}/document-checklist`, label: "View Doc Checklist" };
+    }
+    if (effectiveEntityType === "release_readiness") {
+      return { href: `/projects/${projectId}/release-readiness`, label: "Open Release Readiness" };
+    }
+    if (effectiveEntityType === "qa_assessment") {
+      return { href: `/projects/${projectId}/qa-assessment`, label: "Open QA Assessment" };
+    }
+    if (effectiveEntityType === "report") {
+      return { href: `/projects/${projectId}/reports`, label: "Open Reports" };
+    }
+    if (effectiveEntityType === "knowledge") {
+      return { href: `/projects/${projectId}/knowledge-base`, label: "Open Knowledge Base" };
+    }
+    if (effectiveEntityType === "suite") {
+      return { href: `/projects/${projectId}/suites`, label: "View suites" };
+    }
+    if (effectiveEntityType === "automation") {
+      return { href: `/projects/${projectId}/agents/playwright`, label: "View automation" };
+    }
+    if (effectiveEntityType === "performance") {
+      return { href: `/projects/${projectId}/performance`, label: "View performance" };
+    }
+    if (effectiveEntityType === "data_validation") {
+      const singleId = actionResultRows.length === 1 ? actionResultRows[0].entityId : "";
+      return { href: singleId ? `/projects/${projectId}/data-validation/${singleId}` : `/projects/${projectId}/data-validation`, label: singleId ? "Open validation suite" : "View data validation" };
+    }
+    if (effectiveEntityType === "ai_eval") {
+      return { href: `/projects/${projectId}/ai-eval`, label: "View AI evaluation" };
+    }
+    return null;
+  })();
+  const showTaskBoardButton =
+    !effectiveEntityType || effectiveEntityType === "requirement";
   // Batch messages of an exhaustive plan posted before the backend stored review_request_id on them
   // still stamp it on every proposed row. Fall back to it only when the rows agree on a single id —
   // a mixed set has no one batch the panel could act on, so it is not guessed at.
@@ -556,7 +945,8 @@ function MessageBubble({
         <ZyraChatOptionList options={message.options} open={optionsOpen && Boolean(onChoose)} onChoose={(choice) => onChoose?.(message, choice)} />
       )}
 
-      <TestcaseTable rows={appliedRows} projectId={projectId} />
+      {!nonTestcaseActionType && <TestcaseTable rows={appliedRows} projectId={projectId} />}
+      {actionResultRows.length > 0 && <ActionResultsTable rows={actionResultRows} projectId={projectId} />}
       {/* A batch still being generated has its panel from the first draft, before any row is on the message. */}
       {reviewRequestId && (proposedRows.length > 0 || message.status === "generating") && (
         <ZyraChatReviewPanel projectId={projectId} reviewRequestId={reviewRequestId} initialRows={proposedRows} generating={message.status === "generating"} />
@@ -568,13 +958,13 @@ function MessageBubble({
       )}
 
       <div className="flex items-center gap-2">
-        {appliedRows.length > 0 && (
+        {primaryLink && (
           <Link
-            href={`/projects/${projectId}/testcases`}
+            href={primaryLink.href}
             className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--brand-border)] hover:text-[var(--foreground)]"
           >
             <IconClipboardCheck size={13} stroke={1.9} />
-            {t("msg.viewTestCases")}
+            {primaryLink.label}
           </Link>
         )}
         <button
@@ -585,6 +975,25 @@ function MessageBubble({
           <IconCopy size={13} stroke={1.9} />
           {copied ? t("copied") : t("copy")}
         </button>
+        {showTaskBoardButton && (sentToTask ? (
+          <Link
+            href={`/projects/${projectId}/agents/tasks`}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[var(--brand-border)] bg-[var(--brand-soft)] px-2.5 text-[11px] font-medium text-[var(--accent-light)] transition-[background-color,border-color,transform] duration-150 active:scale-[0.98]"
+          >
+            <IconClipboardCheck size={13} stroke={1.9} />
+            Open Task Board
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void handleSendToTaskBoard()}
+            disabled={sendingToTask}
+            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98] disabled:opacity-50"
+          >
+            <IconClipboardCheck size={13} stroke={1.9} />
+            {sendingToTask ? "Sending…" : isRequirementTurn ? "Send Requirement Task" : "Send to Task Board"}
+          </button>
+        ))}
         {/* Only ever shown for a turn the provider never answered in time — never on a normal reply. */}
         {message.status === ZYRA_MESSAGE_TIMED_OUT && message.resumeAttempt < ZYRA_RESUME_ATTEMPT_CAP && (
           <Button type="button" size="sm" variant="ai" onClick={() => void handleContinueClick()} disabled={clicking}>
@@ -1948,6 +2357,7 @@ export function AsistenQaWorkspace({
                             onContinue={handleContinue}
                             optionsOpen={optionsOpen}
                             onChoose={(answered, choice) => void submitMessage(choice.message || choice.label, { messageId: answered.id, optionId: choice.id })}
+                            sourcePrompt={messages[i - 1]?.role === "user" ? messages[i - 1].content : undefined}
                           />
                           {unanswered && (() => {
                             const finished = zyraFinishedFromTrace(msg.trace, true);

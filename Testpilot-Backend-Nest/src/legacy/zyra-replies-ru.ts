@@ -184,6 +184,8 @@ export const ZYRA_RU = {
     bugOperations: "Операции с багами (создание, обновление, удаление)",
     automationOperations: "Операции автоматизации Playwright (генерация, исправление, запуск скриптов)",
     performanceOperations: "Операции нагрузочного тестирования Grafana k6 (создание, запуск, анализ)",
+    dataValidationOperations: "Операции проверки данных (наборы, diff, триаж, баги)",
+    aiEvalOperations: "Операции оценки AI-функций (таргеты, датасеты, прогоны, ревью)",
     manualRequirements: "Доступ к ручным требованиям (REQ-MANUAL-*)",
     qaAssessment: "Доступ к QA Assessment (риски и передача в тестирование)",
     releaseReadiness: "Доступ к готовности к релизу и чеклисту документов"

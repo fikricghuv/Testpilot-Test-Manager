@@ -44,6 +44,8 @@ const CAPABILITY_META: Record<keyof ZyraCapabilities, { icon: ChipIcon; label: s
   bugOperations: { icon: IconBug, label: "Bug operations" },
   automationOperations: { icon: IconWand, label: "Playwright automation" },
   performanceOperations: { icon: IconPlayerPlay, label: "k6 performance" },
+  dataValidationOperations: { icon: IconListCheck, label: "Data validation" },
+  aiEvalOperations: { icon: IconWand, label: "AI evaluation" },
   manualRequirements: { icon: IconListCheck, label: "Manual requirements" },
   qaAssessment: { icon: IconDatabase, label: "QA Assessment" },
   releaseReadiness: { icon: IconListCheck, label: "Release & docs" },

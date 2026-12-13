@@ -8,6 +8,8 @@ import { CustomFieldsModule } from "../custom-fields/custom-fields.module";
 import { CustomTagsModule } from "../custom-tags/custom-tags.module";
 import { AutomationAgentsModule } from "../automation-agents/automation-agents.module";
 import { PerformanceTestsModule } from "../performance-tests/performance-tests.module";
+import { DataValidationModule } from "../data-validation/data-validation.module";
+import { AiEvalModule } from "../ai-eval/ai-eval.module";
 import { ScriptRunnerModule } from "../script-runner/script-runner.module";
 import { WelcomeEmailModule } from "../welcome-email/welcome-email.module";
 import { LegacyService } from "./legacy.service";
@@ -48,6 +50,8 @@ import { ZyraAiService } from "./zyra-ai.service";
     forwardRef(() => CustomTagsModule),
     forwardRef(() => AutomationAgentsModule),
     forwardRef(() => PerformanceTestsModule),
+    forwardRef(() => DataValidationModule),
+    forwardRef(() => AiEvalModule),
     forwardRef(() => ScriptRunnerModule)
   ],
   controllers: [SignupController, DocumentWorkflowController, BugsController, ReportsController, KnowledgeController, PlansCyclesController, IntegrationsLegacyController, TestcasesController, WorkspaceProjectsController, ZyraController, AdminNotificationsController],

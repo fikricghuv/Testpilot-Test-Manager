@@ -1520,29 +1520,139 @@ export class ZyraAiService {
   // shapes what the model asked for rather than second-guessing it: operations must be well-formed
   // and reference something real, and rows are only returned for actions that display them.
   normalizeZyraChatDecision(raw: Body, message: string, existingTestcases: ZyraGenerationInput["existingTestcases"], intent: ZyraChatIntent): ZyraChatDecision {
-    const modelActionType = ["answer", "create", "update", "archive", "suite", "run", "bug", "automation", "mixed"].includes(String(raw.actionType))
+    const modelActionType = ["answer", "create", "update", "archive", "suite", "run", "bug", "automation", "performance", "data_validation", "ai_eval", "requirement", "plan", "doc_checklist", "qa_assessment", "reports", "knowledge", "workspace", "mixed"].includes(String(raw.actionType))
       ? String(raw.actionType) as ZyraChatDecision["actionType"]
       : "answer";
-    const mutationIntent = intent === "create" || intent === "update" || intent === "archive" || intent === "suite" || intent === "run" || intent === "bug" || intent === "automation";
-    const tableIntent = mutationIntent || intent === "list";
-    const actionType = intent === "suite" ? "suite" : intent === "run" ? "run" : intent === "bug" ? "bug" : intent === "automation" ? "automation" : (mutationIntent ? modelActionType : "answer");
+    const mutationIntent =
+      intent === "create" ||
+      intent === "update" ||
+      intent === "archive" ||
+      intent === "suite" ||
+      intent === "run" ||
+      intent === "bug" ||
+      intent === "automation" ||
+      intent === "performance" ||
+      intent === "data_validation" ||
+      intent === "ai_eval" ||
+      intent === "requirement" ||
+      intent === "plan" ||
+      intent === "doc_checklist" ||
+      intent === "qa_assessment" ||
+      intent === "reports" ||
+      intent === "knowledge" ||
+      intent === "workspace";
+    const tableIntent = intent === "list" || intent === "create" || intent === "update" || intent === "archive";
+    const actionType: ZyraChatDecision["actionType"] =
+      intent === "suite" ? "suite"
+        : intent === "run" ? "run"
+        : intent === "bug" ? "bug"
+        : intent === "automation" ? "automation"
+        : intent === "performance" ? "performance"
+        : intent === "data_validation" ? "data_validation"
+        : intent === "ai_eval" ? "ai_eval"
+        : intent === "requirement" ? "requirement"
+        : intent === "plan" ? "plan"
+        : intent === "doc_checklist" ? "doc_checklist"
+        : intent === "qa_assessment" ? "qa_assessment"
+        : intent === "reports" ? "reports"
+        : intent === "knowledge" ? "knowledge"
+        : intent === "workspace" ? "workspace"
+        : (mutationIntent ? modelActionType : "answer");
     const opTypes = [
       "create",
       "update",
       "archive",
       "create_suite",
+      "update_suite",
+      "delete_suite",
       "move_to_suite",
+      "duplicate_testcase",
+      "restore_testcase",
+      "bulk_update_testcases",
+      "add_testcase_comment",
       "create_run",
       "update_run",
       "delete_run",
+      "remove_run_testcases",
+      "update_execution_status",
+      "assign_run_executions",
+      "share_run",
       "create_bug",
       "update_bug",
       "delete_bug",
+      "link_bug_items",
+      "unlink_bug_item",
+      "add_bug_comment",
+      "bulk_update_bugs",
       "generate_script",
       "run_script",
       "create_performance_test",
+      "update_performance_test",
+      "delete_performance_test",
       "run_performance_test",
+      "cancel_performance_run",
       "analyze_performance_test",
+      "set_performance_baseline",
+      "compare_performance_runs",
+      "get_performance_report",
+      "create_data_validation_suite",
+      "update_data_validation_suite",
+      "delete_data_validation_suite",
+      "get_data_validation_report",
+      "triage_data_validation_item",
+      "create_bug_from_validation_diff",
+      "create_ai_eval_target",
+      "update_ai_eval_target",
+      "delete_ai_eval_target",
+      "create_ai_eval_dataset",
+      "update_ai_eval_dataset",
+      "delete_ai_eval_dataset",
+      "trigger_ai_eval_run",
+      "get_ai_eval_report",
+      "submit_ai_eval_review",
+      "create_requirement",
+      "update_requirement",
+      "delete_requirement",
+      "link_requirement_testcases",
+      "unlink_requirement_testcase",
+      "create_plan",
+      "update_plan",
+      "delete_plan",
+      "add_plan_items",
+      "remove_plan_item",
+      "update_qa_plan",
+      "unlink_plan_run",
+      "create_doc_checklist",
+      "update_doc_checklist",
+      "delete_doc_checklist",
+      "seed_doc_checklist",
+      "bulk_update_doc_checklist",
+      "update_release_readiness",
+      "sync_release_defects",
+      "update_qa_assessment",
+      "get_report_summary",
+      "export_report",
+      "get_knowledge_summary",
+      "search_knowledge_base",
+      "create_knowledge_document",
+      "update_knowledge_document",
+      "duplicate_knowledge_document",
+      "move_knowledge_document",
+      "delete_knowledge_document",
+      "create_knowledge_folder",
+      "update_knowledge_folder",
+      "move_knowledge_folder",
+      "delete_knowledge_folder",
+      "approve_ai_memory",
+      "reject_ai_memory",
+      "update_ai_memory_entry",
+      "delete_ai_memory_entry",
+      "add_knowledge_comment",
+      "restore_knowledge_item",
+      "get_workspace_overview",
+      "create_custom_tag",
+      "delete_custom_tag",
+      "send_telegram_summary",
     ];
     const operations = normalizeJsonArray(raw.operations)
       .map((op) => {
@@ -1579,14 +1689,122 @@ export class ZyraAiService {
       .filter((op) => {
         if (op.type === "create") return !!op.draft;
         if (op.type === "create_suite") return !!op.suiteName;
+        if (op.type === "update_suite") return !!(op.suiteId || op.suiteName || op.fields?.currentSuiteName) && !!(op.fields?.name || op.fields?.description !== undefined || op.fields?.preconditions !== undefined);
+        if (op.type === "delete_suite") return !!(op.suiteId || op.suiteName || op.fields?.suiteName);
         if (op.type === "move_to_suite") return (!!op.suiteName || !!op.suiteId) && (op.allExisting || op.fromLastPlan || !!op.externalIds?.length || !!op.testcaseIds?.length);
+        if (op.type === "duplicate_testcase" || op.type === "restore_testcase") return !!(op.testcaseId || op.externalId || op.testcaseIds?.length || op.externalIds?.length || op.fields?.testcaseId || op.fields?.externalId);
+        if (op.type === "bulk_update_testcases") return !!(op.testcaseIds?.length || op.externalIds?.length || op.suiteId || op.suiteName || op.fields?.suiteId || op.fields?.suiteName) && !!(op.fields && Object.keys(op.fields).length > 0);
+        if (op.type === "add_testcase_comment") return !!(op.testcaseId || op.externalId || op.fields?.testcaseId || op.fields?.externalId) && !!(op.fields?.body || op.fields?.comment || op.reason);
         if (op.type === "create_run") return !!(op.runName || op.fields?.name);
         if (op.type === "update_run" || op.type === "delete_run") return !!(op.runId || op.runName);
+        if (op.type === "remove_run_testcases") {
+          return !!(op.runId || op.runName || op.fields?.runId || op.fields?.runName) && !!(op.testcaseIds?.length || op.externalIds?.length || op.testcaseId || op.externalId || op.suiteId || op.suiteName || op.fields?.testcaseIds?.length || op.fields?.externalIds?.length || op.fields?.testcaseId || op.fields?.externalId || op.fields?.suiteId || op.fields?.suiteName);
+        }
+        if (op.type === "update_execution_status") {
+          return !!(op.runId || op.runName || op.fields?.runId || op.fields?.runName) && !!op.fields?.status;
+        }
+        if (op.type === "assign_run_executions") {
+          return !!(op.runId || op.runName || op.fields?.runId || op.fields?.runName) && (op.fields?.assigneeId !== undefined || op.fields?.assigneeName !== undefined || op.fields?.assigneeEmail !== undefined || op.fields?.assignee !== undefined);
+        }
+        if (op.type === "share_run") {
+          return !!(op.runId || op.runName || op.fields?.runId || op.fields?.runName);
+        }
         if (op.type === "create_bug") return !!(op.bugTitle || op.fields?.title);
         if (op.type === "update_bug" || op.type === "delete_bug") return !!(op.bugId || op.bugExternalId || op.bugTitle);
+        if (op.type === "link_bug_items" || op.type === "unlink_bug_item") {
+          return !!(op.bugId || op.bugExternalId || op.bugTitle || op.fields?.bugId || op.fields?.bugExternalId || op.fields?.bugTitle) &&
+            !!(op.testcaseIds?.length || op.externalIds?.length || op.testcaseId || op.externalId || op.runId || op.runName || op.fields?.linkId || op.fields?.testcaseIds?.length || op.fields?.externalIds?.length || op.fields?.testcaseId || op.fields?.externalId || op.fields?.runId || op.fields?.runName);
+        }
+        if (op.type === "add_bug_comment") {
+          return !!(op.bugId || op.bugExternalId || op.bugTitle || op.fields?.bugId || op.fields?.bugExternalId || op.fields?.bugTitle) &&
+            !!(op.fields?.body || op.fields?.comment || op.reason);
+        }
+        if (op.type === "bulk_update_bugs") {
+          return !!(op.fields && Object.keys(op.fields).length > 0) &&
+            !!(op.fields?.bugIds?.length || op.fields?.bugExternalIds?.length || op.fields?.externalIds?.length || op.externalIds?.length || op.bugId || op.bugExternalId || op.fields?.fromStatus);
+        }
         if (op.type === "generate_script" || op.type === "run_script") return !!(op.testcaseId || op.externalId || op.testcaseIds?.length || op.externalIds?.length);
         if (op.type === "create_performance_test") return !!(op.targetUrl || op.fields?.targetUrl);
-        if (op.type === "run_performance_test" || op.type === "analyze_performance_test") return true;
+        if (op.type === "update_performance_test" || op.type === "delete_performance_test") return !!(op.performanceTestId || op.performanceTestName || op.fields?.performanceTestId || op.fields?.testId || op.fields?.id || op.fields?.name || op.fields?.currentName);
+        if (op.type === "run_performance_test" || op.type === "cancel_performance_run" || op.type === "analyze_performance_test" || op.type === "set_performance_baseline" || op.type === "compare_performance_runs" || op.type === "get_performance_report") return true;
+        if (op.type === "create_data_validation_suite") return !!(op.suiteName || op.fields?.name);
+        if (op.type === "update_data_validation_suite" || op.type === "delete_data_validation_suite") return !!(op.suiteId || op.suiteName || op.fields?.suiteId || op.fields?.suiteName || op.fields?.currentName || op.fields?.name);
+        if (op.type === "get_data_validation_report") return true;
+        if (op.type === "triage_data_validation_item") return !!(op.fields?.itemId || op.fields?.rowKey) && !!(op.fields?.triageStatus || op.fields?.status);
+        if (op.type === "create_bug_from_validation_diff") return !!(op.fields?.itemId || op.fields?.rowKey);
+        if (op.type === "create_ai_eval_target") return !!(op.fields?.name && op.fields?.endpointUrl);
+        if (op.type === "update_ai_eval_target" || op.type === "delete_ai_eval_target") return !!(op.fields?.targetId || op.fields?.targetName || op.fields?.currentName || op.fields?.name);
+        if (op.type === "create_ai_eval_dataset") return !!(op.fields?.title && op.fields?.prompt && op.fields?.expectedBehavior);
+        if (op.type === "update_ai_eval_dataset" || op.type === "delete_ai_eval_dataset") return !!(op.fields?.datasetId || op.fields?.title || op.fields?.currentTitle);
+        if (op.type === "trigger_ai_eval_run" || op.type === "get_ai_eval_report") return true;
+        if (op.type === "submit_ai_eval_review") return !!(op.fields?.datasetId || op.fields?.title) && !!(op.fields?.dimensionScores && typeof op.fields.dimensionScores === "object");
+        if (op.type === "create_requirement") return !!(op.fields?.title || op.fields?.name || op.draft?.title);
+        if (op.type === "update_requirement") return !!(op.fields?.id || op.fields?.reqKey || op.fields?.currentReqKey || op.fields?.title || op.fields?.currentTitle);
+        if (op.type === "delete_requirement") return !!(op.fields?.id || op.fields?.reqKey || op.fields?.title);
+        if (op.type === "link_requirement_testcases" || op.type === "unlink_requirement_testcase") {
+          return !!(op.fields?.id || op.fields?.reqKey || op.fields?.title) && !!(op.testcaseIds?.length || op.externalIds?.length || op.testcaseId || op.externalId || op.suiteId || op.suiteName || op.fields?.testcaseIds?.length || op.fields?.externalIds?.length || op.fields?.testcaseId || op.fields?.externalId || op.fields?.suiteId || op.fields?.suiteName);
+        }
+        if (op.type === "create_plan") return !!(op.fields?.name || op.fields?.title || op.draft?.name);
+        if (op.type === "update_plan") return !!(op.fields?.planId || op.fields?.id || op.fields?.planName || op.fields?.currentName || op.fields?.name || op.draft?.name);
+        if (op.type === "delete_plan") return !!(op.fields?.planId || op.fields?.id || op.fields?.planName || op.fields?.name || op.fields?.title);
+        if (op.type === "add_plan_items") return !!(op.fields?.planId || op.fields?.id || op.fields?.planName || op.fields?.name) && !!(op.testcaseIds?.length || op.externalIds?.length || op.testcaseId || op.externalId || op.suiteId || op.suiteName || op.fields?.testcaseIds?.length || op.fields?.externalIds?.length || op.fields?.testcaseId || op.fields?.externalId || op.fields?.suiteId || op.fields?.suiteName);
+        if (op.type === "remove_plan_item") return !!(op.fields?.planId || op.fields?.id || op.fields?.planName || op.fields?.name) && !!(op.fields?.itemId || op.testcaseIds?.length || op.externalIds?.length || op.testcaseId || op.externalId || op.suiteId || op.suiteName || op.fields?.testcaseIds?.length || op.fields?.externalIds?.length || op.fields?.testcaseId || op.fields?.externalId || op.fields?.suiteId || op.fields?.suiteName);
+        if (op.type === "update_qa_plan") return !!(op.fields?.planId || op.fields?.id || op.fields?.planName || op.fields?.name) && !!(op.fields && Object.keys(op.fields).length > 0);
+        if (op.type === "unlink_plan_run") return !!(op.runId || op.runName || op.fields?.runId || op.fields?.runName);
+        if (op.type === "create_doc_checklist") return !!(op.fields?.docName || op.fields?.name || op.fields?.title);
+        if (op.type === "update_doc_checklist" || op.type === "delete_doc_checklist") return !!(op.fields?.id || op.fields?.docName || op.fields?.currentDocName || op.fields?.name);
+        if (op.type === "seed_doc_checklist") return true;
+        if (op.type === "bulk_update_doc_checklist") {
+          const hasFilter = !!(
+            (Array.isArray(op.fields?.ids) && op.fields.ids.length > 0) ||
+            (Array.isArray(op.fields?.docNames) && op.fields.docNames.length > 0) ||
+            op.fields?.category ||
+            op.fields?.fromStatus
+          );
+          const hasChange = !!(
+            op.fields?.status !== undefined ||
+            typeof op.fields?.isMandatory === "boolean" ||
+            op.fields?.picName !== undefined ||
+            op.fields?.category !== undefined && op.fields?.docNames?.length ||
+            op.fields?.notes !== undefined
+          );
+          return hasFilter && hasChange;
+        }
+        if (op.type === "update_release_readiness") return !!(op.fields && Object.keys(op.fields).length > 0);
+        if (op.type === "sync_release_defects") return true;
+        if (op.type === "update_qa_assessment") return !!(op.fields && Object.keys(op.fields).length > 0);
+        if (op.type === "get_report_summary" || op.type === "export_report") return true;
+        if (op.type === "get_knowledge_summary") return true;
+        if (op.type === "search_knowledge_base") return !!String(op.fields?.q || op.fields?.query || op.reason || "").trim();
+        if (op.type === "create_knowledge_document") return !!String(op.fields?.title || "").trim();
+        if (
+          op.type === "update_knowledge_document" ||
+          op.type === "duplicate_knowledge_document" ||
+          op.type === "move_knowledge_document" ||
+          op.type === "delete_knowledge_document" ||
+          op.type === "approve_ai_memory" ||
+          op.type === "reject_ai_memory"
+        ) {
+          return !!String(op.fields?.documentId || op.fields?.id || op.fields?.currentTitle || op.fields?.title || "").trim();
+        }
+        if (op.type === "create_knowledge_folder") return !!String(op.fields?.name || op.suiteName || "").trim();
+        if (op.type === "update_knowledge_folder" || op.type === "move_knowledge_folder" || op.type === "delete_knowledge_folder") {
+          return !!String(op.fields?.folderId || op.fields?.id || op.fields?.currentName || op.fields?.name || op.suiteName || "").trim();
+        }
+        if (op.type === "update_ai_memory_entry") {
+          return !!String(op.fields?.entryId || "").trim() && typeof op.fields?.note === "string";
+        }
+        if (op.type === "delete_ai_memory_entry") return !!String(op.fields?.entryId || "").trim();
+        if (op.type === "add_knowledge_comment") {
+          return !!String(op.fields?.documentId || op.fields?.id || op.fields?.title || "").trim() && !!String(op.fields?.body || op.fields?.comment || op.fields?.text || "").trim();
+        }
+        if (op.type === "restore_knowledge_item") {
+          return !!String(op.fields?.itemId || op.fields?.documentId || op.fields?.folderId || op.fields?.fileId || op.fields?.id || op.fields?.title || op.fields?.name || op.fields?.versionId || "").trim();
+        }
+        if (op.type === "get_workspace_overview") return true;
+        if (op.type === "create_custom_tag") return !!String(op.fields?.name || "").trim();
+        if (op.type === "delete_custom_tag") return !!String(op.fields?.tagId || op.fields?.id || op.fields?.name || "").trim();
+        if (op.type === "send_telegram_summary") return !!String(op.fields?.message || op.fields?.body || op.reason || "").trim();
         // An archive may name a SET (every existing testcase, or several ids) as well as one case —
         // a confirmed "delete all the test cases" arrives as allExisting:true, and dropping it here
         // is what left the confirmation with nothing to stage. applyZyraChatOperations expands it.
@@ -1594,7 +1812,11 @@ export class ZyraAiService {
         return op.testcaseId || op.externalId; // update
       })
       .slice(0, LegacyService.ZYRA_CHAT_MAX_OPERATIONS);
-    const testcases = tableIntent ? normalizeJsonArray(raw.testcases).slice(0, 25) : [];
+    const testcases = tableIntent
+      ? normalizeJsonArray(raw.testcases)
+          .filter((row) => row && typeof row === "object" && Boolean(row.title || row.externalId || row.id))
+          .slice(0, 25)
+      : [];
     return {
       reply: this.sanitizeZyraReply(raw.reply, this.defaultZyraReply(message, existingTestcases)),
       reasoningSummary: String(raw.reasoningSummary || this.defaultReasoningSummary(existingTestcases.length)).slice(0, 1500),
@@ -1885,6 +2107,8 @@ export class ZyraAiService {
       bugOperations: caps.bugOperations !== false,
       automationOperations: caps.automationOperations !== false,
       performanceOperations: caps.performanceOperations !== false,
+      dataValidationOperations: caps.dataValidationOperations !== false,
+      aiEvalOperations: caps.aiEvalOperations !== false,
       manualRequirements: caps.manualRequirements !== false,
       qaAssessment: caps.qaAssessment !== false,
       releaseReadiness: caps.releaseReadiness !== false
@@ -1910,6 +2134,8 @@ export class ZyraAiService {
     bugOperations: "Bug operations are off for this project",
     automationOperations: "Playwright automation operations are off for this project",
     performanceOperations: "Grafana k6 performance operations are off for this project",
+    dataValidationOperations: "Data Validation operations are off for this project",
+    aiEvalOperations: "AI Feature Evaluation operations are off for this project",
     manualRequirements: "Manual requirements access is off for this project",
     qaAssessment: "QA Assessment access is off for this project",
     releaseReadiness: "Release readiness & document checklist access is off for this project"
@@ -1925,6 +2151,8 @@ export class ZyraAiService {
       bugOperations: "Bug operations (create, update, delete)",
       automationOperations: "Playwright automation operations (generate, heal, run scripts)",
       performanceOperations: "Grafana k6 performance operations (create, run, analyze load tests)",
+      dataValidationOperations: "Data Validation operations (manage suites, inspect diffs, triage, create bugs)",
+      aiEvalOperations: "AI Feature Evaluation operations (manage targets, datasets, runs, human reviews)",
       manualRequirements: "Manual requirements access (REQ-MANUAL-*)",
       qaAssessment: "QA Assessment access (risk & handover summary)",
       releaseReadiness: "Release readiness & document checklist access"
@@ -1997,8 +2225,9 @@ export class ZyraAiService {
       "- State ONLY facts present in the execution outcome JSON. Never invent counts, IDs, or suites.",
       "- If stagedCount > 0, describe those items as DRAFTED/PROPOSED and staged for review — NEVER say they were already saved or created in the repository.",
       "- If persistedCount > 0 or archivedNowCount > 0, state those actual persisted changes.",
+      "- If completedActions is non-empty (e.g. manual requirements, plans, runs, bugs, doc checklist items, suites, scripts), report those completed actions clearly using their exact title/detail/IDs — do NOT say nothing was saved just because stagedCount/persistedCount (which track test cases only) are 0.",
       "- Do NOT output any markdown tables of test cases.",
-      lang === "ru" ? "- Respond in Russian." : "- Respond in English."
+      lang === "ru" ? "- Respond in Russian." : "- Respond in the same language as userRequest (e.g. Indonesian if userRequest is in Indonesian, English if English)."
     ].join("\n");
 
     const userPrompt = JSON.stringify({
@@ -2010,7 +2239,7 @@ export class ZyraAiService {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const result = await Promise.race([
-        this.legacy.runProjectAiPrompt(projectId, systemPrompt, userPrompt, 512),
+        this.legacy.runProjectAiPrompt(projectId, systemPrompt, userPrompt, 1200),
         new Promise<null>((resolve) => {
           timer = setTimeout(() => resolve(null), ZyraAiService.ZYRA_POST_APPLY_SYNTHESIS_TIMEOUT_MS);
         })
@@ -2935,14 +3164,78 @@ export class ZyraAiService {
     for (const candidate of [action, actionType]) {
       const value = String(candidate || "").trim().toLowerCase();
       if (value === "jira_pending_testcases") return "jira_pending_testcases";
-      if (value === "suite" || value === "create_suite" || value === "move_to_suite" || value === "list_suites") return "suite";
-      if (value === "run" || value === "create_run" || value === "update_run" || value === "delete_run") return "run";
-      if (value === "bug" || value === "create_bug" || value === "update_bug" || value === "delete_bug") return "bug";
+      if (value === "suite" || value === "create_suite" || value === "update_suite" || value === "delete_suite" || value === "move_to_suite" || value === "list_suites") return "suite";
+      if (value === "run" || value === "create_run" || value === "update_run" || value === "delete_run" || value === "remove_run_testcases" || value === "update_execution_status" || value === "assign_run_executions" || value === "share_run") return "run";
+      if (value === "bug" || value === "create_bug" || value === "update_bug" || value === "delete_bug" || value === "link_bug_items" || value === "unlink_bug_item" || value === "add_bug_comment" || value === "bulk_update_bugs") return "bug";
       if (value === "automation" || value === "generate_script" || value === "run_script") return "automation";
-      if (value === "performance" || value === "create_performance_test" || value === "run_performance_test" || value === "analyze_performance_test") return "performance";
+      if (
+        value === "performance" ||
+        value === "create_performance_test" ||
+        value === "update_performance_test" ||
+        value === "delete_performance_test" ||
+        value === "run_performance_test" ||
+        value === "cancel_performance_run" ||
+        value === "analyze_performance_test" ||
+        value === "set_performance_baseline" ||
+        value === "compare_performance_runs" ||
+        value === "get_performance_report"
+      ) return "performance";
+      if (
+        value === "data_validation" ||
+        value === "create_data_validation_suite" ||
+        value === "update_data_validation_suite" ||
+        value === "delete_data_validation_suite" ||
+        value === "get_data_validation_report" ||
+        value === "triage_data_validation_item" ||
+        value === "create_bug_from_validation_diff"
+      ) return "data_validation";
+      if (
+        value === "ai_eval" ||
+        value === "create_ai_eval_target" ||
+        value === "update_ai_eval_target" ||
+        value === "delete_ai_eval_target" ||
+        value === "create_ai_eval_dataset" ||
+        value === "update_ai_eval_dataset" ||
+        value === "delete_ai_eval_dataset" ||
+        value === "trigger_ai_eval_run" ||
+        value === "get_ai_eval_report" ||
+        value === "submit_ai_eval_review"
+      ) return "ai_eval";
+      if (value === "requirement" || value === "create_requirement" || value === "update_requirement" || value === "delete_requirement" || value === "link_requirement_testcases" || value === "unlink_requirement_testcase") return "requirement";
+      if (value === "plan" || value === "create_plan" || value === "update_plan" || value === "delete_plan" || value === "add_plan_items" || value === "remove_plan_item" || value === "update_qa_plan" || value === "unlink_plan_run") return "plan";
+      if (value === "doc_checklist" || value === "create_doc_checklist" || value === "update_doc_checklist" || value === "delete_doc_checklist" || value === "seed_doc_checklist" || value === "bulk_update_doc_checklist" || value === "update_release_readiness" || value === "sync_release_defects") return "doc_checklist";
+      if (value === "qa_assessment" || value === "update_qa_assessment") return "qa_assessment";
+      if (value === "reports" || value === "get_report_summary" || value === "export_report") return "reports";
+      if (
+        value === "knowledge" ||
+        value === "get_knowledge_summary" ||
+        value === "search_knowledge_base" ||
+        value === "create_knowledge_document" ||
+        value === "update_knowledge_document" ||
+        value === "duplicate_knowledge_document" ||
+        value === "move_knowledge_document" ||
+        value === "delete_knowledge_document" ||
+        value === "create_knowledge_folder" ||
+        value === "update_knowledge_folder" ||
+        value === "move_knowledge_folder" ||
+        value === "delete_knowledge_folder" ||
+        value === "approve_ai_memory" ||
+        value === "reject_ai_memory" ||
+        value === "update_ai_memory_entry" ||
+        value === "delete_ai_memory_entry" ||
+        value === "add_knowledge_comment" ||
+        value === "restore_knowledge_item"
+      ) return "knowledge";
+      if (
+        value === "workspace" ||
+        value === "get_workspace_overview" ||
+        value === "create_custom_tag" ||
+        value === "delete_custom_tag" ||
+        value === "send_telegram_summary"
+      ) return "workspace";
+      if (value === "update" || value === "update_testcases" || value === "restore_testcase" || value === "bulk_update_testcases" || value === "add_testcase_comment") return "update";
       if (value === "create" || value === "create_testcases") return "create";
-      if (value === "update" || value === "update_testcases") return "update";
-      if (value === "archive" || value === "archive_testcases") return "archive";
+      if (value === "duplicate_testcase") return "create";
       if (value === "list" || value === "list_testcases") return "list";
       if (value === "answer") return "answer";
     }
@@ -3388,6 +3681,8 @@ export class ZyraAiService {
     item.notionPageKeys = item.notionPageIds.map((id: string) => notionKeys.get(String(id)) || notionPageKey(String(id)));
     item.sources = normalizeJsonArray(row.source_summary);
     item.activities = normalizeJsonArray(row.activity_log);
+    item.taskType = String(row.task_type || "test_cases");
+    item.artifactPayload = normalizeJsonArray(row.artifact_payload);
     // A Russian task's timeline and sources are rendered in Russian; the stored English is untouched
     // (see zyra-task-activity-ru.ts). Every other task is returned exactly as before.
     if (row.language === "ru") {

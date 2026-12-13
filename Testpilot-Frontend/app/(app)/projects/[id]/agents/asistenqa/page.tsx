@@ -41,6 +41,7 @@ import {
   type ZyraTraceStepStatus,
   type ZyraTurnProgressEvent,
   type ZyraTurnTrace,
+  createAsistenQaTask,
 } from "@/lib/api";
 import {
   Button,
@@ -444,6 +445,7 @@ function MessageBubble({
   onContinue,
   optionsOpen = false,
   onChoose,
+  sourcePrompt,
 }: {
   message: ZyraChatMessage;
   projectId: string;
@@ -459,10 +461,13 @@ function MessageBubble({
   // Whether this message's question (message.options) can still be answered — see ZyraChatOptionList.
   optionsOpen?: boolean;
   onChoose?: (message: ZyraChatMessage, choice: ZyraChoice) => void;
+  sourcePrompt?: string;
 }) {
   const isUser = message.role === "user";
   const t = useZyraText();
   const [copied, setCopied] = useState(false);
+  const [sendingToTask, setSendingToTask] = useState(false);
+  const [sentToTask, setSentToTask] = useState(false);
   // Guards only the click-to-ack round trip (fast — the backend responds before the actual resume
   // finishes) against a double-click; the potentially-minutes-long wait itself is shown by
   // ResumingBubble below, driven by message.status === ZYRA_MESSAGE_RESUMING from the server, not
@@ -475,6 +480,32 @@ function MessageBubble({
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
+  }
+
+  const isRequirementTurn =
+    message.actionType === "requirement" ||
+    (/requirement dibuat|manual requirement|req-manual-\d+|user story dengan acceptance criteria/i.test(text) &&
+      !/\btest\s*cases? (?:drafted|created|generated|dibuat)\b/i.test(text)) ||
+    (/\b(req(?:uirement)?s?|req-manual)\b/i.test(sourcePrompt || "") &&
+      !/\b(test\s*cases?|skenario|scenario)\b/i.test(sourcePrompt || ""));
+
+  async function handleSendToTaskBoard() {
+    if (sendingToTask || sentToTask) return;
+    setSendingToTask(true);
+    try {
+      const baseStory = (sourcePrompt || text.split("\n")[0] || "Asisten QA Task").trim().slice(0, 220);
+      await createAsistenQaTask(projectId, {
+        story: baseStory,
+        context: text.slice(0, 4000),
+        acceptanceCriteria: sourcePrompt ? `Based on chat request: ${sourcePrompt.slice(0, 500)}` : undefined,
+        taskType: isRequirementTurn ? "requirements" : "test_cases",
+      });
+      setSentToTask(true);
+    } catch {
+      // Keep button retryable if request fails.
+    } finally {
+      setSendingToTask(false);
+    }
   }
 
   async function handleContinueClick(opts?: { narrow?: boolean }) {
@@ -594,6 +625,25 @@ function MessageBubble({
           <IconCopy size={13} stroke={1.9} />
           {copied ? t("copied") : t("copy")}
         </button>
+        {sentToTask ? (
+          <Link
+            href={`/projects/${projectId}/agents/tasks`}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[var(--brand-border)] bg-[var(--brand-soft)] px-2.5 text-[11px] font-medium text-[var(--accent-light)] transition-[background-color,border-color,transform] duration-150 active:scale-[0.98]"
+          >
+            <IconClipboardCheck size={13} stroke={1.9} />
+            Open Task Board
+          </Link>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void handleSendToTaskBoard()}
+            disabled={sendingToTask}
+            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98] disabled:opacity-50"
+          >
+            <IconClipboardCheck size={13} stroke={1.9} />
+            {sendingToTask ? "Sending…" : isRequirementTurn ? "Send Requirement Task" : "Send to Task Board"}
+          </button>
+        )}
         {/* Only ever shown for a turn the provider never answered in time — never on a normal reply. */}
         {message.status === ZYRA_MESSAGE_TIMED_OUT && message.resumeAttempt < ZYRA_RESUME_ATTEMPT_CAP && (
           <Button type="button" size="sm" variant="ai" onClick={() => void handleContinueClick()} disabled={clicking}>
@@ -2106,6 +2156,7 @@ export default function ZyraChatPage() {
                             onContinue={handleContinue}
                             optionsOpen={optionsOpen}
                             onChoose={(answered, choice) => void submitMessage(choice.message || choice.label, { messageId: answered.id, optionId: choice.id })}
+                            sourcePrompt={messages[i - 1]?.role === "user" ? messages[i - 1].content : undefined}
                           />
                           {unanswered && (() => {
                             const finished = zyraFinishedFromTrace(msg.trace, true);

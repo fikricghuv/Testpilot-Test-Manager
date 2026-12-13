@@ -285,25 +285,103 @@ export type ZyraAiResult = {
 export type ZyraChatDecision = {
   reply: string;
   reasoningSummary: string;
-  actionType: "answer" | "create" | "update" | "archive" | "suite" | "run" | "bug" | "automation" | "mixed";
+  actionType: "answer" | "create" | "update" | "archive" | "suite" | "run" | "bug" | "automation" | "performance" | "data_validation" | "ai_eval" | "requirement" | "plan" | "doc_checklist" | "qa_assessment" | "reports" | "knowledge" | "workspace" | "mixed";
   operations: Array<{
     type:
     | "create"
     | "update"
     | "archive"
     | "create_suite"
+    | "update_suite"
+    | "delete_suite"
     | "move_to_suite"
+    | "duplicate_testcase"
+    | "restore_testcase"
+    | "bulk_update_testcases"
+    | "add_testcase_comment"
     | "create_run"
     | "update_run"
     | "delete_run"
+    | "remove_run_testcases"
+    | "update_execution_status"
+    | "assign_run_executions"
+    | "share_run"
     | "create_bug"
     | "update_bug"
     | "delete_bug"
+    | "link_bug_items"
+    | "unlink_bug_item"
+    | "add_bug_comment"
+    | "bulk_update_bugs"
     | "generate_script"
     | "run_script"
     | "create_performance_test"
+    | "update_performance_test"
+    | "delete_performance_test"
     | "run_performance_test"
-    | "analyze_performance_test";
+    | "cancel_performance_run"
+    | "analyze_performance_test"
+    | "set_performance_baseline"
+    | "compare_performance_runs"
+    | "get_performance_report"
+    | "create_data_validation_suite"
+    | "update_data_validation_suite"
+    | "delete_data_validation_suite"
+    | "get_data_validation_report"
+    | "triage_data_validation_item"
+    | "create_bug_from_validation_diff"
+    | "create_ai_eval_target"
+    | "update_ai_eval_target"
+    | "delete_ai_eval_target"
+    | "create_ai_eval_dataset"
+    | "update_ai_eval_dataset"
+    | "delete_ai_eval_dataset"
+    | "trigger_ai_eval_run"
+    | "get_ai_eval_report"
+    | "submit_ai_eval_review"
+    | "create_requirement"
+    | "update_requirement"
+    | "delete_requirement"
+    | "link_requirement_testcases"
+    | "unlink_requirement_testcase"
+    | "create_plan"
+    | "update_plan"
+    | "delete_plan"
+    | "add_plan_items"
+    | "remove_plan_item"
+    | "update_qa_plan"
+    | "unlink_plan_run"
+    | "create_doc_checklist"
+    | "update_doc_checklist"
+    | "delete_doc_checklist"
+    | "seed_doc_checklist"
+    | "bulk_update_doc_checklist"
+    | "update_release_readiness"
+    | "sync_release_defects"
+    | "update_qa_assessment"
+    | "get_report_summary"
+    | "export_report"
+    | "get_knowledge_summary"
+    | "search_knowledge_base"
+    | "create_knowledge_document"
+    | "update_knowledge_document"
+    | "duplicate_knowledge_document"
+    | "move_knowledge_document"
+    | "delete_knowledge_document"
+    | "create_knowledge_folder"
+    | "update_knowledge_folder"
+    | "move_knowledge_folder"
+    | "delete_knowledge_folder"
+    | "approve_ai_memory"
+    | "reject_ai_memory"
+    | "update_ai_memory_entry"
+    | "delete_ai_memory_entry"
+    | "add_knowledge_comment"
+    | "restore_knowledge_item"
+    | "get_workspace_overview"
+    | "create_custom_tag"
+    | "delete_custom_tag"
+    | "send_telegram_summary";
     testcaseId?: string;
     externalId?: string;
     // move_to_suite: testcases to move (by external id and/or internal id), or every existing testcase
@@ -499,7 +577,7 @@ export type ZyraQueryClient = { query: (text: string, values?: unknown[]) => Pro
 // What the AI router decided this request is (intentFromZyraModelAction). There is no keyword
 // classifier producing these — the model reads the request in the context of the conversation and
 // the project, and the system dispatches on its answer.
-export type ZyraChatIntent = "answer" | "example" | "list" | "create" | "update" | "archive" | "suite" | "run" | "bug" | "automation" | "performance" | "jira_pending_testcases";
+export type ZyraChatIntent = "answer" | "example" | "list" | "create" | "update" | "archive" | "suite" | "run" | "bug" | "automation" | "performance" | "data_validation" | "ai_eval" | "requirement" | "plan" | "doc_checklist" | "qa_assessment" | "reports" | "knowledge" | "workspace" | "jira_pending_testcases";
 
 // Configurable Zyra capabilities (per project, stored under project.settings.zyraAgent.capabilities).
 // All default to enabled so existing projects behave unchanged until a user turns one off.
@@ -512,6 +590,8 @@ export type ZyraCapabilities = {
   bugOperations: boolean;       // create, update, and delete bugs
   automationOperations: boolean; // generate/heal and run Playwright scripts for selected test cases
   performanceOperations: boolean; // create, run, and analyze Grafana k6 performance tests
+  dataValidationOperations: boolean; // manage Data Validation suites, inspect diffs, triage, and create bugs
+  aiEvalOperations: boolean;    // manage AI Feature Evaluation targets, datasets, runs, and human reviews
   manualRequirements: boolean;  // read manual requirements (REQ-MANUAL-*) and coverage counts
   qaAssessment: boolean;        // read QA Assessment risk/handover summary
   releaseReadiness: boolean;    // read release readiness & document checklist

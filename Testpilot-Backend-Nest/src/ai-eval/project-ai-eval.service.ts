@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, forwardRef, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash, randomUUID } from "crypto";
 import * as fs from "fs";
 import * as path from "path";
@@ -245,7 +245,7 @@ function evaluateAttemptAssertions(
 export class ProjectAiEvalService {
   private readonly baseDir = path.resolve(__dirname, "../../eval/projects");
 
-  constructor(private readonly legacyService: LegacyService) {}
+  constructor(@Inject(forwardRef(() => LegacyService)) private readonly legacyService: LegacyService) {}
 
   private projectDir(projectId: string): string {
     if (!/^[a-zA-Z0-9_-]{4,64}$/.test(projectId)) {

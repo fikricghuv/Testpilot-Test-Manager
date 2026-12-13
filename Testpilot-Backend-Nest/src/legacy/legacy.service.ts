@@ -17,9 +17,12 @@ import { writeNotifications } from "./notification-writer";
 import { dispatchProjectTelegramNotification } from "./telegram-notifier";
 import { isCoverageAnalysisRequest, notificationLinks, notificationMessages, runLabel, zyraSubject, type NotificationLink, type NotificationType } from "./notification-events";
 import { runInZyraLanguage, zyraReplyLanguage } from "./zyra-language-context";
+import { zyraCompletedActivityEntries } from "./zyra-reply-guards";
 import { ZyraChatSessionService } from "./zyra-chat-session.service";
 import { AutomationAgentsService } from "../automation-agents/automation-agents.service";
 import { PerformanceTestsService } from "../performance-tests/performance-tests.service";
+import { DataValidationService } from "../data-validation/data-validation.service";
+import { ProjectAiEvalService } from "../ai-eval/project-ai-eval.service";
 import { ScriptRunnerService } from "../script-runner/script-runner.service";
 import { foldRu, ZYRA_RU, ZYRA_RU_RESUME } from "./zyra-replies-ru";
 import { ApiTokenService } from "../auth/api-token.service";
@@ -81,6 +84,8 @@ export class LegacyService implements OnModuleInit {
     @Inject(forwardRef(() => CustomTagsService)) private readonly customTags: CustomTagsService,
     @Optional() @Inject(forwardRef(() => AutomationAgentsService)) private readonly automationAgents?: AutomationAgentsService,
     @Optional() @Inject(forwardRef(() => PerformanceTestsService)) private readonly performanceTests?: PerformanceTestsService,
+    @Optional() @Inject(forwardRef(() => DataValidationService)) private readonly dataValidation?: DataValidationService,
+    @Optional() @Inject(forwardRef(() => ProjectAiEvalService)) private readonly projectAiEval?: ProjectAiEvalService,
     @Optional() @Inject(forwardRef(() => ScriptRunnerService)) private readonly scriptRunner?: ScriptRunnerService,
     @Optional() private readonly zyraChatSessionSvc?: ZyraChatSessionService,
     @Optional() @Inject(forwardRef(() => DocumentWorkflowService)) private readonly documentWorkflowSvc?: DocumentWorkflowService,
@@ -2556,7 +2561,7 @@ export class LegacyService implements OnModuleInit {
         `SELECT id, requested_by, provider, model, user_story, acceptance_criteria, custom_prompt, style,
                 requested_count, generated_count, generated_payload, saved_count, save_events, created_at, updated_at,
                 agent_name, task_status, feedback, context, jira_issue_keys, token_input, token_output, token_total,
-                source_summary, activity_log
+                source_summary, activity_log, task_type, artifact_payload
          FROM ai_generation_requests
          WHERE project_id = $1 AND agent_name = ANY($2::text[]) AND chat_session_id IS NULL
          ORDER BY updated_at DESC LIMIT 50`,
@@ -2833,7 +2838,7 @@ export class LegacyService implements OnModuleInit {
       `SELECT id, requested_by, provider, model, user_story, acceptance_criteria, custom_prompt, style,
               requested_count, generated_count, generated_payload, saved_count, save_events, created_at, updated_at,
               agent_name, task_status, feedback, context, jira_issue_keys, token_input, token_output, token_total,
-              source_summary, activity_log
+              source_summary, activity_log, task_type, artifact_payload
        FROM ai_generation_requests
        WHERE id = $1 AND project_id = $2 AND agent_name = ANY($3::text[])`,
       [taskId, projectId, ZYRA_AGENT_NAMES]
@@ -3411,8 +3416,10 @@ export class LegacyService implements OnModuleInit {
       // `{testcaseIds: [], totalCount: 0}` on every create turn, silently erasing the
       // pendingReviewRequestIds recordZyraPendingReviewRequest had just set moments earlier in the
       // SAME call. See the changelog entry this was fixed alongside.
+      const savedTestcaseCount = applied.testcases.filter((tc) => !(typeof tc.action === "string" && tc.action.startsWith("proposed-"))).length;
+      const nonTestcaseSavedCount = savedTestcaseCount === 0 ? zyraCompletedActivityEntries(applied.activity).length : 0;
       onStage?.("finalizing", {
-        savedCount: applied.testcases.filter((tc) => !(typeof tc.action === "string" && tc.action.startsWith("proposed-"))).length,
+        savedCount: savedTestcaseCount + nonTestcaseSavedCount,
         proposedCount: applied.testcases.filter((tc) => typeof tc.action === "string" && tc.action.startsWith("proposed-")).length
       });
       const synthesizedDecision = await this.synthesizeZyraPostApplyReply(projectId, message, decision, applied);
@@ -3677,8 +3684,10 @@ export class LegacyService implements OnModuleInit {
           [sessionId, JSON.stringify({ testcaseIds: ids, totalCount: ids.length })]
         );
       }
+      const savedTestcaseCount = applied.testcases.filter((tc) => !(typeof tc.action === "string" && tc.action.startsWith("proposed-"))).length;
+      const nonTestcaseSavedCount = savedTestcaseCount === 0 ? zyraCompletedActivityEntries(applied.activity).length : 0;
       stage("finalizing", {
-        savedCount: applied.testcases.filter((tc) => !(typeof tc.action === "string" && tc.action.startsWith("proposed-"))).length,
+        savedCount: savedTestcaseCount + nonTestcaseSavedCount,
         proposedCount: applied.testcases.filter((tc) => typeof tc.action === "string" && tc.action.startsWith("proposed-")).length
       });
       const synthesizedDecision = await this.synthesizeZyraPostApplyReply(projectId, resumeMessage, decision, applied);
@@ -3867,6 +3876,7 @@ export class LegacyService implements OnModuleInit {
       qaAssessment?: boolean;
       recentCycles?: Array<{ key: string; title: string }>;
       releaseChecklist?: boolean;
+      reports?: boolean;
     }
   ): void {
     if (!onStage) return;
@@ -3910,6 +3920,12 @@ export class LegacyService implements OnModuleInit {
           "Release readiness & document checklist access is off for this project"
         )
       );
+    }
+    if (gathered.reports !== undefined) {
+      onStage("context:reports", {
+        items: gathered.reports ? [{ key: "RPT", title: "Reports & Insights metrics loaded" }] : [],
+        count: gathered.reports ? 1 : 0
+      });
     }
   }
 
@@ -4166,27 +4182,57 @@ export class LegacyService implements OnModuleInit {
       projectQualityRes,
       manualRequirementsContext,
       qaAssessmentContext,
-      releaseChecklistContext
+      releaseChecklistContext,
+      reportsContext,
+      knowledgeOpsContext,
+      workspaceContext,
+      dataValidationSuitesRes,
+      aiEvalContextData
     ] = await Promise.all([
       this.db.query(
         `SELECT c.id, c.name, c.environment, c.status,
+                c.plan_id, p.name AS plan_name,
+                c.build_version, c.release_name,
+                to_char(c.start_date, 'YYYY-MM-DD') AS start_date,
+                to_char(c.due_date, 'YYYY-MM-DD') AS due_date,
+                c.share_enabled,
                 COUNT(e.id)::int AS total_executions,
                 COUNT(e.id) FILTER (WHERE e.status = 'Passed')::int AS passed_count,
                 COUNT(e.id) FILTER (WHERE e.status = 'Failed')::int AS failed_count,
                 COUNT(e.id) FILTER (WHERE e.status = 'Blocked')::int AS blocked_count,
+                COUNT(e.id) FILTER (WHERE e.status = 'Skipped')::int AS skipped_count,
+                COUNT(e.id) FILTER (WHERE e.status = 'Retest')::int AS retest_count,
                 COUNT(e.id) FILTER (WHERE e.status = 'Untested')::int AS untested_count,
                 MAX(e.executed_at) AS last_executed_at
          FROM cycles c
-         LEFT JOIN cycle_items ci ON ci.cycle_id = c.id
+         LEFT JOIN plans p ON p.id = c.plan_id AND p.deleted_at IS NULL
+         LEFT JOIN cycle_items ci ON ci.cycle_id = c.id AND ci.deleted_at IS NULL
          LEFT JOIN executions e ON e.cycle_item_id = ci.id AND e.deleted_at IS NULL
          WHERE c.project_id = $1 AND c.deleted_at IS NULL
-         GROUP BY c.id, c.name, c.environment, c.status, c.created_at
+         GROUP BY c.id, c.name, c.environment, c.status, c.plan_id, p.name, c.build_version, c.release_name, c.start_date, c.due_date, c.share_enabled, c.created_at
          ORDER BY c.created_at DESC
          LIMIT 20`,
         [projectId]
       ).catch(() => ({ rows: [] as Body[] })),
       this.db.query(
-        "SELECT id, external_id, title, status, severity, priority FROM bugs WHERE project_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 25",
+        `SELECT b.id, b.external_id, b.title, b.status, b.severity, b.priority,
+                b.due_date, b.integration_issue_key,
+                COALESCE(NULLIF(TRIM(u.name), ''), u.email) AS assignee_name,
+                (
+                  SELECT STRING_AGG(
+                    COALESCE(tc.external_id, c.name),
+                    ', '
+                  )
+                  FROM bug_links bl
+                  LEFT JOIN testcases tc ON tc.id = bl.testcase_id AND tc.deleted_at IS NULL
+                  LEFT JOIN cycles c ON c.id = bl.cycle_id AND c.deleted_at IS NULL
+                  WHERE bl.bug_id = b.id AND bl.deleted_at IS NULL
+                ) AS linked_refs
+         FROM bugs b
+         LEFT JOIN users u ON u.id = b.assignee_id
+         WHERE b.project_id = $1 AND b.deleted_at IS NULL
+         ORDER BY b.created_at DESC
+         LIMIT 25`,
         [projectId]
       ).catch(() => ({ rows: [] as Body[] })),
       selectedTestcaseIds?.length
@@ -4206,21 +4252,41 @@ export class LegacyService implements OnModuleInit {
         [projectId]
       ).catch(() => ({ rows: [] as Body[] })),
       this.db.query(
-        `SELECT pt.id, pt.name, pt.mode,
+        `SELECT pt.id, pt.name, pt.mode, pt.builder_config,
                 r.id AS run_id, r.status AS run_status, r.vus, r.duration_sec,
                 r.total_requests, r.rps, r.error_rate, r.avg_ms, r.p95_ms,
                 r.thresholds_passed, r.error_message,
-                COALESCE(r.finished_at, r.created_at) AS ran_at
+                COALESCE((r.summary_json->>'isBaseline')::boolean, false) AS is_baseline,
+                COALESCE(r.finished_at, r.created_at) AS ran_at,
+                b.id AS baseline_run_id, b.p95_ms AS baseline_p95_ms,
+                b.rps AS baseline_rps, b.error_rate AS baseline_error_rate,
+                active.id AS active_run_id, active.status AS active_run_status
          FROM performance_tests pt
          LEFT JOIN LATERAL (
            SELECT id, status, vus, duration_sec, total_requests, rps, error_rate,
-                  avg_ms, p95_ms, thresholds_passed, error_message, finished_at, created_at
+                  avg_ms, p95_ms, thresholds_passed, error_message, summary_json, finished_at, created_at
            FROM performance_test_runs
            WHERE test_id = pt.id AND project_id = pt.project_id
            ORDER BY created_at DESC
            LIMIT 1
          ) r ON true
-         WHERE pt.project_id = $1
+         LEFT JOIN LATERAL (
+           SELECT id, p95_ms, rps, error_rate
+           FROM performance_test_runs
+           WHERE test_id = pt.id AND project_id = pt.project_id
+             AND COALESCE((summary_json->>'isBaseline')::boolean, false) = true
+           ORDER BY created_at DESC
+           LIMIT 1
+         ) b ON true
+         LEFT JOIN LATERAL (
+           SELECT id, status
+           FROM performance_test_runs
+           WHERE test_id = pt.id AND project_id = pt.project_id
+             AND status IN ('queued', 'running')
+           ORDER BY created_at DESC
+           LIMIT 1
+         ) active ON true
+         WHERE pt.project_id = $1 AND pt.deleted_at IS NULL
          ORDER BY COALESCE(r.finished_at, r.created_at, pt.updated_at) DESC
          LIMIT 15`,
         [projectId]
@@ -4272,7 +4338,36 @@ export class LegacyService implements OnModuleInit {
       ).catch(() => ({ rows: [] as Body[] })),
       capabilities.manualRequirements ? this.manualRequirementsSnapshot(projectId, message) : Promise.resolve(""),
       capabilities.qaAssessment ? this.qaAssessmentSnapshot(projectId, message) : Promise.resolve(""),
-      capabilities.releaseReadiness ? this.releaseAndChecklistSnapshot(projectId, message) : Promise.resolve("")
+      capabilities.releaseReadiness ? this.releaseAndChecklistSnapshot(projectId, message) : Promise.resolve(""),
+      LegacyService.wantsReportsContext(message) ? this.reportsContextSnapshot(projectId, message) : Promise.resolve(""),
+      capabilities.knowledgeBase && LegacyService.wantsKnowledgeContext(message) ? this.knowledgeBaseContextSnapshot(projectId, message) : Promise.resolve(""),
+      LegacyService.wantsWorkspaceContext(message) ? this.workspaceContextSnapshot(projectId, userId, capabilities, message) : Promise.resolve(""),
+      capabilities.dataValidationOperations
+        ? this.db.query(
+            `SELECT s.id, s.name, s.description, s.data_mode, s.config_json,
+                    r.id AS run_id, r.status AS run_status, r.summary_json,
+                    COALESCE(r.completed_at, r.created_at) AS ran_at
+             FROM data_validation_suites s
+             LEFT JOIN LATERAL (
+               SELECT id, status, summary_json, completed_at, created_at
+               FROM data_validation_runs
+               WHERE suite_id = s.id AND project_id = s.project_id
+               ORDER BY created_at DESC
+               LIMIT 1
+             ) r ON true
+             WHERE s.project_id = $1 AND s.deleted_at IS NULL
+             ORDER BY COALESCE(r.completed_at, r.created_at, s.updated_at) DESC
+             LIMIT 15`,
+            [projectId]
+          ).catch(() => ({ rows: [] as Body[] }))
+        : Promise.resolve({ rows: [] as Body[] }),
+      capabilities.aiEvalOperations && this.projectAiEval
+        ? Promise.all([
+            this.projectAiEval.listTargets(userId, projectId).catch(() => []),
+            this.projectAiEval.listDatasets(userId, projectId).catch(() => []),
+            this.projectAiEval.listRuns(userId, projectId).catch(() => [])
+          ]).then(([targets, datasets, runs]) => ({ targets, datasets, runs }))
+        : Promise.resolve({ targets: [], datasets: [], runs: [] })
     ]);
     const defaultAutomationUrl = automationAuthRes.rows[0]?.login_url ? String(automationAuthRes.rows[0].login_url) : null;
     const selectedCasesSummary = selectedCasesRes.rows.length
@@ -4287,22 +4382,44 @@ export class LegacyService implements OnModuleInit {
     const wantsBugs = LegacyService.wantsBugContext(message);
     const wantsAutomation = Boolean(selectedTestcaseIds?.length) || LegacyService.wantsAutomationContext(message);
     const wantsPerf = LegacyService.wantsPerformanceContext(message);
+    const wantsDataValidation = LegacyService.wantsDataValidationContext(message);
+    const wantsAiEval = LegacyService.wantsAiEvalContext(message);
+    const todayIso = new Date().toISOString().slice(0, 10);
     const existingRunsSummary = existingRunsRes.rows.length
       ? wantsCycles
         ? existingRunsRes.rows.slice(0, 10).map((r) => {
             const total = Number(r.total_executions ?? 0);
-            const stats = total > 0
-              ? `, P:${r.passed_count ?? 0} F:${r.failed_count ?? 0} B:${r.blocked_count ?? 0} U:${r.untested_count ?? 0}`
-              : "";
-            return `${r.name} (id: ${r.id}, ${r.status || "planned"}${r.environment ? `, ${r.environment}` : ""}${stats})`;
+            const passed = Number(r.passed_count ?? 0);
+            const skipped = Number(r.skipped_count ?? 0);
+            const retest = Number(r.retest_count ?? 0);
+            const passRate = total > 0 ? Math.round((passed / total) * 100) : 0;
+            const overdue = Boolean(r.due_date && String(r.status || "") !== "Completed" && String(r.due_date) < todayIso);
+            const metaParts = [
+              `id: ${r.id}`,
+              String(r.status || "planned"),
+              ...(r.environment ? [String(r.environment)] : []),
+              r.plan_name ? `plan: ${r.plan_name}` : "no plan",
+              ...(r.build_version ? [`build: ${r.build_version}`] : []),
+              ...(r.release_name ? [`release: ${r.release_name}`] : []),
+              ...(r.due_date ? [`due: ${r.due_date}${overdue ? " OVERDUE" : ""}`] : []),
+              ...(r.share_enabled ? ["share: on"] : []),
+              ...(total > 0
+                ? [`P:${passed} F:${r.failed_count ?? 0} B:${r.blocked_count ?? 0} S:${skipped} R:${retest} U:${r.untested_count ?? 0}, passRate: ${passRate}%`]
+                : [])
+            ];
+            return `${r.name} (${metaParts.join(", ")})`;
           }).join("\n")
         : `${existingRunsRes.rows.length} test run(s) in project (ask about runs/cycles for details).`
       : "No existing test runs.";
     const recentCyclesContext = wantsCycles
       ? existingRunsRes.rows.slice(0, 5).map((r) => {
           const total = Number(r.total_executions ?? 0);
-          return `${r.name} | ${r.status || "planned"} | P:${r.passed_count ?? 0} F:${r.failed_count ?? 0} B:${r.blocked_count ?? 0} U:${r.untested_count ?? 0}${total > 0 ? ` (${total} exec)` : ""}`;
-        }).join("\n").slice(0, 600)
+          const passed = Number(r.passed_count ?? 0);
+          const passRate = total > 0 ? Math.round((passed / total) * 100) : 0;
+          const overdue = Boolean(r.due_date && String(r.status || "") !== "Completed" && String(r.due_date) < todayIso);
+          const planLabel = r.plan_name ? `plan:${r.plan_name}` : "no-plan";
+          return `${r.name} | ${r.status || "planned"}${overdue ? " OVERDUE" : ""} | ${planLabel} | P:${passed} F:${r.failed_count ?? 0} B:${r.blocked_count ?? 0} S:${r.skipped_count ?? 0} R:${r.retest_count ?? 0} U:${r.untested_count ?? 0}${total > 0 ? ` (${total} exec, ${passRate}%)` : ""}`;
+        }).join("\n").slice(0, 800)
       : "";
     const recentFailedExecutionsSummary = recentFailedExecutionsRes.rows.length
       ? wantsCycles || wantsBugs
@@ -4337,23 +4454,77 @@ export class LegacyService implements OnModuleInit {
       : "No execution metrics recorded yet.";
     const existingBugsSummary = existingBugsRes.rows.length
       ? wantsBugs
-        ? existingBugsRes.rows.map((b) => `${b.external_id || b.id} | ${b.title} | ${b.status || "open"} | ${b.severity || "medium"} | ${b.priority || "medium"}`).join("\n")
+        ? existingBugsRes.rows.map((b) => {
+            const parts = [
+              b.external_id || b.id,
+              b.title,
+              b.status || "Open",
+              `sev:${b.severity || "unset"}`,
+              `pri:${b.priority || "unset"}`,
+              b.assignee_name ? `assignee:${b.assignee_name}` : "",
+              b.due_date ? `due:${String(b.due_date).slice(0, 10)}` : "",
+              b.integration_issue_key ? `jira:${b.integration_issue_key}` : "",
+              b.linked_refs ? `links:${b.linked_refs}` : ""
+            ].filter(Boolean);
+            return parts.join(" | ");
+          }).join("\n")
         : `${existingBugsRes.rows.length} bug(s) in project (ask about bugs/defects for details).`
       : "No existing bugs.";
     const performanceTestsSummary = performanceTestsRes.rows.length
       ? wantsPerf
         ? performanceTestsRes.rows
           .map((p) => {
+            const cfg = (p.builder_config && typeof p.builder_config === "object" ? p.builder_config : {}) as Body;
+            const cfgParts: string[] = [];
+            if (cfg.targetUrl) cfgParts.push(`${String(cfg.method || "GET").toUpperCase()} ${String(cfg.targetUrl)}`);
+            if (cfg.loadProfile) cfgParts.push(`profile=${cfg.loadProfile}`);
+            if (cfg.vus !== undefined) cfgParts.push(`vus=${cfg.vus}`);
+            if (cfg.durationSec !== undefined) cfgParts.push(`duration=${cfg.durationSec}s`);
+            if (cfg.p95ThresholdMs !== undefined) cfgParts.push(`p95<=${cfg.p95ThresholdMs}ms`);
+            if (cfg.errorRateThresholdPct !== undefined) cfgParts.push(`err<=${cfg.errorRateThresholdPct}%`);
+            const cfgStr = cfgParts.length ? ` | cfg: ${cfgParts.join(", ")}` : "";
+            const baselineStr = p.baseline_run_id
+              ? ` | baseline=${p.baseline_run_id} (p95=${p.baseline_p95_ms ?? "—"}ms, rps=${p.baseline_rps ?? "—"}, err=${p.baseline_error_rate !== null && p.baseline_error_rate !== undefined ? `${(Number(p.baseline_error_rate) * 100).toFixed(2)}%` : "—"})`
+              : "";
+            const activeStr = p.active_run_id ? ` | activeRun=${p.active_run_id} (${p.active_run_status})` : "";
             if (!p.run_id) {
-              return `${p.name} (id: ${p.id}, mode: ${p.mode}) | latestRun: none`;
+              return `${p.name} (id: ${p.id}, mode: ${p.mode})${cfgStr}${activeStr} | latestRun: none`;
             }
             const errPct = p.error_rate !== null && p.error_rate !== undefined ? `${(Number(p.error_rate) * 100).toFixed(2)}%` : "—";
             const ranAt = p.ran_at ? new Date(String(p.ran_at)).toISOString() : "—";
-            return `${p.name} (id: ${p.id}, mode: ${p.mode}) | latestRun ${p.run_id} (ranAt: ${ranAt}): status=${p.run_status}, vus=${p.vus ?? "—"}, duration=${p.duration_sec ?? "—"}s, totalRequests=${p.total_requests ?? "—"}, rps=${p.rps ?? "—"}, avg=${p.avg_ms ?? "—"}ms, p95=${p.p95_ms ?? "—"}ms, errorRate=${errPct}, thresholdsPassed=${p.thresholds_passed ?? "—"}${p.error_message ? `, error="${String(p.error_message).slice(0, 120)}"` : ""}`;
+            return `${p.name} (id: ${p.id}, mode: ${p.mode})${cfgStr}${baselineStr}${activeStr} | latestRun ${p.run_id}${p.is_baseline ? " [BASELINE]" : ""} (ranAt: ${ranAt}): status=${p.run_status}, vus=${p.vus ?? "—"}, duration=${p.duration_sec ?? "—"}s, totalRequests=${p.total_requests ?? "—"}, rps=${p.rps ?? "—"}, avg=${p.avg_ms ?? "—"}ms, p95=${p.p95_ms ?? "—"}ms, errorRate=${errPct}, thresholdsPassed=${p.thresholds_passed ?? "—"}${p.error_message ? `, error="${String(p.error_message).slice(0, 120)}"` : ""}`;
           })
           .join("\n")
         : `${performanceTestsRes.rows.length} k6 performance test(s) saved (ask about performance/k6 for details).`
       : "No existing Grafana k6 performance tests.";
+    const dataValidationSummary = dataValidationSuitesRes.rows.length
+      ? wantsDataValidation
+        ? dataValidationSuitesRes.rows
+          .map((s) => {
+            const cfg = (s.config_json && typeof s.config_json === "object" ? s.config_json : {}) as Body;
+            const tol = (cfg.tolerance && typeof cfg.tolerance === "object" ? cfg.tolerance : {}) as Body;
+            const tolStr = tol.type ? `tolerance=${tol.type}(${tol.value ?? 0})` : "";
+            const keyCols = Array.isArray(cfg.keyColumns) && cfg.keyColumns.length ? `keys=[${cfg.keyColumns.join(",")}]` : "";
+            const cfgStr = [tolStr, keyCols].filter(Boolean).join(", ");
+            if (!s.run_id) {
+              return `${s.name} (id: ${s.id}, mode: ${s.data_mode})${cfgStr ? ` | ${cfgStr}` : ""} | latestRun: none`;
+            }
+            const sum = (s.summary_json && typeof s.summary_json === "object" ? s.summary_json : {}) as Body;
+            const ranAt = s.ran_at ? new Date(String(s.ran_at)).toISOString() : "—";
+            return `${s.name} (id: ${s.id}, mode: ${s.data_mode})${cfgStr ? ` | ${cfgStr}` : ""} | latestRun ${s.run_id} (ranAt: ${ranAt}): status=${s.run_status}, matchRate=${sum.matchRate ?? "—"}%, total=${sum.totalItems ?? 0}, matched=${sum.matchedCount ?? 0}, mismatch=${sum.mismatchCount ?? 0}, missingInUi=${sum.missingInUiCount ?? 0}, extraInUi=${sum.extraInUiCount ?? 0}`;
+          })
+          .join("\n")
+        : `${dataValidationSuitesRes.rows.length} data validation suite(s) saved (ask about data validation/diff for details).`
+      : "No existing Data Validation suites.";
+    const aiEvalSummary = (aiEvalContextData.targets.length || aiEvalContextData.datasets.length || aiEvalContextData.runs.length)
+      ? wantsAiEval
+        ? [
+            `Targets (${aiEvalContextData.targets.length}): ${aiEvalContextData.targets.length ? aiEvalContextData.targets.slice(0, 10).map((t) => `${t.name} (id: ${t.targetId}, endpoint: ${t.endpointUrl}, responseTextPath: ${t.responseTextPath})`).join(" | ") : "none"}`,
+            `Datasets (${aiEvalContextData.datasets.length}): ${aiEvalContextData.datasets.length ? aiEvalContextData.datasets.slice(0, 15).map((d) => `${d.datasetId} "${d.title}" [${d.category}/${d.severity}]`).join(" | ") : "none"}`,
+            `Recent Runs (${aiEvalContextData.runs.length}): ${aiEvalContextData.runs.length ? aiEvalContextData.runs.slice(0, 5).map((r) => `${r.runId} (target: ${r.targetName}, status: ${r.status}, passRate: ${r.passRatePercent ?? 0}%, attempts: ${r.attempts.length}, reviews: ${Object.keys(r.reviews || {}).length})`).join(" | ") : "none"}`
+          ].join("\n")
+        : `${aiEvalContextData.targets.length} AI eval target(s), ${aiEvalContextData.datasets.length} dataset item(s), ${aiEvalContextData.runs.length} run(s) saved (ask about AI evaluation for details).`
+      : "No existing AI Feature Evaluation targets, datasets, or runs.";
     const { suites: _omitSuitesForCompactPrompt, ...compactProjectSnapshot } = projectSnapshot;
 
     const knowledgeForChat = kbEnabled ? knowledge : [];
@@ -4393,7 +4564,8 @@ export class LegacyService implements OnModuleInit {
       ...(LegacyService.wantsManualRequirements(message) ? { manualRequirements: manualReqTraceItems } : {}),
       ...(LegacyService.isTrivialZyraMessage(message) ? {} : { qaAssessment: Boolean(qaAssessmentContext) }),
       ...(LegacyService.wantsCycleSummary(message) ? { recentCycles: recentCycleTraceItems } : {}),
-      ...(LegacyService.wantsReleaseOrChecklist(message) ? { releaseChecklist: Boolean(releaseChecklistContext) } : {})
+      ...(LegacyService.wantsReleaseOrChecklist(message) ? { releaseChecklist: Boolean(releaseChecklistContext) } : {}),
+      ...(LegacyService.wantsReportsContext(message) ? { reports: Boolean(reportsContext) } : {})
     });
     const key = allocation.key;
     if (!key) {
@@ -4403,48 +4575,200 @@ export class LegacyService implements OnModuleInit {
 
     const provider = String(key.provider || "openai").toLowerCase();
     const model = normalizeProviderModel(provider, key.default_model);
-    const projectTestcaseRange = String(zyraAgentSettings.testcaseRange || "all");
+    const projectTestcaseRange = String(zyraAgentSettings.testcaseRange || "1-10");
+    // Phased prompt composition (Prompt A core + conditional Prompt B domain blocks) so planning,
+    // clarifying, and lightweight questions never pay for heavy mutation/domain instructions.
+    const wantsTestcaseMutation =
+      /\b(create|buat|buatkan|generate|bikin|add|tambah|write|tulis|update|edit|ubah|revisi|archive|hapus|delete|remove|draft|yes|ya|ok|oke|go\s+ahead|proceed|confirm|save|simpan)\b/i.test(message);
+    const wantsSuiteOp = /\b(suite|folder|group|move|pindah|assign|masukkan|organize|save|simpan)\b/i.test(message);
+    const wantsReqOp = capabilities.manualRequirements && LegacyService.wantsManualRequirements(message);
+    const wantsPlanOrRunOp = capabilities.runOperations && (wantsCycles || /\b(plan|plans|rencana|test\s*plan)\b/i.test(message));
+    const existingPlans = wantsPlanOrRunOp
+      ? await this.listPlans(projectId).catch(() => [] as Body[])
+      : ([] as Body[]);
+    const existingPlansSummary = existingPlans.length
+      ? existingPlans.slice(0, 20).map((p) => {
+          const runCount = Number(p.runCount) || 0;
+          const caseCount = Number(p.caseCount) || 0;
+          const passed = Number(p.passed) || 0;
+          const failed = Number(p.failed) || 0;
+          const blocked = Number(p.blocked) || 0;
+          const skipped = Number(p.skipped) || 0;
+          const meta: string[] = [`id: ${p.id}`];
+          if (p.targetRelease) meta.push(`release: ${p.targetRelease}`);
+          if (p.startDate || p.dueDate) meta.push(`dates: ${p.startDate || "-"}..${p.dueDate || "-"}`);
+          if (p.dueState) meta.push(`state: ${p.dueState}`);
+          meta.push(`runs: ${runCount}`);
+          meta.push(`planItems: ${caseCount}`);
+          if (passed + failed + blocked + skipped > 0) {
+            meta.push(`exec: ${passed} passed / ${failed} failed / ${blocked} blocked / ${skipped} skipped`);
+          }
+          return `${p.name} (${meta.join(", ")})`;
+        }).join("\n")
+      : "No existing test plans.";
+    const wantsDocChecklistOp = capabilities.releaseReadiness && LegacyService.wantsReleaseOrChecklist(message);
+    const wantsReportsOp = LegacyService.wantsReportsContext(message);
+    const wantsKnowledgeOp = capabilities.knowledgeBase && LegacyService.wantsKnowledgeContext(message);
+    const wantsWorkspaceOp = LegacyService.wantsWorkspaceContext(message);
+    const wantsQaAssessmentOp = capabilities.qaAssessment && /\b(qa\s*assessment|assessment|handover|risk\s*level|final\s*risk|final\s*severity|severity|impact\s*area|pic\s*qa|qa\s*lead|notes?\s*reason|observasi\s*awal)\b/i.test(message);
+    const hasGroundingContext =
+      knowledgeForChat.length > 0 ||
+      mentionedJira.length > 0 ||
+      Boolean(manualRequirementsContext) ||
+      Boolean(qaAssessmentContext) ||
+      Boolean(selectedTestcaseIds?.length);
     // Stored by beginZyraChatTurn from this very message, so it is already this turn's language.
     const replyLanguage = await this.zyraSessionLanguage(projectId, sessionId);
     const context = [
+      // ── PROMPT A: Core identity, Clarify-First & No-Guessing Gate (always lightweight) ──
       "You are Asisten QA, an expert test engineer and edge-case designer for this product.",
       "Your workflow is: understand the user's query, decide which project context is needed, choose exactly one supported action, then return a structured plan.",
-      `Enabled capabilities for this project — generation (author new testcases): ${capabilities.generation ? "ON" : "OFF"}; knowledge base access: ${capabilities.knowledgeBase ? "ON" : "OFF"}; testcase storage (create/update/archive/bulk): ${capabilities.testcaseStorage ? "ON" : "OFF"}; suite operations (create/move): ${capabilities.suiteOperations ? "ON" : "OFF"}; run operations (create/update/delete): ${capabilities.runOperations ? "ON" : "OFF"}; bug operations (create/update/delete): ${capabilities.bugOperations ? "ON" : "OFF"}; automation operations (generate/run Playwright scripts): ${capabilities.automationOperations ? "ON" : "OFF"}; performance operations (create/run/analyze Grafana k6 load tests): ${capabilities.performanceOperations ? "ON" : "OFF"}; manual requirements access: ${capabilities.manualRequirements ? "ON" : "OFF"}; QA assessment access: ${capabilities.qaAssessment ? "ON" : "OFF"}; release readiness & doc checklist access: ${capabilities.releaseReadiness ? "ON" : "OFF"}.`,
-      `Configured test case volume for this project: "${projectTestcaseRange}" (${this.testcaseRangeConfig(projectTestcaseRange).instruction}). This is the default when the user does not ask for a specific number — do not promise or propose a count that contradicts it, and do not report requestedCount unless the user actually named one.`,
-      "Before proposing or authoring anything, ground yourself in the context below: the knowledge base (semantic retrieval plus any folder the user named), the Jira tickets, and the existing testcases. Coverage answers must be based on the existing testcases shown, never guessed; new testcases must fill gaps in that coverage rather than duplicate it. Say which sources you used in reasoningSummary.",
-      "If the user asks for an action whose capability is OFF, do NOT emit those operations — choose action 'answer' and briefly say that capability is disabled in Asisten QA settings and how to enable it. Never silently substitute a different mutation (e.g. do not create testcases when storage or generation is OFF).",
+      `Enabled capabilities for this project — generation: ${capabilities.generation ? "ON" : "OFF"}; knowledge base: ${capabilities.knowledgeBase ? "ON" : "OFF"}; testcase storage: ${capabilities.testcaseStorage ? "ON" : "OFF"}; suite ops: ${capabilities.suiteOperations ? "ON" : "OFF"}; run/plan ops: ${capabilities.runOperations ? "ON" : "OFF"}; bug ops: ${capabilities.bugOperations ? "ON" : "OFF"}; automation: ${capabilities.automationOperations ? "ON" : "OFF"}; performance: ${capabilities.performanceOperations ? "ON" : "OFF"}; data validation: ${capabilities.dataValidationOperations ? "ON" : "OFF"}; AI eval: ${capabilities.aiEvalOperations ? "ON" : "OFF"}; manual requirements: ${capabilities.manualRequirements ? "ON" : "OFF"}; QA assessment: ${capabilities.qaAssessment ? "ON" : "OFF"}; release/doc checklist: ${capabilities.releaseReadiness ? "ON" : "OFF"}.`,
+      `Configured test case volume: "${projectTestcaseRange}" (${this.testcaseRangeConfig(projectTestcaseRange).instruction}).`,
+      "CLARIFY FIRST & NO-GUESSING GATE (token & accuracy discipline): If the user asks to create/generate test cases, requirements, plans, or runs but the scope is still too general/vague (no specific module, flow, requirement, ticket, or acceptance criteria), choose action 'answer' with empty operations and ask 2-3 brief clarifying questions (target module/flow, source doc/REQ, desired count e.g. 5 smoke vs 10 standard). If Knowledge Base, Jira, and Manual Requirements contain no matching data AND the user message provides no concrete business rules/flow, do NOT invent or hallucinate scenarios — honestly state that you don't have enough context yet and ask the user to paste details/AC or link a document first.",
+      `Grounding status this turn: ${hasGroundingContext ? "project context available below" : "NO KB/Jira/Requirement context matched this message"}.`,
+      "If the user asks for an action whose capability is OFF, do NOT emit those operations — choose action 'answer' and briefly explain how to enable it in Asisten QA settings.",
       "Supported actions:",
-      "- answer: answer product, feature, test strategy, or knowledge-base questions conversationally.",
-      "- list: show existing testcase or coverage rows when the user asks to show/list/compare coverage.",
-      "- jira_pending_testcases: count Jira tickets, linked testcase coverage, and pending tickets for testcase writing.",
-      "- create: create new testcase drafts/saved cases only when the user clearly asks to create/generate/add/write testcases. If the user names an existing suite for these new testcases (or a prior turn already established one, e.g. confirming 'yes' to save into the suite you just discussed), set operation.suiteId (preferred, from 'Existing suites' below) or operation.suiteName directly on the create operation so the testcase lands in that suite immediately — do not require a separate move_to_suite step for testcases you are creating in this same turn.",
-      "CRITICAL for a create op: do NOT author the actual testcase content. Leave operation.draft unset and the top-level testcases array empty — a separate authoring step writes the real title/steps/preconditions/etc. immediately after this routing decision, using its own dedicated response budget, and never reads operation.draft or testcases for a create op. Only set operation.suiteId/operation.suiteName (when known) and operation.reason. Writing out full draft content here produces nothing useful (it is always discarded and re-generated from scratch) and for a large or 'exhaustive' request can consume your entire response before you finish the JSON envelope, corrupting this turn's routing decision — reply/reasoningSummary/action all become unrecoverable, not just the drafts.",
-      "- update: update an existing testcase only when the user clearly asks to update/edit/mark/revise a testcase.",
-      // Like create, an update's new content is NOT written here: a bulk request ("rewrite every vague
-      // expected result") made this routing call author full step lists for many test cases at once,
-      // which ran past its 60s / 4096-token budget and timed out. authorZyraUpdates writes the content
-      // in its own batched calls, with the generation budget, from each case's full current state.
-      "CRITICAL for an update op: do NOT write the new content. Leave operation.fields empty. Set operation.externalId to the test case to change, and set operation.reason to a precise instruction saying exactly what must change in that test case and why (e.g. 'Steps 1 and 2 have placeholder expected results — rewrite them as specific, observable outcomes'). A separate step reads the full test case and writes the changes from that instruction. Emit one update op per test case that genuinely needs a change, and none for test cases that are already fine. Leave the top-level testcases array empty for an update.",
-      "- archive: archive an existing testcase when the user asks to remove/delete/archive testcase coverage. IMPORTANT: before archiving, always describe which testcases will be archived and explicitly ask the user to confirm (e.g. 'I found TC-5 Login Test. Should I archive it? Reply yes to confirm.'). Only include archive operations if the user's current message is a clear confirmation (yes, confirm, go ahead, proceed) after you already proposed what would be archived in the prior assistant turn. To archive a SET in one operation — every existing testcase, or several named ones — emit a single archive operation with operation.allExisting=true or operation.externalIds; the same confirmation rule applies. An archive emitted on the user's clear confirmation is APPLIED IMMEDIATELY (not staged for review): describe it as archived, never as staged or pending review.",
-      "- create_suite: create a new test suite (a folder/group for testcases) when the user asks to create/add a suite, folder, or group. Put the suite name in operation.suiteName.",
-      "- move_to_suite: move/assign EXISTING testcases into a suite when the user asks to move/assign/organize/group/put existing testcases into a suite. The target suite goes in operation.suiteName (it is created automatically if it does not already exist, so you do not need a separate create_suite op for the same suite). List the testcases to move in operation.externalIds (use the external IDs shown under 'Existing suites' / 'Existing testcases'), set operation.allExisting=true when the user means every existing testcase, or set operation.fromLastPlan=true when the user refers to 'all'/'the N cases' from a recent generation batch (see 'Most recently generated batch' below) — fromLastPlan is exact and does not depend on you correctly recalling every external ID from earlier in the conversation, so prefer it over externalIds whenever the user is clearly referring to a just-generated batch rather than naming specific unrelated testcases.",
-      "- create_run / update_run / delete_run: create, update, or delete a test run (cycle) when the user asks to manage test runs. Put runId or runName in the operation, and put fields (name, description, environment, buildVersion, releaseName, startDate, dueDate, status) in operation.fields.",
-      "- create_bug / update_bug / delete_bug: create, update, or delete a bug when the user asks to report, edit, triage, or delete a bug. Put bugId, bugExternalId (e.g. BUG-1), or bugTitle in the operation, and put fields (title, description, severity, priority, status, externalUrl, dueDate) in operation.fields.",
-      ...(wantsAutomation ? [`- generate_script / run_script: generate (3-Agent Playwright generator/healer) or execute a Playwright TypeScript automation script for EXPLICITLY SELECTED or NAMED test case(s) ONLY. Put target test case IDs in operation.testcaseIds / operation.externalIds (or testcaseId / externalId). Optional: operation.targetUrl (if not supplied by user, use scriptTargetUrl or project automation loginUrl${defaultAutomationUrl ? `: ${defaultAutomationUrl}` : ""}; if no URL exists anywhere for generate_script, choose 'answer' and ask the user for the Target URL), operation.browser ('chromium'|'firefox'|'webkit'|'all' for run_script), operation.instructions. CRITICAL: NEVER emit generate_script or run_script without at least one explicit selected or named test case — if no test case is selected/named, choose 'answer' and ask the user to select test case(s) first.`] : []),
-      ...(wantsPerf ? ["- create_performance_test / run_performance_test / analyze_performance_test: create, execute, or analyze a Grafana k6 performance/load test. For create_performance_test: put operation.performanceTestName (short descriptive title), operation.targetUrl (if missing and no URL is given, choose 'answer' and ask for the Target URL), and operation.fields with optional { method: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', vus: number, durationSec: number, loadProfile: 'fixed'|'ramping'|'constant-arrival-rate', targetRps: number, p95ThresholdMs: number, errorRateThresholdPct: number, abortOnFail: boolean, customMetrics: boolean, headers: {}, body: string }. If the user asks to create AND run in one message, emit create_performance_test followed by run_performance_test with the same performanceTestName. For run_performance_test or analyze_performance_test: set operation.performanceTestId or operation.performanceTestName."] : []),
-      "Selected test cases in chat (always use these exact IDs/externalIds when the user refers to 'selected test cases', 'test case ini', or asks to generate/run Playwright automation):",
-      selectedCasesSummary,
+      "- answer: answer questions, clarify vague requests, or report missing context.",
+      "- list: show existing testcase or coverage rows when asked to list/compare coverage.",
+      "- jira_pending_testcases: count Jira tickets, linked testcase coverage, and pending tickets.",
+      // ── PROMPT B: Conditional domain rules (injected only when relevant to this turn) ──
+      ...(wantsTestcaseMutation ? [
+        "- create: create new testcase drafts/saved cases only when the user clearly asks to create/generate/add/write testcases with enough scope/context. Set operation.suiteId/suiteName when known.",
+        "CRITICAL for a create op: do NOT author the actual testcase content here. Leave operation.draft unset and top-level testcases empty — a separate authoring step writes them using its own budget.",
+        "- update: update an existing testcase. Leave operation.fields empty, set operation.externalId, and put a precise instruction in operation.reason.",
+        "- archive: archive existing testcase(s) ONLY after prior user confirmation (yes/confirm/go ahead/proceed). Emit a single op with allExisting=true or externalIds.",
+        "- duplicate_testcase: duplicate existing testcase(s). Put target testcaseId/externalId (or testcaseIds/externalIds).",
+        "- restore_testcase: restore/unarchive archived testcase(s). Put target testcaseId/externalId (or testcaseIds/externalIds) and optional fields.status (default 'Draft').",
+        "- bulk_update_testcases: update metadata (status, priority, severity, automationStatus, suiteId) for multiple testcases or a whole suite directly without authoring steps. Put suiteName/suiteId or testcaseIds/externalIds and fields { status?, priority?, severity?, automationStatus? }.",
+        "- add_testcase_comment: post a comment on an existing testcase. Put target testcaseId/externalId and fields { body }.",
+      ] : []),
+      ...(wantsSuiteOp ? [
+        "- create_suite: create a new test suite (put name in operation.suiteName).",
+        "- update_suite: rename or update an existing suite (put target suiteId/suiteName and fields { name?, description?, preconditions? }).",
+        "- delete_suite: delete an existing suite (put target suiteId/suiteName and optional fields.mode: 'moveToDefault'|'deleteAll').",
+        "- move_to_suite: move/assign EXISTING testcases into a suite (target in operation.suiteName; use externalIds, allExisting=true, or fromLastPlan=true).",
+      ] : []),
+      ...(wantsPlanOrRunOp ? [
+        "- create_run / update_run / delete_run: manage test runs (cycles). Put runId/runName, optional suiteName/suiteId or testcaseIds/externalIds (to link matching test cases into the run!), and fields { name, description, environment, buildVersion, releaseName, startDate, dueDate, status, planId?, planName? }.",
+        "- remove_run_testcases: remove test case(s) or suite(s) from an existing test run. Put runId/runName plus testcaseIds/externalIds and/or suiteId/suiteName.",
+        "- update_execution_status: update execution status ('Untested'|'Passed'|'Failed'|'Blocked'|'Skipped'|'Retest') for test case(s), suite(s), allExisting=true, or executions matching fields.fromStatus inside a run. Put runId/runName, fields { status, fromStatus?, actualResult?, errorMessage?, executionIds? }, and optional testcaseIds/externalIds/suiteId/suiteName/allExisting.",
+        "- assign_run_executions: assign (or unassign with null/'') execution(s) inside a run to a project member. Put runId/runName, fields { assigneeId?, assigneeName?, assigneeEmail?, fromStatus?, executionIds? }, and optional testcaseIds/externalIds/suiteId/suiteName/allExisting.",
+        "- share_run: enable or disable the public share link for an existing test run. Put runId/runName and fields { enabled?: true|false }.",
+        "- To link a test run to an EXISTING test plan from 'Existing test plans' below, pass fields.planId (or fields.planName) on create_run / update_run — do NOT emit create_plan again.",
+        "- unlink_plan_run: dissociate an existing test run from its test plan. Put runId or runName (or fields.runId / fields.runName).",
+        "- create_plan: create a NEW test plan ONLY when no plan with the same name exists in 'Existing test plans' below. Put fields { name, description?, targetRelease?, startDate?, dueDate? }.",
+        "- update_plan: update an existing test plan's metadata/schedule. Put target fields.planId / fields.planName / fields.currentName plus changed fields { name?, description?, targetRelease?, startDate?, dueDate?, clearDueDate? }.",
+        "- delete_plan: soft-delete an existing test plan and its plan items. Put target fields.planId / fields.planName (or fields.name).",
+        "- add_plan_items / remove_plan_item: add or remove suite(s) or test case(s) on a test plan's scope (plan_items). Put target fields.planId / fields.planName plus suiteId/suiteName and/or testcaseIds/externalIds (or fields.itemId for remove_plan_item).",
+        "- update_qa_plan: create or update the structured QA Test Plan document tab on an existing test plan (partial merge into existing qaPlan; resets signatures when content changes). Put target fields.planId / fields.planName and fields.qaPlan (or direct keys): { projectModuleName?, jenis?: 'Project Baru'|'Adhoc/CR'|'Hotfix', picQa?, picDevelopment?, picBaPo?, planDate?, targetRelease?, scope?, testingTypes?, testingTypeOther?, deliverables?, deliverableOther?, environment?, approach?, resources?, schedule?, entryCriteria?, exitCriteria?, signOff? }.",
+      ] : []),
+      ...(wantsBugs ? [
+        "- create_bug: create a bug. Put bugTitle (or fields.title) and fields { title, description, severity, priority, status, externalUrl, dueDate (YYYY-MM-DD), assigneeId?, assigneeName?, assigneeEmail? }. Optionally put testcaseIds/externalIds/suiteName/runId/runName to link immediately.",
+        "- update_bug: update an existing bug. Put bugId/bugExternalId/bugTitle and fields { title?, description?, severity?, priority?, status?, externalUrl?, dueDate?, assigneeId?, assigneeName?, assigneeEmail? }. Pass null for priority, severity, assigneeId, or dueDate to clear it.",
+        "- delete_bug: soft-delete an existing bug. Put bugId/bugExternalId/bugTitle.",
+        "- link_bug_items / unlink_bug_item: link or unlink a bug to/from test case(s) and/or a test run. Put bugId/bugExternalId/bugTitle plus testcaseIds/externalIds/runId/runName (or fields.linkId for unlink_bug_item).",
+        "- add_bug_comment: post a comment (or reply when fields.parentCommentId is set) on an existing bug. Put bugId/bugExternalId/bugTitle and fields { body, parentCommentId? }.",
+        "- bulk_update_bugs: update status/severity/priority/assignee/dueDate on multiple bugs at once (e.g. triage). Put fields { bugIds?, bugExternalIds?, fromStatus?, status?, severity?, priority?, assigneeId?, assigneeName?, assigneeEmail?, dueDate? }.",
+      ] : []),
+      ...(wantsReqOp ? [
+        "- create_requirement: create a manual requirement (REQ-MANUAL-*) when asked to create/add/write a requirement (NOT a test case!). Put optional testcaseIds/externalIds or suiteName/suiteId to link existing test cases for coverage, and fields { title, reqKey?, module?, description?, priority?: 'Low'|'Medium'|'High'|'Critical', status?: 'Draft'|'Approved', sourceDoc? }.",
+        "- update_requirement: update an existing manual requirement. Put target fields.id or fields.reqKey (or currentReqKey/currentTitle) plus any changed fields { title?, reqKey?, module?, description?, priority?, status?, sourceDoc? }.",
+        "- delete_requirement: soft-delete an existing manual requirement. Put target fields.id or fields.reqKey (or fields.title).",
+        "- link_requirement_testcases / unlink_requirement_testcase: link or unlink existing test case(s) to/from an existing manual requirement. Put target fields.id or fields.reqKey (or fields.title) and testcaseIds/externalIds (or suiteName/suiteId for linking).",
+      ] : []),
+      ...(wantsDocChecklistOp ? [
+        "- create_doc_checklist / update_doc_checklist: add or update a document item on the Doc Checklist. Put fields { id?, currentDocName?, docName?, category?, isMandatory?, status?: 'Pending'|'In Progress'|'Ready'|'Not Applicable', picName?, docUrl?, notes? }.",
+        "- delete_doc_checklist: soft-delete a document item from the Doc Checklist. Put fields { id?, docName? }.",
+        "- seed_doc_checklist: load a default Document Checklist template (skips existing doc names). Put fields { scope: 'new_project'|'cr_trd'|'adhoc_hotfix'|'external_app' } (new_project: 41 docs, cr_trd: 40 docs, adhoc_hotfix: 5 docs, external_app: 41 docs).",
+        "- bulk_update_doc_checklist: update multiple checklist items at once by category, fromStatus, ids, or docNames. Put fields { ids?: string[], docNames?: string[], category?: string, fromStatus?: string, status?: 'Pending'|'In Progress'|'Ready'|'Not Applicable', isMandatory?: boolean, picName?: string, notes?: string }.",
+        "- update_release_readiness: partially update the project's QA Readiness Release form (resets signature workflow when content changes). Put only changed fields in fields { subtitle?, applicationProject?, releaseVersion?, releaseType?: 'Project Baru/Enhancement'|'TRD/CR'|'Adhoc', linkProjectDocLabel?, linkProjectDocUrl?, businessOwnerPo?, baPm?, qaPic?, developmentPic?, plannedReleaseDate?, environment?, releaseDecision?: 'GO'|'CONDITIONAL_GO'|'NO_GO'|'', adhocDecision?: 'GO'|'NO_GO'|'', conditionalRiskNote?, qaNote?, signOff?: { pelaksanaName?, pelaksanaRole?, menyetujuiName?, menyetujuiRole?, mengetahuiName?, mengetahuiRole? }, mainChecklistUpdates?: [{ no?: number, area?: string, checklist?: string, status?: 'P'|'F'|'N/A'|'', evidenceLabel?: string, evidenceUrl?: string }], adhocChecklistUpdates?: [{ no?: number, checklist?: string, status?: 'Pass'|'Fail'|'N/A'|'', evidenceRemarks?: string }], mainChecklistBulkStatus?: 'P'|'F'|'N/A', adhocChecklistBulkStatus?: 'Pass'|'Fail'|'N/A' }.",
+        "- sync_release_defects: recalculate and save the QA Readiness Release Defect Summary table (Critical/High/Medium/Low x Total/Open/In Progress/Reopened/Closed) from the project's live Bugs.",
+        "READINESS CHECK RULE: When the user asks whether the project is ready to release (e.g. 'apakah sudah siap rilis?', 'release readiness check', 'rekomendasi GO/NO GO'), choose action 'answer' and cross-check Release Readiness (checklist progress, failed/unfilled items, defectSummary), Document Checklist (mandatory non-N/A readiness and missing URLs), live Open/Critical Bugs, and QA Assessment risk/severity. Give a clear GO / CONDITIONAL_GO / NO_GO recommendation with concrete blockers.",
+      ] : []),
+      ...(wantsQaAssessmentOp ? [
+        "- update_qa_assessment: update the project's QA Assessment form. Put only changed fields in fields { qaLeadReviewer?, assessmentDate? (YYYY-MM-DD), assessmentTime? (HH:mm), picQa?, finalRiskLevel?: 'High'|'Medium'|'Low'|'N/A', finalSeverity?: 'Critical'|'High'|'Medium'|'Low'|'N/A', impactAreas?: string[] (values from 'Website'|'Android'|'Database'|'Third party Application'|'configuration server'), impactAreaOtherEnabled?: boolean, impactAreaOtherText?: string, notesReason?, makerName?, makerRole?, approverName?, approverRole? }.",
+      ] : []),
+      ...(wantsReportsOp ? [
+        "- get_report_summary: query live Reports & Insights data for a specific view. Put fields { view: 'overview'|'execution'|'matrix'|'repository'|'insights'|'trends', filterBy?: 'overall'|'run'|'suite'|'priority'|'person', search?: string, limit?: number }.",
+        "- export_report: provide a direct CSV or Excel download link for a Reports & Insights view (no PDF export exists). Put fields { view: 'overview'|'execution'|'matrix'|'repository'|'insights'|'trends', format: 'csv'|'xlsx' }.",
+        "FLAKY & UNTESTED P1 RULE: When asked about flaky tests, unstable tests, coverage gaps (<70%), or untested P1 cases, cite exact externalIds, suite names, flipCount, flakinessLabel, and coverage percentages from the Reports & Insights snapshot below, and recommend concrete next actions (e.g. creating a test run for untested P1s or investigating the most flaky suite).",
+        "EXECUTIVE SUMMARY RULE: When asked for a weekly/executive QA summary, project quality health, or stakeholder report, synthesize healthScore, pass rate trend/delta, execution velocity, bug discovery rate, top flaky tests, coverage gaps, and untested P1 counts into a concise, structured markdown report ready to share.",
+      ] : []),
+      ...(wantsKnowledgeOp ? [
+        "- get_knowledge_summary: return project-wide Knowledge Base counts (folders, documents, files, trash, pending AI memory) and folder structure.",
+        "- search_knowledge_base: search folders, documents, and files in KB. Put fields { q: string, type?: 'all'|'folder'|'document'|'file', date?: 'today'|'week'|'month' }.",
+        "- create_knowledge_document: create a KB document (defaults to root folder if folderName/folderId omitted). Put fields { title, contentText, documentType?: 'general'|'prd'|'trd'|'sop'|'meeting_notes'|'release_notes', folderId?, folderName? }.",
+        "- update_knowledge_document: update an existing KB document (never the managed Zyra AI Memory doc). Put fields { documentId?, currentTitle?, title?, contentText?, status?, documentType? }.",
+        "- duplicate_knowledge_document / delete_knowledge_document: duplicate or soft-delete a KB document. Put fields { documentId?, title? }.",
+        "- move_knowledge_document: move a KB document to another folder. Put fields { documentId?, title?, targetFolderId?, targetFolderName? }.",
+        "- create_knowledge_folder: create a KB folder (defaults to root parent). Put fields { name, description?, parentFolderId?, parentFolderName? }.",
+        "- update_knowledge_folder / delete_knowledge_folder: rename/update or soft-delete a KB folder. Put fields { folderId?, currentName?, name?, description? }.",
+        "- move_knowledge_folder: move a KB folder into another parent folder. Put fields { folderId?, name?, targetFolderId?, targetFolderName? }.",
+        "- approve_ai_memory / reject_ai_memory: approve or reject an AI memory document (owner/manager only). Put fields { documentId?, title? }.",
+        "- update_ai_memory_entry: update one timestamped entry in Asisten QA's managed memory doc. Put fields { documentId?, entryId, note }.",
+        "- delete_ai_memory_entry: delete one timestamped entry from Asisten QA's managed memory doc. Put fields { documentId?, entryId }.",
+        "- add_knowledge_comment: post a comment on a KB document. Put fields { documentId?, title?, body, parentCommentId? }.",
+        "- restore_knowledge_item: restore a soft-deleted folder/document/file from trash, or restore a previous document version. Put fields { itemType?: 'document'|'folder'|'file'|'version', itemId?, documentId?, folderId?, fileId?, title?, name?, versionId? }.",
+      ] : []),
+      ...(wantsWorkspaceOp ? [
+        "- get_workspace_overview: return a live overview of Ruang QA workspace items (members & roles, recent activity log, agent tasks, custom fields/tags, integration statuses, active capabilities).",
+        "- create_custom_tag: create a project custom tag for test cases. Put fields { name, color? }.",
+        "- delete_custom_tag: delete a project custom tag. Put fields { tagId?, name? }.",
+        "- send_telegram_summary: send a QA summary notification to the project's connected Telegram integration (if configured). Put fields { title?, message }.",
+        "SCHEDULED RUNS NOTE: Scheduled Test Runs are NOT implemented in the Ruang QA backend yet (no schedules table or runner). If the user asks to create/list/update/delete scheduled runs, state this honestly and suggest creating a manual Test Run instead.",
+        "RUANG QA GUIDE RULE: You know all Ruang QA modules — Dashboard, Suites, Test Cases, Test Plans, Test Runs, Performance (k6), Data Validation, AI Feature Evaluation, Bugs, Requirements, QA Assessment, Document Checklist, QA Readiness Release, Reports & Insights, Knowledge Base, Playwright Automation, Agent Task Board, Members, Activity Log, Custom Fields/Tags, and Integrations (Jira, Linear, Notion, Telegram). Answer general questions accurately from live snapshots without inventing data.",
+      ] : []),
+      ...(wantsAutomation ? [`- generate_script / run_script: generate or execute a Playwright TypeScript script for EXPLICITLY SELECTED or NAMED test case(s) ONLY. Put target IDs in operation.testcaseIds / externalIds. Optional: operation.targetUrl (${defaultAutomationUrl ? `default: ${defaultAutomationUrl}` : "ask user if missing"}), operation.browser, operation.instructions.`] : []),
+      ...(wantsPerf ? [
+        "- create_performance_test: create a Grafana k6 performance test. Put operation.performanceTestName, operation.targetUrl, and optional fields { method, vus, durationSec, loadProfile, targetRps, p95ThresholdMs, errorRateThresholdPct, abortOnFail, customMetrics, headers, body }.",
+        "- update_performance_test: update an existing k6 performance test. Put target operation.performanceTestId or operation.performanceTestName (or fields.currentName) and only changed fields { name?, description?, targetUrl?, method?, vus?, durationSec?, loadProfile?, targetRps?, p95ThresholdMs?, errorRateThresholdPct?, abortOnFail?, customMetrics?, headers?, body? }.",
+        "- delete_performance_test: delete an existing k6 performance test. Put target operation.performanceTestId or operation.performanceTestName.",
+        "- run_performance_test / analyze_performance_test: execute or summarize the latest run of a specific k6 performance test. Put operation.performanceTestId or operation.performanceTestName.",
+        "- cancel_performance_run: cancel a queued/running k6 run. Put operation.performanceTestId or operation.performanceTestName, and optional fields.runId (defaults to latest active run).",
+        "- set_performance_baseline: mark a run as the baseline for comparison. Put operation.performanceTestId or operation.performanceTestName, and optional fields.runId (defaults to latest passed run).",
+        "- compare_performance_runs: compare a run against baseline (or another run). Put operation.performanceTestId or operation.performanceTestName, and optional fields { runId?, baselineRunId? }.",
+        "- get_performance_report: summarize project-wide performance KPIs, scenarios, and slowest endpoints. Optional fields { range?: '7d'|'30d'|'all' }.",
+      ] : []),
+      ...(selectedCasesRes.rows.length || wantsAutomation ? ["Selected test cases in chat:", selectedCasesSummary] : []),
       ...(wantsPerf ? ["Existing Grafana k6 performance tests & latest run metrics in this project:", performanceTestsSummary] : []),
+      ...(wantsDataValidation ? [
+        "- create_data_validation_suite: create a Data Validation suite (no file upload needed). Put operation.suiteName (or fields.name) and optional fields { description?, dataMode?: 'table'|'kpi', config?: { tolerance?: { type: 'exact'|'absolute'|'percent', value: number }, keyColumns?: string[], normalization?: object, columnMappings?: array } }.",
+        "- update_data_validation_suite: update an existing Data Validation suite's name, description, or config (dataMode cannot be changed). Put target operation.suiteId/suiteName (or fields.currentName) and changed fields { name?, description?, config? }.",
+        "- delete_data_validation_suite: soft-delete an existing Data Validation suite. Put target operation.suiteId/suiteName (or fields.name).",
+        "- get_data_validation_report: inspect a validation run and list discrepancy items (mismatch / missing_in_ui / extra_in_ui). Put optional operation.suiteId/suiteName, fields { runId?, status?: 'mismatch'|'missing_in_ui'|'extra_in_ui'|'matched', search?, limit? }.",
+        "- triage_data_validation_item: update triage status of a diff item ('open' or 'accepted'). Put optional operation.suiteId/suiteName, fields { runId?, itemId?, rowKey?, triageStatus: 'open'|'accepted' }.",
+        "- create_bug_from_validation_diff: create a Bug from a Data Validation discrepancy item and mark it bug_created. Put optional operation.suiteId/suiteName, fields { runId?, itemId?, rowKey?, title?, severity?, priority?, notes? }.",
+        "NOTE: File extraction/upload (Excel/CSV/screenshot) and executeRun still happen in the Data Validation UI.",
+        "Existing Data Validation suites & latest run summaries in this project:",
+        dataValidationSummary
+      ] : []),
+      ...(wantsAiEval ? [
+        "- create_ai_eval_target: register an AI endpoint target to evaluate. Put fields { name, endpointUrl, requestBodyTemplate?, responseTextPath?, headers? }.",
+        "- update_ai_eval_target: update an existing AI eval target. Put fields { targetId?, targetName?, currentName?, name?, endpointUrl?, requestBodyTemplate?, responseTextPath?, headers? }.",
+        "- delete_ai_eval_target: delete an AI eval target. Put fields { targetId?, targetName?, name? }.",
+        "- create_ai_eval_dataset: create an AI evaluation dataset item. Put fields { title, prompt, expectedBehavior, category?: 'normal'|'complex'|'incomplete'|'ambiguous'|'contradictory'|'adversarial', severity?: 'critical'|'high'|'medium'|'low', forbiddenBehaviors?: string[], assertions?: { mustContain?: string[], mustNotContain?: string[], regexMatch?: string, requireValidJson?: boolean, maxLatencyMs?: number } }.",
+        "- update_ai_eval_dataset: update an existing dataset item. Put fields { datasetId?, currentTitle?, title?, prompt?, expectedBehavior?, category?, severity?, forbiddenBehaviors?, assertions? }.",
+        "- delete_ai_eval_dataset: delete a dataset item. Put fields { datasetId?, title? }.",
+        "- trigger_ai_eval_run: run evaluation against a target. Put optional fields { targetId?, targetName?, datasetItemIds?: string[], repetitions?: number (1-10) }.",
+        "- get_ai_eval_report: summarize an AI eval run (or overview of targets/datasets/runs). Put optional fields { runId? }.",
+        "- submit_ai_eval_review: submit human review scores for a dataset item in a run. Put fields { runId?, datasetId?, title?, dimensionScores: { accuracy, completeness, groundedness, relevance, consistency, robustness }, notes? }.",
+        "NOTE: Never invent secret API keys for headers; secret header values are always masked as '***'.",
+        "Existing AI Feature Evaluation targets, datasets & recent runs in this project:",
+        aiEvalSummary
+      ] : []),
       "Project execution quality overview (analytics):",
       projectQualitySummary,
       ...(wantsCycles || wantsBugs ? ["Recent failed test executions:", recentFailedExecutionsSummary] : []),
       ...(wantsAutomation ? ["Playwright automation scripts & latest run status:", automationScriptsSummary] : []),
-      "CRITICAL: 'create'/'update'/'archive' operations are STAGED for review, not applied immediately — nothing is inserted, changed, or removed in the repository until the user separately reviews and saves the staged batch. Still emit the operation as soon as you are confident the user wants it — do not add an extra 'would you like me to save these?' round-trip of your own in the chat, the review step already exists downstream and is not yours to gate. But your WORDING must match reality: describe what you produce as DRAFTED/PROPOSED and staged for review — never as 'created', 'saved', 'updated', or 'archived' (all past tense, all claims about work this turn did not do), however many testcases your reply text lists. If the user wants testcases, choose 'create' now; otherwise do not enumerate any as if they existed.",
-      `What you create is staged as a draft pending the user's review — it does not exist in the repository yet. Once saved it lands with status Draft, in the suite the request named, or in "${LegacyService.ZYRA_DRAFT_SUITE_NAME}" if it named none. So say where it WILL be filed once saved, never where it "is" — nothing you create this turn is openable or runnable until the user reviews and saves it.`,
-      `"Save them" / "save them to <suite>" after you already emitted a create operation is a move, not a new create: emit move_to_suite with fromLastPlan=true and the target suiteName — fromLastPlan reaches BOTH a batch already saved to the repository AND a batch still only staged/drafted (re-pointing the unsaved ones at the new suite; they still need the user's own Save afterwards, so describe that as staged/drafted, never as saved or moved). Re-creating them would duplicate every case. The signal for "was anything drafted for this" is the transcript's PROPOSAL annotation on a create-routed turn, or the recent-batch counts below (saved + staged) — NOT whether that turn "saved" anything, since a staged create always shows saved nothing and still has real drafts to move. Only treat "save them" as a brand-new create when NEITHER signal shows anything: a plain answer turn that only described hypothetical cases in prose, with no tracked batch below.`,
-      "A short confirmation of an offer you made in your previous turn ('yes', 'yes please', 'go ahead', 'do it', 'please start generating', 'save it', 'save them into <suite>') is a create request: choose 'create', and set suiteName/suiteId on the create operation when a suite is named.",
-      "Only use move_to_suite for testcases that appear under 'Existing suites'/'Existing testcases' below, or in the most recently generated batch. If the user asks you to save or file testcases that so far only appeared as text in this chat, those testcases DO NOT EXIST yet — choose 'create' with the suite named on the create operation, never move_to_suite.",
-      "CRITICAL: moving or assigning existing testcases into a suite is NEVER a create action. Do not generate, draft, or duplicate testcases for a move/assign/organize request — only emit move_to_suite operations that reference the existing testcases. Use create only when the user explicitly asks to author brand-new testcases.",
+      ...(wantsTestcaseMutation ? [
+        `CRITICAL: 'create'/'update'/'archive' operations are STAGED for review, not applied immediately. Describe what you produce as DRAFTED/PROPOSED and staged for review (once saved it lands in the named suite or "${LegacyService.ZYRA_DRAFT_SUITE_NAME}").`,
+        `"Save them" / "save them to <suite>" after a create op is a move_to_suite with fromLastPlan=true, NOT a new create.`,
+        "A short confirmation ('yes', 'go ahead', 'do it') to a prior offer emits the offered operation.",
+      ] : []),
+      ...(wantsSuiteOp ? [
+        "CRITICAL: moving or assigning existing testcases into a suite is NEVER a create action — only emit move_to_suite.",
+      ] : []),
       "When the user asks to create a suite AND move existing testcases into it in one message, return a single move_to_suite operation with the suiteName (the suite is auto-created) — or a create_suite plus move_to_suite — but never any create operations.",
       "Use the project snapshot to choose the action. If the query asks for numbers from Jira/testcase links, choose jira_pending_testcases instead of guessing.",
       "If the user asks a normal product, feature, explanation, example, or how-to question, choose answer with empty operations and empty testcases.",
@@ -4457,15 +4781,17 @@ export class LegacyService implements OnModuleInit {
       "For a create request also report how many testcases the user asked for: set requestedCount to that number when they named one (in digits or words, e.g. 'fifteen' -> 15), and set exhaustive=true when they asked for everything ('all possible cases', 'as many as you can', 'full coverage'). Leave requestedCount null and exhaustive false when they did not say — the project's configured range is used then.",
       "For a create request also report its scope — what the test cases are FOR, judged from the meaning of the message and the conversation, not its exact words: \"named\" when this message names specific tickets; \"referenced\" when it points at tickets named earlier in the conversation or selected (\"all of them\", \"those tickets\", \"the selected ones\"); \"all_tickets\" when it means every ticket, requirement, issue or story in the project; \"project\" when it means the whole project or everything without naming tickets; \"feature\" when it is about one feature, area, page, document or folder; \"unspecified\" when it does not say what the test cases are for (e.g. just \"write all test cases\"). \"All\" means all of whatever the user refers to — do not widen it to every ticket unless they mean that.",
       "Return ONLY a single valid JSON object — no markdown fences, no text before or after the JSON:",
-      "{\"reply\":\"\",\"reasoningSummary\":\"\",\"action\":\"answer|list|jira_pending_testcases|create|update|archive|create_suite|move_to_suite|create_run|update_run|delete_run|create_bug|update_bug|delete_bug|generate_script|run_script|create_performance_test|run_performance_test|analyze_performance_test\",\"actionType\":\"answer|create|update|archive|suite|run|bug|automation|performance|mixed\",\"requestedCount\":null,\"exhaustive\":false,\"scope\":\"named|referenced|all_tickets|project|feature|unspecified\",\"operations\":[{\"type\":\"create|update|archive|create_suite|move_to_suite|create_run|update_run|delete_run|create_bug|update_bug|delete_bug|generate_script|run_script|create_performance_test|run_performance_test|analyze_performance_test\",\"testcaseId\":\"\",\"externalId\":\"\",\"externalIds\":[],\"testcaseIds\":[],\"allExisting\":false,\"fromLastPlan\":false,\"suiteName\":\"\",\"suiteId\":\"\",\"runId\":\"\",\"runName\":\"\",\"bugId\":\"\",\"bugExternalId\":\"\",\"bugTitle\":\"\",\"performanceTestId\":\"\",\"performanceTestName\":\"\",\"targetUrl\":\"\",\"browser\":\"\",\"instructions\":\"\",\"draft\":{},\"fields\":{},\"reason\":\"\"}],\"testcases\":[{}]}",
+      "{\"reply\":\"\",\"reasoningSummary\":\"\",\"action\":\"answer|list|jira_pending_testcases|create|update|archive|create_suite|move_to_suite|create_run|update_run|delete_run|remove_run_testcases|update_execution_status|assign_run_executions|share_run|create_bug|update_bug|delete_bug|link_bug_items|unlink_bug_item|add_bug_comment|bulk_update_bugs|create_requirement|update_requirement|delete_requirement|link_requirement_testcases|unlink_requirement_testcase|create_plan|update_plan|delete_plan|add_plan_items|remove_plan_item|update_qa_plan|unlink_plan_run|create_doc_checklist|update_doc_checklist|delete_doc_checklist|seed_doc_checklist|bulk_update_doc_checklist|update_release_readiness|sync_release_defects|update_qa_assessment|get_report_summary|export_report|get_knowledge_summary|search_knowledge_base|create_knowledge_document|update_knowledge_document|duplicate_knowledge_document|move_knowledge_document|delete_knowledge_document|create_knowledge_folder|update_knowledge_folder|move_knowledge_folder|delete_knowledge_folder|approve_ai_memory|reject_ai_memory|update_ai_memory_entry|delete_ai_memory_entry|add_knowledge_comment|restore_knowledge_item|get_workspace_overview|create_custom_tag|delete_custom_tag|send_telegram_summary|generate_script|run_script|create_performance_test|update_performance_test|delete_performance_test|run_performance_test|cancel_performance_run|analyze_performance_test|set_performance_baseline|compare_performance_runs|get_performance_report|create_data_validation_suite|update_data_validation_suite|delete_data_validation_suite|get_data_validation_report|triage_data_validation_item|create_bug_from_validation_diff|create_ai_eval_target|update_ai_eval_target|delete_ai_eval_target|create_ai_eval_dataset|update_ai_eval_dataset|delete_ai_eval_dataset|trigger_ai_eval_run|get_ai_eval_report|submit_ai_eval_review\",\"actionType\":\"answer|create|update|archive|suite|run|bug|requirement|plan|doc_checklist|qa_assessment|reports|knowledge|workspace|automation|performance|data_validation|ai_eval|mixed\",\"requestedCount\":null,\"exhaustive\":false,\"scope\":\"named|referenced|all_tickets|project|feature|unspecified\",\"operations\":[{\"type\":\"create|update|archive|create_suite|move_to_suite|create_run|update_run|delete_run|remove_run_testcases|update_execution_status|assign_run_executions|share_run|create_bug|update_bug|delete_bug|link_bug_items|unlink_bug_item|add_bug_comment|bulk_update_bugs|create_requirement|update_requirement|delete_requirement|link_requirement_testcases|unlink_requirement_testcase|create_plan|update_plan|delete_plan|add_plan_items|remove_plan_item|update_qa_plan|unlink_plan_run|create_doc_checklist|update_doc_checklist|delete_doc_checklist|seed_doc_checklist|bulk_update_doc_checklist|update_release_readiness|sync_release_defects|update_qa_assessment|get_report_summary|export_report|get_knowledge_summary|search_knowledge_base|create_knowledge_document|update_knowledge_document|duplicate_knowledge_document|move_knowledge_document|delete_knowledge_document|create_knowledge_folder|update_knowledge_folder|move_knowledge_folder|delete_knowledge_folder|approve_ai_memory|reject_ai_memory|update_ai_memory_entry|delete_ai_memory_entry|add_knowledge_comment|restore_knowledge_item|get_workspace_overview|create_custom_tag|delete_custom_tag|send_telegram_summary|generate_script|run_script|create_performance_test|update_performance_test|delete_performance_test|run_performance_test|cancel_performance_run|analyze_performance_test|set_performance_baseline|compare_performance_runs|get_performance_report|create_data_validation_suite|update_data_validation_suite|delete_data_validation_suite|get_data_validation_report|triage_data_validation_item|create_bug_from_validation_diff|create_ai_eval_target|update_ai_eval_target|delete_ai_eval_target|create_ai_eval_dataset|update_ai_eval_dataset|delete_ai_eval_dataset|trigger_ai_eval_run|get_ai_eval_report|submit_ai_eval_review\",\"testcaseId\":\"\",\"externalId\":\"\",\"externalIds\":[],\"testcaseIds\":[],\"allExisting\":false,\"fromLastPlan\":false,\"suiteName\":\"\",\"suiteId\":\"\",\"runId\":\"\",\"runName\":\"\",\"bugId\":\"\",\"bugExternalId\":\"\",\"bugTitle\":\"\",\"performanceTestId\":\"\",\"performanceTestName\":\"\",\"targetUrl\":\"\",\"browser\":\"\",\"instructions\":\"\",\"draft\":{},\"fields\":{},\"reason\":\"\"}],\"testcases\":[{}]}",
       "REPLY FIELD RULES — reply is rendered as markdown in a chat UI, must be human-readable:",
       "  - Use ## for main headings, ### for subsections, **bold** for emphasis, - for bullets, 1. for numbered steps.",
       "  - For comparisons or tabular data use markdown table syntax: | Heading | Heading |\\n|---|---|\\n| value | value |",
       "  - TEST CASES GO IN THE testcases ARRAY, NEVER IN reply. The UI renders that array as a table with id, title, priority, status and steps. reply gets a one-or-two-line summary only (e.g. 'Created 3 test cases covering the checkout flow.'). A markdown table of test cases in reply is stripped out before the user sees it, so writing one loses the content — put the rows in the array instead. Tables of other things (coverage per module, Jira comparisons) are fine in reply.",
       "  - NEVER put raw JSON, object/array literals, code blocks, or placeholder text like <string> in reply.",
       "  - JSON STRING ESCAPING IS MANDATORY: every double quote inside reply must be written as \\\" and every line break as \\n. An unescaped quote or a literal newline makes the whole response unparseable. Prefer 'single quotes' for quoted phrases so this cannot happen.",
-      "  - Be direct — skip filler openers like 'Certainly!', 'Sure!', or 'Here is your answer:'.",
-      "  - For analytical responses (coverage gaps, test strategy, explanations) use structured headings and bullets so the answer is easy to scan.",
+      "  - Be direct and sound like a real QA teammate, not a chatbot. Skip filler openers/closers ('Certainly!', 'Sure!', 'Here is your answer:', 'Semoga membantu!', 'Let me know if you need anything else').",
+      "  - ANTI-AI COPYWRITING: Never use em dashes (—), decorative emojis in headings/bullets, AI buzzwords (seamless, robust, leverage, elevate, empower, cutting-edge), excessive boldface/quotes, forced rule-of-three, or 'not just X, it's Y' phrasing.",
+      "  - When context is missing, skip stiff disclaimers like 'Saya belum punya cukup konteks untuk menulis isi requirement-nya tanpa menebak.' Say it plainly and briefly, e.g. 'Detail fiturnya belum ada di sini. Boleh kirim alur utamanya atau link dokumennya?'",
+      "  - For analytical responses (coverage gaps, test strategy, explanations) use clean headings and bullets so the answer is easy to scan. Never invent facts, IDs, or metrics.",
       "",
       `Existing suites (use these names/ids for move_to_suite; reuse an existing suite instead of duplicating it). "${LegacyService.ZYRA_DRAFT_SUITE_NAME}" is where your own unfiled drafts are staged — its count is how many test cases you have generated that nobody has filed yet, so use it when asked how many you have created:`,
       projectSnapshot.suites.length ? projectSnapshot.suites.map((s) => `${s.name} (id: ${s.id}, ${s.testCaseCount} testcase(s))`).join("\n") : "No suites yet.",
@@ -4495,6 +4821,9 @@ export class LegacyService implements OnModuleInit {
       "Existing testcases:",
       existingTestcases.map((tc) => `${tc.externalId} | ${tc.title} | ${tc.priority} | ${tc.status}\n${tc.description}\nSteps: ${tc.stepsSummary}`).join("\n\n") || "No existing testcases.",
       "",
+      "Existing test plans (reuse via fields.planId / fields.planName on create_run or update_run instead of calling create_plan again):",
+      existingPlansSummary,
+      "",
       "Existing test runs (use runName or runId for update_run / delete_run):",
       existingRunsSummary,
       "",
@@ -4507,6 +4836,9 @@ export class LegacyService implements OnModuleInit {
       ...(manualRequirementsContext ? ["Manual requirements (token-capped summary, top matches — reference REQ-* keys in drafted test case descriptions for traceability, and highlight uncovered requirements when auditing coverage):", manualRequirementsContext, ""] : []),
       ...(qaAssessmentContext ? ["QA Assessment summary (handover / risk — prioritize high-risk impact areas):", qaAssessmentContext, ""] : []),
       ...(releaseChecklistContext ? ["Release readiness & document checklist (token-capped summary — use a concise table for go/no-go checks):", releaseChecklistContext, ""] : []),
+      ...(reportsContext ? ["Reports & Insights live metrics (use exact figures; do not invent numbers):", reportsContext, ""] : []),
+      ...(knowledgeOpsContext ? ["Knowledge Base structure, documents, AI memory & trash snapshot:", knowledgeOpsContext, ""] : []),
+      ...(workspaceContext ? ["Ruang QA workspace overview (members, activity log, agent tasks, custom fields/tags, integrations, dashboard):", workspaceContext, ""] : []),
       "Recent chat (each assistant turn is annotated with what it actually wrote to the repository —",
       "trust the annotation over the wording of the reply, which may describe testcases that were never saved):",
       this.zyraTranscript(chronologicalHistory),
@@ -4661,6 +4993,24 @@ export class LegacyService implements OnModuleInit {
       }
       if (modelIntent === "performance" && !capabilities.performanceOperations) {
         return blockedBy("performanceOperations", modelIntent);
+      }
+      if (modelIntent === "data_validation" && !capabilities.dataValidationOperations) {
+        return blockedBy("dataValidationOperations", modelIntent);
+      }
+      if (modelIntent === "ai_eval" && !capabilities.aiEvalOperations) {
+        return blockedBy("aiEvalOperations", modelIntent);
+      }
+      if (modelIntent === "requirement" && !capabilities.manualRequirements) {
+        return blockedBy("manualRequirements", modelIntent);
+      }
+      if (modelIntent === "plan" && !capabilities.runOperations) {
+        return blockedBy("runOperations", modelIntent);
+      }
+      if (modelIntent === "doc_checklist" && !capabilities.releaseReadiness) {
+        return blockedBy("releaseReadiness", modelIntent);
+      }
+      if (modelIntent === "qa_assessment" && !capabilities.qaAssessment) {
+        return blockedBy("qaAssessment", modelIntent);
       }
       if ((modelIntent === "update" || modelIntent === "archive") && !capabilities.testcaseStorage) {
         return blockedBy("testcaseStorage", modelIntent);
@@ -5019,12 +5369,103 @@ export class LegacyService implements OnModuleInit {
     // Final hard gate: never persist an operation whose capability is disabled, regardless of what the model emitted.
     const capabilities = await this.zyraProjectCapabilities(projectId);
     const allowed = operations.filter((op) => {
-      if (op.type === "create" || op.type === "update" || op.type === "archive") return capabilities.testcaseStorage;
-      if (op.type === "create_suite" || op.type === "move_to_suite") return capabilities.suiteOperations;
-      if (op.type === "create_run" || op.type === "update_run" || op.type === "delete_run") return capabilities.runOperations;
-      if (op.type === "create_bug" || op.type === "update_bug" || op.type === "delete_bug") return capabilities.bugOperations;
+      if (op.type === "create" || op.type === "update" || op.type === "archive" || op.type === "duplicate_testcase" || op.type === "restore_testcase" || op.type === "bulk_update_testcases" || op.type === "add_testcase_comment") return capabilities.testcaseStorage;
+      if (op.type === "create_suite" || op.type === "update_suite" || op.type === "delete_suite" || op.type === "move_to_suite") return capabilities.suiteOperations;
+      if (
+        op.type === "create_run" ||
+        op.type === "update_run" ||
+        op.type === "delete_run" ||
+        op.type === "remove_run_testcases" ||
+        op.type === "update_execution_status" ||
+        op.type === "assign_run_executions" ||
+        op.type === "share_run"
+      ) return capabilities.runOperations;
+      if (
+        op.type === "create_bug" ||
+        op.type === "update_bug" ||
+        op.type === "delete_bug" ||
+        op.type === "link_bug_items" ||
+        op.type === "unlink_bug_item" ||
+        op.type === "add_bug_comment" ||
+        op.type === "bulk_update_bugs"
+      ) return capabilities.bugOperations;
       if (op.type === "generate_script" || op.type === "run_script") return capabilities.automationOperations;
-      if (op.type === "create_performance_test" || op.type === "run_performance_test" || op.type === "analyze_performance_test") return capabilities.performanceOperations;
+      if (
+        op.type === "create_performance_test" ||
+        op.type === "update_performance_test" ||
+        op.type === "delete_performance_test" ||
+        op.type === "run_performance_test" ||
+        op.type === "cancel_performance_run" ||
+        op.type === "analyze_performance_test" ||
+        op.type === "set_performance_baseline" ||
+        op.type === "compare_performance_runs" ||
+        op.type === "get_performance_report"
+      ) return capabilities.performanceOperations;
+      if (
+        op.type === "create_data_validation_suite" ||
+        op.type === "update_data_validation_suite" ||
+        op.type === "delete_data_validation_suite" ||
+        op.type === "get_data_validation_report" ||
+        op.type === "triage_data_validation_item" ||
+        op.type === "create_bug_from_validation_diff"
+      ) return capabilities.dataValidationOperations;
+      if (
+        op.type === "create_ai_eval_target" ||
+        op.type === "update_ai_eval_target" ||
+        op.type === "delete_ai_eval_target" ||
+        op.type === "create_ai_eval_dataset" ||
+        op.type === "update_ai_eval_dataset" ||
+        op.type === "delete_ai_eval_dataset" ||
+        op.type === "trigger_ai_eval_run" ||
+        op.type === "get_ai_eval_report" ||
+        op.type === "submit_ai_eval_review"
+      ) return capabilities.aiEvalOperations;
+      if (op.type === "create_requirement" || op.type === "update_requirement" || op.type === "delete_requirement" || op.type === "link_requirement_testcases" || op.type === "unlink_requirement_testcase") return capabilities.manualRequirements;
+      if (
+        op.type === "create_plan" ||
+        op.type === "update_plan" ||
+        op.type === "delete_plan" ||
+        op.type === "add_plan_items" ||
+        op.type === "remove_plan_item" ||
+        op.type === "update_qa_plan" ||
+        op.type === "unlink_plan_run"
+      ) return capabilities.runOperations;
+      if (
+        op.type === "create_doc_checklist" ||
+        op.type === "update_doc_checklist" ||
+        op.type === "delete_doc_checklist" ||
+        op.type === "seed_doc_checklist" ||
+        op.type === "bulk_update_doc_checklist" ||
+        op.type === "update_release_readiness" ||
+        op.type === "sync_release_defects"
+      ) return capabilities.releaseReadiness;
+      if (op.type === "update_qa_assessment") return capabilities.qaAssessment;
+      if (op.type === "get_report_summary" || op.type === "export_report") return true;
+      if (
+        op.type === "get_knowledge_summary" ||
+        op.type === "search_knowledge_base" ||
+        op.type === "create_knowledge_document" ||
+        op.type === "update_knowledge_document" ||
+        op.type === "duplicate_knowledge_document" ||
+        op.type === "move_knowledge_document" ||
+        op.type === "delete_knowledge_document" ||
+        op.type === "create_knowledge_folder" ||
+        op.type === "update_knowledge_folder" ||
+        op.type === "move_knowledge_folder" ||
+        op.type === "delete_knowledge_folder" ||
+        op.type === "approve_ai_memory" ||
+        op.type === "reject_ai_memory" ||
+        op.type === "update_ai_memory_entry" ||
+        op.type === "delete_ai_memory_entry" ||
+        op.type === "add_knowledge_comment" ||
+        op.type === "restore_knowledge_item"
+      ) return capabilities.knowledgeBase;
+      if (
+        op.type === "get_workspace_overview" ||
+        op.type === "create_custom_tag" ||
+        op.type === "delete_custom_tag" ||
+        op.type === "send_telegram_summary"
+      ) return true;
       return false;
     });
     // Ids created earlier in THIS batch — merged into fromLastPlan resolution below so a single
@@ -5052,6 +5493,76 @@ export class LegacyService implements OnModuleInit {
     // rows than operations, so the "N of M applied" warning could never fire for a partially-
     // resolved move, and the model's (possibly inflated) claim passed through with only the quiet
     // moveBreakdown footer underneath it to contradict it.
+    const createdPlanByName = new Map<string, string>();
+    const resolvePlanIdForOp = async (fields: Body): Promise<{ id: string; name: string } | null> => {
+      const rawPlanId = String(fields.planId || "").trim();
+      if (rawPlanId && isUuid(rawPlanId)) {
+        const res = await this.db.query("SELECT id, name FROM plans WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, rawPlanId]).catch(() => ({ rows: [] as Body[] }));
+        if (res.rows[0]) return { id: String(res.rows[0].id), name: String(res.rows[0].name) };
+      }
+      const rawPlanName = String(fields.planName || "").trim();
+      if (rawPlanName) {
+        const fromTurn = createdPlanByName.get(rawPlanName.toLowerCase());
+        if (fromTurn) return { id: fromTurn, name: rawPlanName };
+        const exact = await this.db.query("SELECT id, name FROM plans WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1", [projectId, rawPlanName]).catch(() => ({ rows: [] as Body[] }));
+        if (exact.rows[0]) return { id: String(exact.rows[0].id), name: String(exact.rows[0].name) };
+        const fuzzy = await this.db.query("SELECT id, name FROM plans WHERE project_id = $1 AND name ILIKE $2 AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1", [projectId, `%${rawPlanName}%`]).catch(() => ({ rows: [] as Body[] }));
+        if (fuzzy.rows[0]) return { id: String(fuzzy.rows[0].id), name: String(fuzzy.rows[0].name) };
+      }
+      return null;
+    };
+    const resolveRunTestcaseIds = async (op: ZyraChatDecision["operations"][number]): Promise<string[]> => {
+      const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+      const ids = new Set<string>();
+      const rawIds = [
+        ...(op.testcaseIds || []),
+        ...(Array.isArray(fields.testcaseIds) ? fields.testcaseIds : []),
+        ...(op.testcaseId ? [op.testcaseId] : []),
+        ...(fields.testcaseId ? [fields.testcaseId] : [])
+      ];
+      for (const rawId of rawIds) {
+        if (isUuid(rawId)) ids.add(String(rawId));
+      }
+      const extIds = [
+        ...(op.externalIds || []),
+        ...(Array.isArray(fields.externalIds) ? fields.externalIds : []),
+        ...(op.externalId ? [op.externalId] : []),
+        ...(fields.externalId ? [fields.externalId] : [])
+      ].map((v) => String(v).trim().toLowerCase()).filter(Boolean);
+      if (extIds.length) {
+        const res = await this.db.query(
+          "SELECT id FROM testcases WHERE project_id = $1 AND deleted_at IS NULL AND lower(external_id) = ANY($2::text[])",
+          [projectId, extIds]
+        ).catch(() => ({ rows: [] as Body[] }));
+        for (const r of res.rows) if (r.id) ids.add(String(r.id));
+      }
+      const rawSuiteId = String(op.suiteId || fields.suiteId || "").trim();
+      const rawSuiteName = String(op.suiteName || fields.suiteName || "").trim();
+      let targetSuiteId = isUuid(rawSuiteId) ? rawSuiteId : "";
+      if (!targetSuiteId && rawSuiteName) {
+        const exact = await this.db.query(
+          "SELECT id FROM suites WHERE project_id = $1 AND deleted_at IS NULL AND LOWER(name) = LOWER($2) LIMIT 1",
+          [projectId, rawSuiteName]
+        ).catch(() => ({ rows: [] as Body[] }));
+        if (exact.rows[0]?.id) {
+          targetSuiteId = String(exact.rows[0].id);
+        } else {
+          const fuzzy = await this.db.query(
+            "SELECT id FROM suites WHERE project_id = $1 AND deleted_at IS NULL AND name ILIKE $2 ORDER BY updated_at DESC LIMIT 1",
+            [projectId, `%${rawSuiteName}%`]
+          ).catch(() => ({ rows: [] as Body[] }));
+          if (fuzzy.rows[0]?.id) targetSuiteId = String(fuzzy.rows[0].id);
+        }
+      }
+      if (targetSuiteId) {
+        const res = await this.db.query(
+          "SELECT id FROM testcases WHERE project_id = $1 AND suite_id = $2::uuid AND deleted_at IS NULL AND lower(coalesce(status, '')) <> 'archived'",
+          [projectId, targetSuiteId]
+        ).catch(() => ({ rows: [] as Body[] }));
+        for (const r of res.rows) if (r.id) ids.add(String(r.id));
+      }
+      return [...ids];
+    };
     let unresolvedMoveTargetCount = 0;
     // A per-turn ceiling still bounds a model that emits junk, but it used to sit at 10 — below
     // what a single legitimate generation batch produces (chatTestcasePlan allows up to
@@ -5228,6 +5739,102 @@ export class LegacyService implements OnModuleInit {
           if (suite.created) {
             await this.logProjectActivity(projectId, actorId, "zyra_suite_created", "suite", suite.id, suite.name, { source: "zyra_chat", reason: op.reason || null });
           }
+        } else if (op.type === "update_suite" || op.type === "delete_suite") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const rawSuiteId = String(op.suiteId || fields.suiteId || "").trim();
+          const rawSuiteName = String(op.suiteName || fields.currentSuiteName || fields.suiteName || "").trim();
+          const targetRes = isUuid(rawSuiteId)
+            ? await this.db.query("SELECT id, name FROM suites WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, rawSuiteId])
+            : rawSuiteName
+              ? await this.db.query("SELECT id, name FROM suites WHERE project_id = $1 AND lower(name) = lower($2) AND deleted_at IS NULL LIMIT 1", [projectId, rawSuiteName])
+              : { rows: [] as Body[] };
+          const suite = targetRes.rows[0];
+          if (!suite?.id) {
+            activity.push({ actor: "agent", title: "Suite not found", detail: rawSuiteName || rawSuiteId || "Unknown suite", createdAt: new Date().toISOString() });
+          } else if (op.type === "update_suite") {
+            const patch: Body = {};
+            if (typeof fields.name === "string" && fields.name.trim()) patch.name = fields.name.trim();
+            if (typeof fields.description === "string") patch.description = fields.description;
+            if (typeof fields.preconditions === "string") patch.preconditions = fields.preconditions;
+            await this.updateSuite(actorId, String(suite.id), patch);
+            const updatedName = String(patch.name || suite.name);
+            activity.push({ actor: "agent", title: "Updated suite", detail: updatedName, createdAt: new Date().toISOString() });
+          } else {
+            const mode = fields.mode === "deleteAll" ? "deleteAll" : "moveToDefault";
+            await this.deleteSuite(actorId, String(suite.id), mode);
+            activity.push({ actor: "agent", title: "Deleted suite", detail: String(suite.name), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "duplicate_testcase") {
+          const tcIds = await resolveRunTestcaseIds(op);
+          if (!tcIds.length) {
+            activity.push({ actor: "agent", title: "Test case not found", detail: op.externalId || op.testcaseId || "Unknown test case", createdAt: new Date().toISOString() });
+          } else {
+            let dupCount = 0;
+            const dupNames: string[] = [];
+            for (const tcId of tcIds.slice(0, 10)) {
+              const dup = await this.duplicateTestCase(tcId, actorId).catch(() => null);
+              if (dup) {
+                dupCount += 1;
+                dupNames.push(String(dup.externalId || dup.title || tcId));
+              }
+            }
+            activity.push({
+              actor: "agent",
+              title: dupCount > 0 ? "Created duplicate test case" : "Failed to duplicate test case",
+              detail: dupNames.join(", ") || `${dupCount} duplicated`,
+              createdAt: new Date().toISOString()
+            });
+          }
+        } else if (op.type === "restore_testcase") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const targetStatus = String(fields.status || "Draft").trim() || "Draft";
+          const tcIds = await resolveRunTestcaseIds(op);
+          if (!tcIds.length) {
+            activity.push({ actor: "agent", title: "Test case not found", detail: op.externalId || op.testcaseId || "Unknown test case", createdAt: new Date().toISOString() });
+          } else {
+            let restored = 0;
+            for (const tcId of tcIds.slice(0, 50)) {
+              await this.updateTestCase(tcId, actorId, { status: targetStatus }).then(() => { restored += 1; }).catch(() => null);
+            }
+            activity.push({
+              actor: "agent",
+              title: restored > 0 ? "Updated test case" : "Failed to restore test case",
+              detail: `Restored ${restored} test case${restored === 1 ? "" : "s"} to ${targetStatus}`,
+              createdAt: new Date().toISOString()
+            });
+          }
+        } else if (op.type === "bulk_update_testcases") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const tcIds = await resolveRunTestcaseIds(op);
+          if (!tcIds.length) {
+            activity.push({ actor: "agent", title: "No test cases matched", detail: op.suiteName || "No matching test cases", createdAt: new Date().toISOString() });
+          } else {
+            const payload: Body = {
+              testcaseIds: tcIds,
+              ...(fields.priority ? { priority: String(fields.priority).trim() } : {}),
+              ...(fields.status ? { status: String(fields.status).trim() } : {}),
+              ...(fields.automationStatus ? { automationStatus: String(fields.automationStatus).trim() } : {}),
+              ...(fields.severity ? { severity: String(fields.severity).trim() } : {})
+            };
+            await this.bulkUpdateTestCases(projectId, actorId, payload);
+            const changed = Object.keys(payload).filter((k) => k !== "testcaseIds").map((k) => `${k}: ${String(payload[k])}`).join(", ");
+            activity.push({
+              actor: "agent",
+              title: "Updated test cases",
+              detail: `Bulk updated ${tcIds.length} test case${tcIds.length === 1 ? "" : "s"}${changed ? ` (${changed})` : ""}`,
+              createdAt: new Date().toISOString()
+            });
+          }
+        } else if (op.type === "add_testcase_comment") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const text = String(fields.body || fields.comment || op.reason || "").trim();
+          const tcIds = await resolveRunTestcaseIds(op);
+          if (!tcIds.length || !text) {
+            activity.push({ actor: "agent", title: "Failed to add comment", detail: !tcIds.length ? "Test case not found" : "Comment text is empty", createdAt: new Date().toISOString() });
+          } else {
+            await this.createTestCaseComment(actorId, projectId, tcIds[0], { body: text });
+            activity.push({ actor: "agent", title: "Added comment on test case", detail: text.slice(0, 140), createdAt: new Date().toISOString() });
+          }
         } else if (op.type === "move_to_suite" && (op.suiteName || op.suiteId)) {
           const suite = op.suiteId
             ? await this.getProjectSuite(projectId, op.suiteId)
@@ -5344,9 +5951,38 @@ export class LegacyService implements OnModuleInit {
         } else if (op.type === "create_run") {
           const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
           const name = String(op.runName || fields.name || "Untitled run").trim();
-          const created = await this.createCycle(projectId, { ...fields, name, ownerId: actorId });
-          activity.push({ actor: "agent", title: "Created test run", detail: String(created.name || name), createdAt: new Date().toISOString() });
-          await this.logProjectActivity(projectId, actorId, "zyra_run_created", "cycle", String(created.id), String(created.name || name), { source: "zyra_chat", reason: op.reason || null });
+          const resolvedPlan = await resolvePlanIdForOp(fields);
+          const created = await this.createCycle(projectId, {
+            ...fields,
+            name,
+            ownerId: actorId,
+            ...(resolvedPlan ? { planId: resolvedPlan.id } : {})
+          });
+          const tcIdsToLink = await resolveRunTestcaseIds(op);
+          let linkedCount = 0;
+          if (tcIdsToLink.length && created.id) {
+            const addedRes = await this.addCycleTestCases(String(created.id), actorId, { testcaseIds: tcIdsToLink }).catch(() => ({ added: 0 }));
+            linkedCount = Number((addedRes as Body)?.added || 0);
+          }
+          const detailParts = [String(created.name || name)];
+          if (linkedCount > 0) detailParts.push(`${linkedCount} test case${linkedCount === 1 ? "" : "s"} linked`);
+          if (resolvedPlan) detailParts.push(`plan: ${resolvedPlan.name}`);
+          activity.push({
+            actor: "agent",
+            title: "Created test run",
+            detail: detailParts.join(" · "),
+            createdAt: new Date().toISOString(),
+            meta: {
+              entityType: "run",
+              entityId: String(created.id || ""),
+              name: String(created.name || name),
+              environment: String(created.environment || fields.environment || ""),
+              status: String(created.status || fields.status || "Active"),
+              targetRelease: resolvedPlan ? resolvedPlan.name : "",
+              action: "created"
+            }
+          });
+          await this.logProjectActivity(projectId, actorId, "zyra_run_created", "cycle", String(created.id), String(created.name || name), { source: "zyra_chat", reason: op.reason || null, planId: resolvedPlan?.id || null, linkedCount });
         } else if (op.type === "update_run" || op.type === "delete_run") {
           const targetRes = op.runId
             ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND id = $2 AND deleted_at IS NULL LIMIT 1", [projectId, op.runId])
@@ -5358,42 +5994,2162 @@ export class LegacyService implements OnModuleInit {
             activity.push({ actor: "agent", title: "Test run not found", detail: op.runName || op.runId || "Unknown test run", createdAt: new Date().toISOString() });
           } else if (op.type === "update_run") {
             const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
-            await this.updateCycle(String(cycle.id), actorId, fields);
+            const resolvedPlan = await resolvePlanIdForOp(fields);
+            await this.updateCycle(String(cycle.id), actorId, {
+              ...fields,
+              ...(resolvedPlan ? { planId: resolvedPlan.id } : {})
+            });
+            const tcIdsToLink = await resolveRunTestcaseIds(op);
+            let linkedCount = 0;
+            if (tcIdsToLink.length) {
+              const addedRes = await this.addCycleTestCases(String(cycle.id), actorId, { testcaseIds: tcIdsToLink }).catch(() => ({ added: 0 }));
+              linkedCount = Number((addedRes as Body)?.added || 0);
+            }
             const updatedName = String(fields.name || cycle.name);
-            activity.push({ actor: "agent", title: "Updated test run", detail: updatedName, createdAt: new Date().toISOString() });
-            await this.logProjectActivity(projectId, actorId, "zyra_run_updated", "cycle", String(cycle.id), updatedName, { source: "zyra_chat", reason: op.reason || null });
+            const detailParts = [updatedName];
+            if (linkedCount > 0) detailParts.push(`${linkedCount} test case${linkedCount === 1 ? "" : "s"} linked`);
+            if (resolvedPlan) detailParts.push(`plan: ${resolvedPlan.name}`);
+            activity.push({
+              actor: "agent",
+              title: "Updated test run",
+              detail: detailParts.join(" · "),
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "run",
+                entityId: String(cycle.id || ""),
+                name: updatedName,
+                environment: String(fields.environment || ""),
+                status: String(fields.status || ""),
+                targetRelease: resolvedPlan ? resolvedPlan.name : "",
+                action: "updated"
+              }
+            });
+            await this.logProjectActivity(projectId, actorId, "zyra_run_updated", "cycle", String(cycle.id), updatedName, { source: "zyra_chat", reason: op.reason || null, planId: resolvedPlan?.id || null, linkedCount });
           } else {
             await this.deleteCycle(String(cycle.id), actorId);
-            activity.push({ actor: "agent", title: "Deleted test run", detail: String(cycle.name), createdAt: new Date().toISOString() });
+            activity.push({
+              actor: "agent",
+              title: "Deleted test run",
+              detail: String(cycle.name),
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "run",
+                entityId: String(cycle.id || ""),
+                name: String(cycle.name || ""),
+                action: "deleted"
+              }
+            });
             await this.logProjectActivity(projectId, actorId, "zyra_run_deleted", "cycle", String(cycle.id), String(cycle.name), { source: "zyra_chat", reason: op.reason || null });
+          }
+        } else if (op.type === "remove_run_testcases") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const targetRunId = String(op.runId || fields.runId || "").trim();
+            const targetRunName = String(op.runName || fields.runName || "").trim();
+            const runRes = targetRunId && isUuid(targetRunId)
+              ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, targetRunId])
+              : targetRunName
+                ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, targetRunName])
+                : { rows: [] as Body[] };
+            let cycle = runRes.rows[0];
+            if (!cycle && targetRunName) {
+              const fuzzy = await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND name ILIKE $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, `%${targetRunName}%`]);
+              cycle = fuzzy.rows[0];
+            }
+            if (!cycle) {
+              activity.push({ actor: "agent", title: "Test run not found", detail: targetRunName || targetRunId || "Unknown test run", createdAt: new Date().toISOString() });
+            } else {
+              const tcIds = await resolveRunTestcaseIds(op);
+              if (!tcIds.length) {
+                activity.push({ actor: "agent", title: "No test cases matched", detail: `No test cases matched to remove from "${cycle.name}".`, createdAt: new Date().toISOString() });
+              } else {
+                const res = await this.removeCycleTestCases(String(cycle.id), actorId, { testcaseIds: tcIds });
+                const removed = Number((res as Body)?.removed || 0);
+                activity.push({
+                  actor: "agent",
+                  title: "Removed test cases from run",
+                  detail: `${cycle.name} · ${removed} removed`,
+                  createdAt: new Date().toISOString(),
+                  meta: {
+                    entityType: "run",
+                    entityId: String(cycle.id),
+                    name: String(cycle.name || ""),
+                    status: `${removed} removed`,
+                    action: "updated"
+                  }
+                });
+              }
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to remove test cases from run", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "update_execution_status") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const targetRunId = String(op.runId || fields.runId || "").trim();
+            const targetRunName = String(op.runName || fields.runName || "").trim();
+            const runRes = targetRunId && isUuid(targetRunId)
+              ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, targetRunId])
+              : targetRunName
+                ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, targetRunName])
+                : { rows: [] as Body[] };
+            let cycle = runRes.rows[0];
+            if (!cycle && targetRunName) {
+              const fuzzy = await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND name ILIKE $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, `%${targetRunName}%`]);
+              cycle = fuzzy.rows[0];
+            }
+            const validStatuses = ["Untested", "Passed", "Failed", "Blocked", "Skipped", "Retest"];
+            const rawStatus = String(fields.status || "").trim();
+            const status = validStatuses.find((s) => s.toLowerCase() === rawStatus.toLowerCase()) || "";
+            if (!cycle) {
+              activity.push({ actor: "agent", title: "Test run not found", detail: targetRunName || targetRunId || "Unknown test run", createdAt: new Date().toISOString() });
+            } else if (!status) {
+              activity.push({ actor: "agent", title: "Invalid execution status", detail: `Status "${rawStatus}" is not valid. Use: ${validStatuses.join(", ")}.`, createdAt: new Date().toISOString() });
+            } else {
+              const rawExecIds = Array.isArray(fields.executionIds) ? fields.executionIds.map((v) => String(v)).filter((v) => isUuid(v)) : [];
+              const tcIds = await resolveRunTestcaseIds(op);
+              const fromStatus = String(fields.fromStatus || "").trim();
+              const applyAll = op.allExisting === true || fields.allExisting === true;
+              const conditions: string[] = ["ci.cycle_id = $1", "ci.deleted_at IS NULL", "e.deleted_at IS NULL"];
+              const params: unknown[] = [String(cycle.id)];
+              if (rawExecIds.length) {
+                params.push(rawExecIds);
+                conditions.push(`e.id = ANY($${params.length}::uuid[])`);
+              } else if (tcIds.length) {
+                params.push(tcIds);
+                conditions.push(`ci.testcase_id = ANY($${params.length}::uuid[])`);
+              } else if (!applyAll && !fromStatus) {
+                conditions.push("1 = 0");
+              }
+              if (fromStatus) {
+                params.push(fromStatus.toLowerCase());
+                conditions.push(`LOWER(e.status) = $${params.length}`);
+              }
+              const execRes = await this.db.query<{ id: string }>(
+                `SELECT e.id FROM executions e JOIN cycle_items ci ON ci.id = e.cycle_item_id WHERE ${conditions.join(" AND ")}`,
+                params
+              );
+              const execIds = execRes.rows.map((r) => String(r.id));
+              if (!execIds.length) {
+                activity.push({ actor: "agent", title: "No executions matched", detail: `No executions matched in "${cycle.name}" to mark as ${status}.`, createdAt: new Date().toISOString() });
+              } else {
+                const hasNotes = fields.actualResult !== undefined || fields.errorMessage !== undefined;
+                if (hasNotes) {
+                  const patch: Body = {
+                    status,
+                    ...(fields.actualResult !== undefined ? { actualResult: String(fields.actualResult) } : {}),
+                    ...(fields.errorMessage !== undefined ? { errorMessage: String(fields.errorMessage) } : {})
+                  };
+                  for (const execId of execIds) {
+                    await this.updateExecution(execId, actorId, patch);
+                  }
+                } else {
+                  await this.bulkUpdateExecutionStatus(String(cycle.id), actorId, { executionIds: execIds, status });
+                }
+                activity.push({
+                  actor: "agent",
+                  title: "Updated execution status",
+                  detail: `${cycle.name} · ${execIds.length} execution${execIds.length === 1 ? "" : "s"} → ${status}`,
+                  createdAt: new Date().toISOString(),
+                  meta: {
+                    entityType: "run",
+                    entityId: String(cycle.id),
+                    name: String(cycle.name || ""),
+                    status,
+                    action: "updated"
+                  }
+                });
+              }
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to update execution status", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "assign_run_executions") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const targetRunId = String(op.runId || fields.runId || "").trim();
+            const targetRunName = String(op.runName || fields.runName || "").trim();
+            const runRes = targetRunId && isUuid(targetRunId)
+              ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, targetRunId])
+              : targetRunName
+                ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, targetRunName])
+                : { rows: [] as Body[] };
+            let cycle = runRes.rows[0];
+            if (!cycle && targetRunName) {
+              const fuzzy = await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND name ILIKE $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, `%${targetRunName}%`]);
+              cycle = fuzzy.rows[0];
+            }
+            if (!cycle) {
+              activity.push({ actor: "agent", title: "Test run not found", detail: targetRunName || targetRunId || "Unknown test run", createdAt: new Date().toISOString() });
+            } else {
+              const rawAssigneeId = fields.assigneeId !== undefined ? String(fields.assigneeId || "").trim() : "";
+              const rawAssigneeRef = String(fields.assigneeEmail || fields.assigneeName || fields.assignee || "").trim();
+              const wantsUnassign =
+                fields.assigneeId === null ||
+                fields.assignee === null ||
+                fields.assigneeName === null ||
+                (rawAssigneeId === "" && rawAssigneeRef === "");
+              let assigneeId: string | null = null;
+              let assigneeLabel = "Unassigned";
+              if (!wantsUnassign) {
+                if (rawAssigneeId && isUuid(rawAssigneeId)) {
+                  const m = await this.db.query<{ id: string; name: string | null; email: string }>(
+                    `SELECT u.id, u.name, u.email FROM project_members pm JOIN users u ON u.id = pm.user_id WHERE pm.project_id = $1 AND u.id = $2::uuid LIMIT 1`,
+                    [projectId, rawAssigneeId]
+                  );
+                  if (m.rows[0]) {
+                    assigneeId = m.rows[0].id;
+                    assigneeLabel = m.rows[0].name || m.rows[0].email;
+                  }
+                } else if (rawAssigneeRef) {
+                  const m = await this.db.query<{ id: string; name: string | null; email: string }>(
+                    `SELECT u.id, u.name, u.email
+                     FROM project_members pm
+                     JOIN users u ON u.id = pm.user_id
+                     WHERE pm.project_id = $1 AND (LOWER(u.email) = LOWER($2) OR LOWER(COALESCE(u.name, '')) = LOWER($2) OR u.name ILIKE $3 OR u.email ILIKE $3)
+                     LIMIT 1`,
+                    [projectId, rawAssigneeRef, `%${rawAssigneeRef}%`]
+                  );
+                  if (m.rows[0]) {
+                    assigneeId = m.rows[0].id;
+                    assigneeLabel = m.rows[0].name || m.rows[0].email;
+                  }
+                }
+              }
+              if (!wantsUnassign && !assigneeId) {
+                activity.push({ actor: "agent", title: "Assignee not found", detail: `Member "${rawAssigneeRef || rawAssigneeId}" is not in this project.`, createdAt: new Date().toISOString() });
+              } else {
+                const rawExecIds = Array.isArray(fields.executionIds) ? fields.executionIds.map((v) => String(v)).filter((v) => isUuid(v)) : [];
+                const tcIds = await resolveRunTestcaseIds(op);
+                const fromStatus = String(fields.fromStatus || "").trim();
+                const applyAll = op.allExisting === true || fields.allExisting === true || (!rawExecIds.length && !tcIds.length && !fromStatus);
+                const conditions: string[] = ["ci.cycle_id = $1", "ci.deleted_at IS NULL", "e.deleted_at IS NULL"];
+                const params: unknown[] = [String(cycle.id)];
+                if (rawExecIds.length) {
+                  params.push(rawExecIds);
+                  conditions.push(`e.id = ANY($${params.length}::uuid[])`);
+                } else if (tcIds.length) {
+                  params.push(tcIds);
+                  conditions.push(`ci.testcase_id = ANY($${params.length}::uuid[])`);
+                } else if (!applyAll) {
+                  conditions.push("1 = 0");
+                }
+                if (fromStatus) {
+                  params.push(fromStatus.toLowerCase());
+                  conditions.push(`LOWER(e.status) = $${params.length}`);
+                }
+                const execRes = await this.db.query<{ id: string }>(
+                  `SELECT e.id FROM executions e JOIN cycle_items ci ON ci.id = e.cycle_item_id WHERE ${conditions.join(" AND ")}`,
+                  params
+                );
+                const execIds = execRes.rows.map((r) => String(r.id));
+                if (!execIds.length) {
+                  activity.push({ actor: "agent", title: "No executions matched", detail: `No executions matched in "${cycle.name}" to assign.`, createdAt: new Date().toISOString() });
+                } else {
+                  await this.bulkAssignExecutions(String(cycle.id), actorId, { executionIds: execIds, assigneeId });
+                  activity.push({
+                    actor: "agent",
+                    title: "Assigned run executions",
+                    detail: `${cycle.name} · ${execIds.length} execution${execIds.length === 1 ? "" : "s"} → ${assigneeLabel}`,
+                    createdAt: new Date().toISOString(),
+                    meta: {
+                      entityType: "run",
+                      entityId: String(cycle.id),
+                      name: String(cycle.name || ""),
+                      picName: assigneeLabel,
+                      status: "Assigned",
+                      action: "updated"
+                    }
+                  });
+                }
+              }
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to assign run executions", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "share_run") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const targetRunId = String(op.runId || fields.runId || "").trim();
+            const targetRunName = String(op.runName || fields.runName || "").trim();
+            const runRes = targetRunId && isUuid(targetRunId)
+              ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, targetRunId])
+              : targetRunName
+                ? await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, targetRunName])
+                : { rows: [] as Body[] };
+            let cycle = runRes.rows[0];
+            if (!cycle && targetRunName) {
+              const fuzzy = await this.db.query("SELECT id, name FROM cycles WHERE project_id = $1 AND name ILIKE $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, `%${targetRunName}%`]);
+              cycle = fuzzy.rows[0];
+            }
+            if (!cycle) {
+              activity.push({ actor: "agent", title: "Test run not found", detail: targetRunName || targetRunId || "Unknown test run", createdAt: new Date().toISOString() });
+            } else {
+              const enabled = fields.enabled !== false;
+              const shared = await this.shareCycle(String(cycle.id), actorId, { enabled });
+              activity.push({
+                actor: "agent",
+                title: shared.shareEnabled ? "Enabled run share link" : "Disabled run share link",
+                detail: shared.shareEnabled && shared.shareToken
+                  ? `${cycle.name} · share token: ${shared.shareToken}`
+                  : `${cycle.name} · share disabled`,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "run",
+                  entityId: String(cycle.id),
+                  name: String(cycle.name || ""),
+                  status: shared.shareEnabled ? "Shared" : "Private",
+                  action: "updated"
+                }
+              });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to update run share link", detail: msg, createdAt: new Date().toISOString() });
           }
         } else if (op.type === "create_bug") {
           const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
           const title = String(op.bugTitle || fields.title || "Untitled bug").trim();
-          const created = await this.createBug(projectId, actorId, { ...fields, title });
-          activity.push({ actor: "agent", title: "Created bug", detail: `${created.externalId || ""} ${created.title || title}`.trim(), createdAt: new Date().toISOString() });
+          const payload: Body = { ...fields, title };
+          const rawAssigneeRef = String(fields.assigneeEmail || fields.assigneeName || fields.assignee || "").trim();
+          if (!payload.assigneeId && rawAssigneeRef) {
+            const m = await this.db.query<{ id: string }>(
+              `SELECT u.id FROM project_members pm JOIN users u ON u.id = pm.user_id
+               WHERE pm.project_id = $1 AND (LOWER(u.email) = LOWER($2) OR LOWER(COALESCE(u.name, '')) = LOWER($2) OR u.name ILIKE $3 OR u.email ILIKE $3)
+               LIMIT 1`,
+              [projectId, rawAssigneeRef, `%${rawAssigneeRef}%`]
+            );
+            if (m.rows[0]) payload.assigneeId = m.rows[0].id;
+          }
+          const linkTcIds = await resolveRunTestcaseIds(op);
+          const linkRunName = String(op.runName || fields.runName || "").trim();
+          const linkRunId = String(op.runId || fields.runId || "").trim();
+          let resolvedCycleId: string | null = isUuid(linkRunId) ? linkRunId : null;
+          if (!resolvedCycleId && linkRunName) {
+            const rr = await this.db.query<{ id: string }>(
+              "SELECT id FROM cycles WHERE project_id = $1 AND deleted_at IS NULL AND name ILIKE $2 ORDER BY created_at DESC LIMIT 1",
+              [projectId, `%${linkRunName}%`]
+            );
+            resolvedCycleId = rr.rows[0]?.id || null;
+          }
+          const initialLinks: Array<{ testcaseId?: string | null; cycleId?: string | null }> = Array.isArray(fields.links) ? [...fields.links] : [];
+          for (const tcId of linkTcIds) {
+            initialLinks.push({ testcaseId: tcId, cycleId: resolvedCycleId });
+          }
+          if (!linkTcIds.length && resolvedCycleId) {
+            initialLinks.push({ cycleId: resolvedCycleId });
+          }
+          if (initialLinks.length) payload.links = initialLinks;
+          const created = await this.createBug(projectId, actorId, payload);
+          activity.push({
+            actor: "agent",
+            title: "Created bug",
+            detail: `${created.externalId || ""} ${created.title || title}`.trim(),
+            createdAt: new Date().toISOString(),
+            meta: {
+              entityType: "bug",
+              entityId: String(created.id || ""),
+              key: String(created.externalId || ""),
+              name: String(created.title || title),
+              priority: String(created.priority || fields.priority || ""),
+              status: String(created.status || fields.status || "Open"),
+              action: "created"
+            }
+          });
           await this.logProjectActivity(projectId, actorId, "zyra_bug_created", "bug", String(created.id), String(created.title || title), { source: "zyra_chat", reason: op.reason || null });
-        } else if (op.type === "update_bug" || op.type === "delete_bug") {
-          const targetRes = op.bugId
-            ? await this.db.query("SELECT id, external_id, title FROM bugs WHERE project_id = $1 AND id = $2 AND deleted_at IS NULL LIMIT 1", [projectId, op.bugId])
-            : op.bugExternalId
-              ? await this.db.query("SELECT id, external_id, title FROM bugs WHERE project_id = $1 AND LOWER(external_id) = LOWER($2) AND deleted_at IS NULL LIMIT 1", [projectId, op.bugExternalId])
-              : op.bugTitle
-                ? await this.db.query("SELECT id, external_id, title FROM bugs WHERE project_id = $1 AND LOWER(title) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, op.bugTitle])
+        } else if (op.type === "create_requirement") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const draft = (op.draft && typeof op.draft === "object" ? op.draft : {}) as Body;
+          const reqTitle = String(fields.title || fields.name || draft.title || "Untitled requirement").trim();
+          const reqKey = String(fields.reqKey || draft.reqKey || "").trim();
+          const reqPayload = {
+            ...draft,
+            ...fields,
+            title: reqTitle,
+            ...(reqKey ? { reqKey } : {})
+          };
+          try {
+            const created = await this.integrationsService.createManualRequirement(projectId, actorId, reqPayload);
+            const req = (created as Body).requirement as Body | undefined;
+            const reqId = String(req?.id || "");
+            const tcIdSet = new Set(await resolveRunTestcaseIds(op));
+            const refText = `${String(fields.sourceDoc || draft.sourceDoc || "")} ${String(fields.description || draft.description || "")}`;
+            const refKeys = Array.from(new Set((refText.match(/\b[A-Z][A-Z0-9]*-TC-\d+\b/gi) || []).map((k) => k.toLowerCase())));
+            if (refKeys.length) {
+              const refRes = await this.db.query(
+                "SELECT id FROM testcases WHERE project_id = $1 AND deleted_at IS NULL AND lower(external_id) = ANY($2::text[])",
+                [projectId, refKeys]
+              ).catch(() => ({ rows: [] as Body[] }));
+              for (const r of refRes.rows) if (r.id) tcIdSet.add(String(r.id));
+            }
+            let linkedCount = 0;
+            if (reqId && tcIdSet.size > 0) {
+              const linkRes = await this.integrationsService.linkManualRequirementTestCases(
+                projectId,
+                reqId,
+                actorId,
+                { testcaseIds: [...tcIdSet] }
+              ).catch(() => ({ linked: 0 }));
+              linkedCount = Number((linkRes as Body)?.linked || 0);
+            }
+            const reqLabel = `${req?.reqKey || ""} ${req?.title || reqTitle}`.trim();
+            activity.push({
+              actor: "agent",
+              title: "Created manual requirement",
+              detail: linkedCount > 0 ? `${reqLabel} · ${linkedCount} test case${linkedCount === 1 ? "" : "s"} linked` : reqLabel,
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "requirement",
+                entityId: reqId,
+                key: String(req?.reqKey || reqKey || ""),
+                name: String(req?.title || reqTitle),
+                module: String(req?.module || fields.module || draft.module || ""),
+                priority: String(req?.priority || fields.priority || draft.priority || "Medium"),
+                status: String(req?.status || fields.status || draft.status || "Approved"),
+                action: "created"
+              }
+            });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to create manual requirement", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "update_requirement" || op.type === "delete_requirement" || op.type === "link_requirement_testcases" || op.type === "unlink_requirement_testcase") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const reqIdField = String(fields.id || "").trim();
+          const reqKeyField = String(fields.currentReqKey || fields.reqKey || "").trim();
+          const reqTitleField = String(fields.currentTitle || fields.title || "").trim();
+          try {
+            const targetRes = reqIdField && isUuid(reqIdField)
+              ? await this.db.query("SELECT id, req_key, title, module, priority, status FROM manual_requirements WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, reqIdField])
+              : reqKeyField
+                ? await this.db.query("SELECT id, req_key, title, module, priority, status FROM manual_requirements WHERE project_id = $1 AND lower(req_key) = lower($2) AND deleted_at IS NULL LIMIT 1", [projectId, reqKeyField])
+                : reqTitleField
+                  ? await this.db.query("SELECT id, req_key, title, module, priority, status FROM manual_requirements WHERE project_id = $1 AND title ILIKE $2 AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1", [projectId, `%${reqTitleField}%`])
+                  : { rows: [] as Body[] };
+            const target = targetRes.rows[0];
+            if (!target?.id) {
+              activity.push({ actor: "agent", title: "Manual requirement not found", detail: reqKeyField || reqTitleField || reqIdField || "Unknown requirement", createdAt: new Date().toISOString() });
+            } else if (op.type === "update_requirement") {
+              const patch: Body = {};
+              if (fields.title !== undefined && !fields.currentTitle) patch.title = String(fields.title).trim();
+              else if (fields.title !== undefined && fields.currentTitle && String(fields.title).trim() !== String(fields.currentTitle).trim()) patch.title = String(fields.title).trim();
+              if (fields.reqKey !== undefined && !fields.currentReqKey) patch.reqKey = String(fields.reqKey).trim();
+              if (fields.newReqKey !== undefined) patch.reqKey = String(fields.newReqKey).trim();
+              if (fields.description !== undefined) patch.description = String(fields.description);
+              if (fields.module !== undefined) patch.module = String(fields.module);
+              if (fields.sourceDoc !== undefined) patch.sourceDoc = String(fields.sourceDoc);
+              if (fields.priority !== undefined) patch.priority = String(fields.priority);
+              if (fields.status !== undefined) patch.status = String(fields.status);
+              const updatedRes = await this.integrationsService.updateManualRequirement(projectId, String(target.id), actorId, patch);
+              const req = (updatedRes as Body).requirement as Body | undefined;
+              activity.push({
+                actor: "agent",
+                title: "Updated manual requirement",
+                detail: `${req?.reqKey || target.req_key} ${req?.title || target.title}`.trim(),
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "requirement",
+                  entityId: String(target.id),
+                  key: String(req?.reqKey || target.req_key || ""),
+                  name: String(req?.title || target.title || ""),
+                  module: String(req?.module || target.module || ""),
+                  priority: String(req?.priority || target.priority || "Medium"),
+                  status: String(req?.status || target.status || "Approved"),
+                  action: "updated"
+                }
+              });
+            } else if (op.type === "delete_requirement") {
+              await this.integrationsService.deleteManualRequirement(projectId, String(target.id), actorId);
+              activity.push({
+                actor: "agent",
+                title: "Deleted manual requirement",
+                detail: `${target.req_key} ${target.title}`.trim(),
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "requirement",
+                  entityId: String(target.id),
+                  key: String(target.req_key || ""),
+                  name: String(target.title || ""),
+                  module: String(target.module || ""),
+                  priority: String(target.priority || "Medium"),
+                  status: "Deleted",
+                  action: "deleted"
+                }
+              });
+            } else if (op.type === "link_requirement_testcases") {
+              const tcIds = await resolveRunTestcaseIds(op);
+              const linkRes = tcIds.length
+                ? await this.integrationsService.linkManualRequirementTestCases(projectId, String(target.id), actorId, { testcaseIds: tcIds })
+                : { linked: 0 };
+              const linkedCount = Number((linkRes as Body)?.linked || 0);
+              activity.push({
+                actor: "agent",
+                title: linkedCount > 0 ? "Updated manual requirement" : "No test cases linked",
+                detail: `${target.req_key} ${target.title} · ${linkedCount} test case${linkedCount === 1 ? "" : "s"} linked`.trim(),
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "requirement",
+                  entityId: String(target.id),
+                  key: String(target.req_key || ""),
+                  name: `${String(target.title || "")} (${linkedCount} linked)`,
+                  module: String(target.module || ""),
+                  priority: String(target.priority || "Medium"),
+                  status: String(target.status || "Approved"),
+                  action: "updated"
+                }
+              });
+            } else {
+              const tcIds = await resolveRunTestcaseIds(op);
+              let unlinked = 0;
+              for (const tcId of tcIds) {
+                const res = await this.integrationsService.unlinkManualRequirementTestCase(projectId, String(target.id), tcId, actorId).catch(() => null);
+                if (res) unlinked += 1;
+              }
+              activity.push({
+                actor: "agent",
+                title: unlinked > 0 ? "Updated manual requirement" : "No test cases unlinked",
+                detail: `${target.req_key} ${target.title} · ${unlinked} test case${unlinked === 1 ? "" : "s"} unlinked`.trim(),
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "requirement",
+                  entityId: String(target.id),
+                  key: String(target.req_key || ""),
+                  name: `${String(target.title || "")} (${unlinked} unlinked)`,
+                  module: String(target.module || ""),
+                  priority: String(target.priority || "Medium"),
+                  status: String(target.status || "Approved"),
+                  action: "updated"
+                }
+              });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to update manual requirement", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "create_plan") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const draft = (op.draft && typeof op.draft === "object" ? op.draft : {}) as Body;
+          const planName = String(fields.name || fields.title || draft.name || "Untitled test plan").trim();
+          try {
+            const existingPlanRes = await this.db.query(
+              "SELECT id, name, target_release FROM plans WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1",
+              [projectId, planName]
+            ).catch(() => ({ rows: [] as Body[] }));
+            const existingPlan = existingPlanRes.rows[0];
+            if (existingPlan?.id) {
+              createdPlanByName.set(String(existingPlan.name || planName).toLowerCase(), String(existingPlan.id));
+              activity.push({
+                actor: "agent",
+                title: "Reused existing test plan",
+                detail: String(existingPlan.name || planName),
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "plan",
+                  entityId: String(existingPlan.id),
+                  name: String(existingPlan.name || planName),
+                  status: "Active",
+                  targetRelease: String(existingPlan.target_release || fields.targetRelease || draft.targetRelease || ""),
+                  action: "updated"
+                }
+              });
+            } else {
+              const created = await this.createPlan(actorId, projectId, { ...draft, ...fields, name: planName });
+              const plan = created as Body;
+              if (plan.id) createdPlanByName.set(String(plan.name || planName).toLowerCase(), String(plan.id));
+              activity.push({
+                actor: "agent",
+                title: "Created test plan",
+                detail: String(plan.name || planName),
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "plan",
+                  entityId: String(plan.id || ""),
+                  name: String(plan.name || planName),
+                  status: String(plan.status || fields.status || "Active"),
+                  targetRelease: String(plan.targetRelease || fields.targetRelease || draft.targetRelease || ""),
+                  action: "created"
+                }
+              });
+              await this.logProjectActivity(projectId, actorId, "zyra_plan_created", "plan", String((created as Body).id || ""), String((created as Body).name || planName), { source: "zyra_chat", reason: op.reason || null });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to create test plan", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "update_plan") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const draft = (op.draft && typeof op.draft === "object" ? op.draft : {}) as Body;
+          try {
+            const resolvedPlan = await resolvePlanIdForOp({
+              planId: fields.planId || fields.id || draft.planId || "",
+              planName: fields.currentName || fields.planName || fields.name || draft.name || ""
+            });
+            if (!resolvedPlan) {
+              activity.push({ actor: "agent", title: "Test plan not found", detail: String(fields.currentName || fields.planName || fields.name || fields.planId || "Unknown test plan"), createdAt: new Date().toISOString() });
+            } else {
+              const updateBody: Body = {};
+              if (fields.name !== undefined || draft.name !== undefined) updateBody.name = String(fields.name ?? draft.name).trim() || undefined;
+              if (fields.description !== undefined || draft.description !== undefined) updateBody.description = String(fields.description ?? draft.description);
+              if (fields.targetRelease !== undefined || draft.targetRelease !== undefined) updateBody.targetRelease = String(fields.targetRelease ?? draft.targetRelease);
+              if (fields.startDate !== undefined || draft.startDate !== undefined) updateBody.startDate = fields.startDate ?? draft.startDate;
+              if (fields.dueDate !== undefined || draft.dueDate !== undefined) updateBody.dueDate = fields.dueDate ?? draft.dueDate;
+              if (fields.clearDueDate === true) updateBody.dueDate = null;
+              await this.updatePlan(actorId, resolvedPlan.id, updateBody);
+              const nextName = String(updateBody.name || resolvedPlan.name);
+              activity.push({
+                actor: "agent",
+                title: "Updated test plan",
+                detail: nextName,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "plan",
+                  entityId: resolvedPlan.id,
+                  name: nextName,
+                  status: String(fields.status || "Active"),
+                  targetRelease: String(updateBody.targetRelease || ""),
+                  action: "updated"
+                }
+              });
+              await this.logProjectActivity(projectId, actorId, "zyra_plan_updated", "plan", resolvedPlan.id, nextName, { source: "zyra_chat", reason: op.reason || null });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to update test plan", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "delete_plan") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const resolvedPlan = await resolvePlanIdForOp({
+              planId: fields.planId || fields.id || "",
+              planName: fields.planName || fields.name || fields.title || ""
+            });
+            if (!resolvedPlan) {
+              activity.push({ actor: "agent", title: "Test plan not found", detail: String(fields.planName || fields.name || fields.planId || "Unknown test plan"), createdAt: new Date().toISOString() });
+            } else {
+              await this.deletePlan(actorId, resolvedPlan.id);
+              activity.push({
+                actor: "agent",
+                title: "Deleted test plan",
+                detail: resolvedPlan.name,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "plan",
+                  entityId: resolvedPlan.id,
+                  name: resolvedPlan.name,
+                  status: "Deleted",
+                  action: "deleted"
+                }
+              });
+              await this.logProjectActivity(projectId, actorId, "zyra_plan_deleted", "plan", resolvedPlan.id, resolvedPlan.name, { source: "zyra_chat", reason: op.reason || null });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to delete test plan", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "add_plan_items") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const resolvedPlan = await resolvePlanIdForOp({
+              planId: fields.planId || fields.id || "",
+              planName: fields.planName || fields.name || ""
+            });
+            if (!resolvedPlan) {
+              activity.push({ actor: "agent", title: "Test plan not found", detail: String(fields.planName || fields.name || fields.planId || "Unknown test plan"), createdAt: new Date().toISOString() });
+            } else {
+              const existingItems = await this.planItems(actorId, resolvedPlan.id) as Body[];
+              const existingTcIds = new Set(existingItems.map((it) => String(it.testcaseId || "")).filter(Boolean));
+              const existingSuiteIds = new Set(existingItems.map((it) => String(it.suiteId || "")).filter(Boolean));
+              let nextPos = existingItems.length;
+              let addedCount = 0;
+
+              const rawSuiteId = String(op.suiteId || fields.suiteId || "").trim();
+              const rawSuiteName = String(op.suiteName || fields.suiteName || "").trim();
+              let resolvedSuiteId = isUuid(rawSuiteId) ? rawSuiteId : "";
+              if (!resolvedSuiteId && rawSuiteName) {
+                const sRes = await this.db.query(
+                  "SELECT id FROM suites WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL LIMIT 1",
+                  [projectId, rawSuiteName]
+                ).catch(() => ({ rows: [] as Body[] }));
+                if (sRes.rows[0]?.id) resolvedSuiteId = String(sRes.rows[0].id);
+              }
+              const tcIds = await resolveRunTestcaseIds(op);
+              if (tcIds.length) {
+                for (const tcId of tcIds) {
+                  if (existingTcIds.has(tcId)) continue;
+                  await this.addPlanItem(actorId, resolvedPlan.id, {
+                    suiteId: resolvedSuiteId || null,
+                    testcaseId: tcId,
+                    position: nextPos++
+                  });
+                  existingTcIds.add(tcId);
+                  addedCount += 1;
+                }
+              } else if (resolvedSuiteId && !existingSuiteIds.has(resolvedSuiteId)) {
+                await this.addPlanItem(actorId, resolvedPlan.id, {
+                  suiteId: resolvedSuiteId,
+                  testcaseId: null,
+                  position: nextPos++
+                });
+                addedCount += 1;
+              }
+              activity.push({
+                actor: "agent",
+                title: addedCount > 0 ? "Added items to test plan" : "No new items added to test plan",
+                detail: `${resolvedPlan.name} · ${addedCount} item${addedCount === 1 ? "" : "s"} added`,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "plan",
+                  entityId: resolvedPlan.id,
+                  name: resolvedPlan.name,
+                  status: addedCount > 0 ? "Updated" : "Unchanged",
+                  action: "updated"
+                }
+              });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to add plan items", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "remove_plan_item") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const resolvedPlan = await resolvePlanIdForOp({
+              planId: fields.planId || fields.id || "",
+              planName: fields.planName || fields.name || ""
+            });
+            if (!resolvedPlan) {
+              activity.push({ actor: "agent", title: "Test plan not found", detail: String(fields.planName || fields.name || fields.planId || "Unknown test plan"), createdAt: new Date().toISOString() });
+            } else {
+              const items = await this.planItems(actorId, resolvedPlan.id) as Body[];
+              const targetItemId = String(fields.itemId || "").trim();
+              const tcIds = new Set(await resolveRunTestcaseIds(op));
+              const rawSuiteId = String(op.suiteId || fields.suiteId || "").trim();
+              const rawSuiteName = String(op.suiteName || fields.suiteName || "").trim().toLowerCase();
+              const toRemove = items.filter((it) => {
+                if (targetItemId && String(it.id) === targetItemId) return true;
+                if (tcIds.size > 0 && it.testcaseId && tcIds.has(String(it.testcaseId))) return true;
+                if (rawSuiteId && String(it.suiteId || "") === rawSuiteId) return true;
+                if (rawSuiteName && !tcIds.size && String(it.suiteName || "").toLowerCase() === rawSuiteName) return true;
+                return false;
+              });
+              for (const it of toRemove) {
+                await this.deletePlanItem(actorId, resolvedPlan.id, String(it.id));
+              }
+              activity.push({
+                actor: "agent",
+                title: toRemove.length > 0 ? "Removed items from test plan" : "No matching plan items found",
+                detail: `${resolvedPlan.name} · ${toRemove.length} item${toRemove.length === 1 ? "" : "s"} removed`,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "plan",
+                  entityId: resolvedPlan.id,
+                  name: resolvedPlan.name,
+                  status: toRemove.length > 0 ? "Updated" : "Unchanged",
+                  action: "updated"
+                }
+              });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to remove plan items", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "update_qa_plan") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const resolvedPlan = await resolvePlanIdForOp({
+              planId: fields.planId || fields.id || "",
+              planName: fields.planName || fields.name || ""
+            });
+            if (!resolvedPlan) {
+              activity.push({ actor: "agent", title: "Test plan not found", detail: String(fields.planName || fields.name || fields.planId || "Unknown test plan"), createdAt: new Date().toISOString() });
+            } else {
+              const current = await this.getPlan(actorId, resolvedPlan.id) as Body;
+              const existingQa = (current.qaPlan && typeof current.qaPlan === "object" ? current.qaPlan : {}) as Body;
+              const patchSource = (fields.qaPlan && typeof fields.qaPlan === "object" ? fields.qaPlan : fields) as Body;
+              const { planId: _pId, planName: _pName, id: _id, name: _n, qaPlan: _qp, ...restPatch } = patchSource;
+              const mergeNested = (key: string) =>
+                restPatch[key] && typeof restPatch[key] === "object" && !Array.isArray(restPatch[key])
+                  ? { ...((existingQa[key] && typeof existingQa[key] === "object" ? existingQa[key] : {}) as Body), ...(restPatch[key] as Body) }
+                  : restPatch[key] !== undefined
+                    ? restPatch[key]
+                    : existingQa[key];
+              const mergedQaPlan: Body = {
+                ...existingQa,
+                ...restPatch,
+                projectModuleName: restPatch.projectModuleName ?? existingQa.projectModuleName ?? resolvedPlan.name,
+                targetRelease: restPatch.targetRelease ?? existingQa.targetRelease ?? current.targetRelease ?? "",
+                scope: mergeNested("scope"),
+                environment: mergeNested("environment"),
+                approach: mergeNested("approach"),
+                signOff: mergeNested("signOff")
+              };
+              await this.updatePlan(actorId, resolvedPlan.id, { qaPlan: mergedQaPlan });
+              activity.push({
+                actor: "agent",
+                title: "Updated QA test plan document",
+                detail: resolvedPlan.name,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "plan",
+                  entityId: resolvedPlan.id,
+                  name: resolvedPlan.name,
+                  status: "Updated",
+                  targetRelease: String(mergedQaPlan.targetRelease || ""),
+                  action: "updated"
+                }
+              });
+              await this.logProjectActivity(projectId, actorId, "zyra_qa_plan_updated", "plan", resolvedPlan.id, resolvedPlan.name, { source: "zyra_chat", reason: op.reason || null });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to update QA test plan document", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "unlink_plan_run") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const targetRunId = String(op.runId || fields.runId || "").trim();
+            const targetRunName = String(op.runName || fields.runName || "").trim();
+            const runRes = targetRunId && isUuid(targetRunId)
+              ? await this.db.query("SELECT id, name, plan_id FROM cycles WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, targetRunId])
+              : targetRunName
+                ? await this.db.query("SELECT id, name, plan_id FROM cycles WHERE project_id = $1 AND LOWER(name) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, targetRunName])
                 : { rows: [] as Body[] };
-          const bug = targetRes.rows[0];
+            const cycle = runRes.rows[0];
+            if (!cycle) {
+              activity.push({ actor: "agent", title: "Test run not found", detail: targetRunName || targetRunId || "Unknown test run", createdAt: new Date().toISOString() });
+            } else {
+              await this.updateCycle(String(cycle.id), actorId, { clearPlan: true });
+              activity.push({
+                actor: "agent",
+                title: "Unlinked test run from plan",
+                detail: String(cycle.name || targetRunName),
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "run",
+                  entityId: String(cycle.id),
+                  name: String(cycle.name || targetRunName),
+                  status: "Unlinked",
+                  action: "updated"
+                }
+              });
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to unlink test run from plan", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "create_doc_checklist") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const docName = String(fields.docName || "").trim();
+          if (docName) {
+            const status = String(fields.status || "Pending").trim() || "Pending";
+            const isReady = status === "Ready";
+            const posRes = await this.db.query<{ next_pos: number }>(
+              `SELECT COALESCE(MAX(position), 0)::int + 1 AS next_pos FROM project_document_checklists WHERE project_id = $1 AND deleted_at IS NULL`,
+              [projectId]
+            );
+            const pos = posRes.rows[0]?.next_pos ?? 1;
+            const ins = await this.db.query(
+              `INSERT INTO project_document_checklists
+                 (project_id, doc_name, category, is_mandatory, status, pic_name, doc_url, notes, checked_by, checked_at, position, created_by)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+               RETURNING id, doc_name, status`,
+              [
+                projectId,
+                docName,
+                String(fields.category || "QA").trim() || "QA",
+                fields.isMandatory !== false,
+                status,
+                String(fields.picName || "").trim(),
+                String(fields.docUrl || "").trim(),
+                String(fields.notes || "").trim(),
+                isReady ? actorId : null,
+                isReady ? new Date() : null,
+                pos,
+                actorId
+              ]
+            );
+            const row = ins.rows[0];
+            activity.push({
+              actor: "agent",
+              title: "Added checklist document",
+              detail: `${row?.doc_name || docName} (${row?.status || status})`,
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "doc_checklist",
+                entityId: String(row?.id || ""),
+                name: String(row?.doc_name || docName),
+                category: String(fields.category || "QA").trim() || "QA",
+                status: String(row?.status || status),
+                picName: String(fields.picName || "").trim(),
+                action: "created"
+              }
+            });
+            await this.logProjectActivity(projectId, actorId, "zyra_doc_checklist_created", "document_checklist", String(row?.id || ""), docName, { source: "zyra_chat", reason: op.reason || null });
+          }
+        } else if (op.type === "update_doc_checklist") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const lookupName = String(fields.currentDocName || fields.docName || fields.name || "").trim();
+          const idCandidate = String(fields.id || "").trim();
+          let targetRes = isUuid(idCandidate)
+            ? await this.db.query("SELECT id, doc_name, category, status, pic_name FROM project_document_checklists WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, idCandidate])
+            : lookupName
+              ? await this.db.query("SELECT id, doc_name, category, status, pic_name FROM project_document_checklists WHERE project_id = $1 AND LOWER(doc_name) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, lookupName])
+              : { rows: [] as Body[] };
+          if (!targetRes.rows[0] && lookupName) {
+            targetRes = await this.db.query(
+              `SELECT id, doc_name, category, status, pic_name
+               FROM project_document_checklists
+               WHERE project_id = $1 AND deleted_at IS NULL AND doc_name ILIKE $2
+               ORDER BY LENGTH(doc_name) ASC, created_at DESC
+               LIMIT 1`,
+              [projectId, `%${lookupName}%`]
+            );
+          }
+          const doc = targetRes.rows[0];
+          if (!doc) {
+            activity.push({ actor: "agent", title: "Checklist document not found", detail: lookupName || idCandidate || "Unknown document", createdAt: new Date().toISOString() });
+          } else {
+            const nextStatus = fields.status !== undefined ? String(fields.status).trim() : null;
+            const setChecked = nextStatus === "Ready";
+            const clearChecked = nextStatus !== null && nextStatus !== "Ready";
+            const nextDocName = fields.docName ? String(fields.docName).trim() : String(doc.doc_name);
+            const nextCategory = fields.category ? String(fields.category).trim() : String(doc.category || "QA");
+            const nextPicName = fields.picName !== undefined ? String(fields.picName).trim() : String(doc.pic_name || "");
+            await this.db.query(
+              `UPDATE project_document_checklists
+               SET doc_name = COALESCE($3, doc_name),
+                   category = COALESCE($4, category),
+                   is_mandatory = COALESCE($5, is_mandatory),
+                   status = COALESCE($6, status),
+                   pic_name = COALESCE($7, pic_name),
+                   doc_url = COALESCE($8, doc_url),
+                   notes = COALESCE($9, notes),
+                   checked_by = CASE WHEN $10::boolean THEN $11::uuid WHEN $12::boolean THEN NULL ELSE checked_by END,
+                   checked_at = CASE WHEN $10::boolean THEN now() WHEN $12::boolean THEN NULL ELSE checked_at END,
+                   updated_at = now()
+               WHERE id = $1 AND project_id = $2`,
+              [
+                String(doc.id),
+                projectId,
+                fields.docName ? String(fields.docName).trim() : null,
+                fields.category ? String(fields.category).trim() : null,
+                typeof fields.isMandatory === "boolean" ? fields.isMandatory : null,
+                nextStatus || null,
+                fields.picName !== undefined ? String(fields.picName).trim() : null,
+                fields.docUrl !== undefined ? String(fields.docUrl).trim() : null,
+                fields.notes !== undefined ? String(fields.notes).trim() : null,
+                setChecked,
+                actorId,
+                clearChecked
+              ]
+            );
+            const updatedLabel = `${nextDocName} (${nextStatus || doc.status})`;
+            activity.push({
+              actor: "agent",
+              title: "Updated checklist document",
+              detail: updatedLabel,
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "doc_checklist",
+                entityId: String(doc.id),
+                name: nextDocName,
+                category: nextCategory,
+                status: String(nextStatus || doc.status || "Pending"),
+                picName: nextPicName,
+                action: "updated"
+              }
+            });
+            await this.logProjectActivity(projectId, actorId, "zyra_doc_checklist_updated", "document_checklist", String(doc.id), updatedLabel, { source: "zyra_chat", reason: op.reason || null });
+          }
+        } else if (op.type === "delete_doc_checklist") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const lookupName = String(fields.docName || fields.currentDocName || fields.name || "").trim();
+          const idCandidate = String(fields.id || "").trim();
+          let targetRes = isUuid(idCandidate)
+            ? await this.db.query("SELECT id, doc_name, category, status, pic_name FROM project_document_checklists WHERE project_id = $1 AND id = $2::uuid AND deleted_at IS NULL LIMIT 1", [projectId, idCandidate])
+            : lookupName
+              ? await this.db.query("SELECT id, doc_name, category, status, pic_name FROM project_document_checklists WHERE project_id = $1 AND LOWER(doc_name) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, lookupName])
+              : { rows: [] as Body[] };
+          if (!targetRes.rows[0] && lookupName) {
+            targetRes = await this.db.query(
+              `SELECT id, doc_name, category, status, pic_name
+               FROM project_document_checklists
+               WHERE project_id = $1 AND deleted_at IS NULL AND doc_name ILIKE $2
+               ORDER BY LENGTH(doc_name) ASC, created_at DESC
+               LIMIT 1`,
+              [projectId, `%${lookupName}%`]
+            );
+          }
+          const doc = targetRes.rows[0];
+          if (!doc) {
+            activity.push({ actor: "agent", title: "Checklist document not found", detail: lookupName || idCandidate || "Unknown document", createdAt: new Date().toISOString() });
+          } else {
+            await this.documentWorkflowService.deleteDocumentChecklistItem(projectId, String(doc.id), actorId);
+            activity.push({
+              actor: "agent",
+              title: "Deleted checklist document",
+              detail: String(doc.doc_name),
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "doc_checklist",
+                entityId: String(doc.id),
+                name: String(doc.doc_name),
+                category: String(doc.category || "QA"),
+                status: String(doc.status || "Pending"),
+                picName: String(doc.pic_name || ""),
+                action: "deleted"
+              }
+            });
+            await this.logProjectActivity(projectId, actorId, "zyra_doc_checklist_deleted", "document_checklist", String(doc.id), String(doc.doc_name), { source: "zyra_chat", reason: op.reason || null });
+          }
+        } else if (op.type === "seed_doc_checklist") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const allowedScopes = new Set(["new_project", "cr_trd", "adhoc_hotfix", "external_app"]);
+          const rawScope = String(fields.scope || "new_project").trim().toLowerCase();
+          const scope = allowedScopes.has(rawScope) ? rawScope : "new_project";
+          const seeded = await this.documentWorkflowService.seedDefaultDocumentChecklist(projectId, actorId, scope);
+          const detail = seeded.added > 0
+            ? `Loaded ${seeded.added} template document(s) (${scope})`
+            : `All template documents for ${scope} already exist`;
+          activity.push({
+            actor: "agent",
+            title: "Seeded document checklist template",
+            detail,
+            createdAt: new Date().toISOString(),
+            meta: {
+              entityType: "doc_checklist",
+              entityId: projectId,
+              name: `${scope} template (${seeded.added} added)`,
+              status: seeded.added > 0 ? "Pending" : "Ready",
+              action: "created"
+            }
+          });
+          await this.logProjectActivity(projectId, actorId, "zyra_doc_checklist_seeded", "document_checklist", projectId, detail, { source: "zyra_chat", scope, added: seeded.added, reason: op.reason || null });
+        } else if (op.type === "bulk_update_doc_checklist") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const ids = Array.isArray(fields.ids) ? fields.ids.map((v) => String(v).trim()).filter(isUuid) : [];
+          const docNames = Array.isArray(fields.docNames) ? fields.docNames.map((v) => String(v).trim().toLowerCase()).filter(Boolean) : [];
+          const filterCategory = typeof fields.category === "string" && fields.category.trim() ? fields.category.trim() : "";
+          const fromStatus = typeof fields.fromStatus === "string" && fields.fromStatus.trim() ? fields.fromStatus.trim() : "";
+          const nextStatus = fields.status !== undefined && String(fields.status).trim() ? String(fields.status).trim() : null;
+          const nextMandatory = typeof fields.isMandatory === "boolean" ? fields.isMandatory : null;
+          const nextPic = fields.picName !== undefined ? String(fields.picName).trim() : null;
+          const nextNotes = fields.notes !== undefined ? String(fields.notes).trim() : null;
+
+          const where: string[] = ["project_id = $1", "deleted_at IS NULL"];
+          const params: unknown[] = [projectId];
+          let hasFilter = false;
+          if (ids.length) {
+            params.push(ids);
+            where.push(`id = ANY($${params.length}::uuid[])`);
+            hasFilter = true;
+          }
+          if (docNames.length) {
+            params.push(docNames);
+            where.push(`LOWER(doc_name) = ANY($${params.length}::text[])`);
+            hasFilter = true;
+          }
+          if (filterCategory && !docNames.length && !ids.length) {
+            params.push(`%${filterCategory}%`);
+            where.push(`category ILIKE $${params.length}`);
+            hasFilter = true;
+          }
+          if (fromStatus) {
+            params.push(fromStatus);
+            where.push(`LOWER(status) = LOWER($${params.length})`);
+            hasFilter = true;
+          }
+          if (!hasFilter) {
+            activity.push({ actor: "agent", title: "Bulk checklist update skipped", detail: "No target filter provided", createdAt: new Date().toISOString() });
+          } else if (nextStatus === null && nextMandatory === null && nextPic === null && nextNotes === null) {
+            activity.push({ actor: "agent", title: "Bulk checklist update skipped", detail: "No fields to update", createdAt: new Date().toISOString() });
+          } else {
+            const setChecked = nextStatus === "Ready";
+            const clearChecked = nextStatus !== null && nextStatus !== "Ready";
+            const sets: string[] = ["updated_at = now()"];
+            if (nextStatus !== null) {
+              params.push(nextStatus);
+              sets.push(`status = $${params.length}`);
+              if (setChecked) {
+                params.push(actorId);
+                sets.push(`checked_by = $${params.length}::uuid`, "checked_at = now()");
+              } else if (clearChecked) {
+                sets.push("checked_by = NULL", "checked_at = NULL");
+              }
+            }
+            if (nextMandatory !== null) {
+              params.push(nextMandatory);
+              sets.push(`is_mandatory = $${params.length}`);
+            }
+            if (nextPic !== null) {
+              params.push(nextPic);
+              sets.push(`pic_name = $${params.length}`);
+            }
+            if (nextNotes !== null) {
+              params.push(nextNotes);
+              sets.push(`notes = $${params.length}`);
+            }
+            const upd = await this.db.query(
+              `UPDATE project_document_checklists
+               SET ${sets.join(", ")}
+               WHERE ${where.join(" AND ")}
+               RETURNING id, doc_name, category, status, pic_name`,
+              params
+            );
+            const count = upd.rows.length;
+            const summaryParts: string[] = [];
+            if (nextStatus !== null) summaryParts.push(`status=${nextStatus}`);
+            if (nextMandatory !== null) summaryParts.push(`mandatory=${nextMandatory}`);
+            if (nextPic !== null) summaryParts.push(`pic=${nextPic || "(cleared)"}`);
+            const detail = `Updated ${count} checklist document(s)${summaryParts.length ? ` (${summaryParts.join(", ")})` : ""}`;
+            activity.push({
+              actor: "agent",
+              title: "Bulk updated checklist documents",
+              detail,
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "doc_checklist",
+                entityId: projectId,
+                name: `${count} document(s)`,
+                category: filterCategory || undefined,
+                status: nextStatus || undefined,
+                picName: nextPic || undefined,
+                action: "updated"
+              }
+            });
+            await this.logProjectActivity(projectId, actorId, "zyra_doc_checklist_bulk_updated", "document_checklist", projectId, detail, { source: "zyra_chat", count, reason: op.reason || null });
+          }
+        } else if (op.type === "update_release_readiness") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const current = await this.documentWorkflowService.getReleaseReadiness(projectId, actorId);
+            const prev = (current.data && typeof current.data === "object" ? current.data : {}) as Body;
+            const projRes = await this.db.query<{ name: string }>(
+              `SELECT name FROM projects WHERE id = $1 LIMIT 1`,
+              [projectId]
+            ).catch(() => ({ rows: [] as Array<{ name: string }> }));
+            const defaultProjectName = projRes.rows[0]?.name || "";
+            const next = LegacyService.ensureReleaseReadinessDefaults(prev, defaultProjectName);
+            const changed: string[] = [];
+
+            const strKeys = [
+              "subtitle",
+              "applicationProject",
+              "releaseVersion",
+              "linkProjectDocLabel",
+              "linkProjectDocUrl",
+              "businessOwnerPo",
+              "baPm",
+              "qaPic",
+              "developmentPic",
+              "plannedReleaseDate",
+              "environment",
+              "conditionalRiskNote",
+              "qaNote",
+            ] as const;
+            for (const key of strKeys) {
+              if (typeof fields[key] === "string") {
+                next[key] = fields[key].trim();
+                changed.push(key);
+              }
+            }
+            if (typeof fields.releaseType === "string") {
+              const rt = fields.releaseType.trim();
+              const matched = ["Project Baru/Enhancement", "TRD/CR", "Adhoc"].find((v) => v.toLowerCase() === rt.toLowerCase());
+              if (matched) {
+                next.releaseType = matched;
+                if (typeof fields.subtitle !== "string") {
+                  next.subtitle = matched === "Project Baru/Enhancement" ? "Project Baru / Enhancement" : matched === "TRD/CR" ? "TRD / CR" : "Adhoc";
+                }
+                changed.push("releaseType");
+              }
+            }
+            if (typeof fields.releaseDecision === "string") {
+              const rd = fields.releaseDecision.trim().toUpperCase().replace(/\s+/g, "_");
+              if (["GO", "CONDITIONAL_GO", "NO_GO", ""].includes(rd)) {
+                next.releaseDecision = rd;
+                changed.push("releaseDecision");
+              }
+            }
+            if (typeof fields.adhocDecision === "string") {
+              const ad = fields.adhocDecision.trim().toUpperCase().replace(/\s+/g, "_");
+              if (["GO", "NO_GO", ""].includes(ad)) {
+                next.adhocDecision = ad;
+                changed.push("adhocDecision");
+              }
+            }
+            if (fields.signOff && typeof fields.signOff === "object" && !Array.isArray(fields.signOff)) {
+              const so = fields.signOff as Body;
+              const prevSo = (next.signOff && typeof next.signOff === "object" ? next.signOff : {}) as Body;
+              const nextSo: Body = { ...prevSo };
+              for (const k of ["pelaksanaName", "pelaksanaRole", "menyetujuiName", "menyetujuiRole", "mengetahuiName", "mengetahuiRole"]) {
+                if (typeof so[k] === "string") {
+                  nextSo[k] = so[k].trim();
+                  changed.push(`signOff.${k}`);
+                }
+              }
+              next.signOff = nextSo;
+            }
+            const mainRows = Array.isArray(next.mainChecklist) ? (next.mainChecklist as Body[]).map((r) => ({ ...r })) : [];
+            if (typeof fields.mainChecklistBulkStatus === "string") {
+              const st = fields.mainChecklistBulkStatus.trim().toUpperCase();
+              if (["P", "F", "N/A", ""].includes(st)) {
+                for (const r of mainRows) r.status = st;
+                changed.push(`mainChecklist:*=${st || "empty"}`);
+              }
+            }
+            if (Array.isArray(fields.mainChecklistUpdates)) {
+              for (const u of fields.mainChecklistUpdates as Body[]) {
+                if (!u || typeof u !== "object") continue;
+                const noNum = Number(u.no);
+                const areaQ = typeof u.area === "string" ? u.area.trim().toLowerCase() : "";
+                const textQ = typeof u.checklist === "string" ? u.checklist.trim().toLowerCase() : "";
+                const idx = mainRows.findIndex((r) =>
+                  (Number.isFinite(noNum) && Number(r.no) === noNum) ||
+                  (areaQ && String(r.area || "").toLowerCase().includes(areaQ)) ||
+                  (textQ && String(r.checklist || "").toLowerCase().includes(textQ))
+                );
+                if (idx < 0) continue;
+                if (typeof u.status === "string") {
+                  const st = u.status.trim().toUpperCase();
+                  if (["P", "F", "N/A", ""].includes(st)) mainRows[idx].status = st;
+                }
+                if (typeof u.evidenceLabel === "string") mainRows[idx].evidenceLabel = u.evidenceLabel.trim();
+                if (typeof u.evidenceUrl === "string") mainRows[idx].evidenceUrl = u.evidenceUrl.trim();
+                changed.push(`mainChecklist#${mainRows[idx].no}`);
+              }
+            }
+            next.mainChecklist = mainRows;
+
+            const adhocRows = Array.isArray(next.adhocChecklist) ? (next.adhocChecklist as Body[]).map((r) => ({ ...r })) : [];
+            if (typeof fields.adhocChecklistBulkStatus === "string") {
+              const stRaw = fields.adhocChecklistBulkStatus.trim().toLowerCase();
+              const st = stRaw === "pass" || stRaw === "p" ? "Pass" : stRaw === "fail" || stRaw === "f" ? "Fail" : stRaw === "n/a" || stRaw === "na" ? "N/A" : stRaw === "" ? "" : null;
+              if (st !== null) {
+                for (const r of adhocRows) r.status = st;
+                changed.push(`adhocChecklist:*=${st || "empty"}`);
+              }
+            }
+            if (Array.isArray(fields.adhocChecklistUpdates)) {
+              for (const u of fields.adhocChecklistUpdates as Body[]) {
+                if (!u || typeof u !== "object") continue;
+                const noNum = Number(u.no);
+                const textQ = typeof u.checklist === "string" ? u.checklist.trim().toLowerCase() : "";
+                const idx = adhocRows.findIndex((r) =>
+                  (Number.isFinite(noNum) && Number(r.no) === noNum) ||
+                  (textQ && String(r.checklist || "").toLowerCase().includes(textQ))
+                );
+                if (idx < 0) continue;
+                if (typeof u.status === "string") {
+                  const stRaw = u.status.trim().toLowerCase();
+                  const st = stRaw === "pass" || stRaw === "p" ? "Pass" : stRaw === "fail" || stRaw === "f" ? "Fail" : stRaw === "n/a" || stRaw === "na" ? "N/A" : stRaw === "" ? "" : null;
+                  if (st !== null) adhocRows[idx].status = st;
+                }
+                if (typeof u.evidenceRemarks === "string") adhocRows[idx].evidenceRemarks = u.evidenceRemarks.trim();
+                changed.push(`adhocChecklist#${adhocRows[idx].no}`);
+              }
+            }
+            next.adhocChecklist = adhocRows;
+
+            await this.documentWorkflowService.saveReleaseReadiness(projectId, actorId, next);
+            const activeChecklist = next.releaseType === "Adhoc" ? adhocRows : mainRows;
+            const doneCount = activeChecklist.filter((r) =>
+              next.releaseType === "Adhoc"
+                ? r.status === "Pass" || r.status === "N/A"
+                : r.status === "P" || r.status === "N/A"
+            ).length;
+            const decisionVal = String(next.releaseType === "Adhoc" ? next.adhocDecision || "Pending" : next.releaseDecision || "Pending");
+            const displayName = String(next.applicationProject || defaultProjectName || "QA Readiness Release");
+            const detail = `${displayName}${next.releaseVersion ? ` (${next.releaseVersion})` : ""} · ${doneCount}/${activeChecklist.length} checklist`;
+            activity.push({
+              actor: "agent",
+              title: "Updated QA Readiness Release",
+              detail,
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "release_readiness",
+                entityId: projectId,
+                name: displayName,
+                category: String(next.releaseType || "TRD/CR"),
+                status: decisionVal,
+                targetRelease: `${doneCount}/${activeChecklist.length}`,
+                action: "updated"
+              }
+            });
+            await this.logProjectActivity(projectId, actorId, "zyra_release_readiness_updated", "release_readiness", projectId, displayName, { source: "zyra_chat", changed, reason: op.reason || null });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to update QA Readiness Release", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "get_report_summary") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const allowedViews = ["overview", "execution", "matrix", "repository", "insights", "trends"] as const;
+          const rawView = String(fields.view || "overview").trim().toLowerCase();
+          const view = (allowedViews as readonly string[]).includes(rawView) ? (rawView as (typeof allowedViews)[number]) : "overview";
+          try {
+            let metric = "";
+            let detail = "";
+            if (view === "overview") {
+              const data = await this.reportsService.reportsOverview(projectId);
+              metric = `Pass ${data.latestPassRate}% (${data.trendDelta >= 0 ? "+" : ""}${data.trendDelta}%)`;
+              detail = `${data.flakyCount} flaky, ${data.coverageGapCount} coverage gap(s), ${data.untestedP1Count} untested P1`;
+            } else if (view === "execution") {
+              const filterBy = typeof fields.filterBy === "string" ? fields.filterBy.trim().toLowerCase() : "overall";
+              const data = await this.reportsService.executionReport(projectId, { filterBy }) as { rows?: Body[] };
+              const rows = Array.isArray(data?.rows) ? data.rows : [];
+              const totals = rows.reduce(
+                (acc, r) => ({
+                  passed: acc.passed + (Number(r.Passed) || 0),
+                  failed: acc.failed + (Number(r.Failed) || 0),
+                  blocked: acc.blocked + (Number(r.Blocked) || 0),
+                  total: acc.total + (Number(r.total) || 0),
+                }),
+                { passed: 0, failed: 0, blocked: 0, total: 0 }
+              );
+              metric = `${totals.total} executions`;
+              detail = `by ${filterBy}: ${totals.passed} passed, ${totals.failed} failed, ${totals.blocked} blocked (${rows.length} group(s))`;
+            } else if (view === "matrix") {
+              const search = typeof fields.search === "string" ? fields.search.trim() : undefined;
+              const limit = Number.isFinite(Number(fields.limit)) ? Math.min(Math.max(Number(fields.limit), 1), 25) : 10;
+              const data = await this.reportsService.requirementMatrix(projectId, { limit, offset: 0, search }) as { total?: number; rows?: Body[] };
+              const total = Number(data?.total ?? data?.rows?.length ?? 0);
+              const sample = (data?.rows ?? []).slice(0, 5).map((r) => `${r.externalId || "?"} (${r.executionStatus || "Untested"}${r.bugTitle ? `, bug: ${r.bugTitle}` : ""})`).join("; ");
+              metric = `${total} test case(s)`;
+              detail = `${search ? `search "${search}" — ` : ""}${sample || "no matching rows"}`;
+            } else if (view === "repository") {
+              const data = await this.reportsService.repositorySummary(projectId) as Body;
+              const totalCases = Number(data?.totalTestCases ?? data?.totalCases ?? 0);
+              const suiteCount = Array.isArray(data?.bySuite) ? data.bySuite.length : Number(data?.suiteCount ?? 0);
+              metric = `${totalCases} test case(s)`;
+              detail = `${suiteCount} suite(s) summarized`;
+            } else if (view === "insights") {
+              const data = await this.reportsService.reportsInsights(projectId);
+              const flaky = Array.isArray(data.flakyTests) ? data.flakyTests : [];
+              const gaps = Array.isArray(data.coverageGaps) ? data.coverageGaps : [];
+              metric = `Health ${data.healthScore}/100 (${data.healthLabel})`;
+              detail = `${flaky.length} flaky, ${gaps.length} suite(s) <70% coverage, ${data.untestedP1Count} untested P1`;
+            } else {
+              const data = await this.reportsService.reportsTrends(projectId);
+              const totalExec = data.executionVelocity.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
+              const totalBugs = data.bugDiscoveryRate.reduce((sum, b) => sum + (Number(b.count) || 0), 0);
+              metric = `Delta ${data.trendDelta >= 0 ? "+" : ""}${data.trendDelta}%`;
+              detail = `${totalExec} executions across ${data.executionVelocity.length} run(s), ${totalBugs} bug(s) in 6w`;
+            }
+            const label = `Reports — ${view}`;
+            activity.push({
+              actor: "agent",
+              title: `Loaded ${view} report`,
+              detail: `${metric} · ${detail}`,
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "report",
+                entityId: view,
+                name: label,
+                category: view,
+                status: metric,
+                targetRelease: detail,
+                action: "viewed"
+              }
+            });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to load report", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "export_report") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const allowedViews = ["overview", "execution", "matrix", "repository", "insights", "trends"] as const;
+          const rawView = String(fields.view || "overview").trim().toLowerCase();
+          const view = (allowedViews as readonly string[]).includes(rawView) ? (rawView as (typeof allowedViews)[number]) : "overview";
+          const rawFormat = String(fields.format || "csv").trim().toLowerCase();
+          const format = rawFormat === "xlsx" || rawFormat === "excel" ? "xlsx" : "csv";
+          const downloadUrl = `/api/projects/${projectId}/reports/export/${format}?view=${view}`;
+          activity.push({
+            actor: "agent",
+            title: `Prepared ${view} report export (${format.toUpperCase()})`,
+            detail: downloadUrl,
+            createdAt: new Date().toISOString(),
+            meta: {
+              entityType: "report",
+              entityId: downloadUrl,
+              name: `Export ${view} (${format.toUpperCase()})`,
+              category: view,
+              status: format.toUpperCase(),
+              targetRelease: downloadUrl,
+              action: "exported"
+            }
+          });
+        } else if (op.type === "get_knowledge_summary") {
+          try {
+            const summary = await this.knowledgeService.knowledgeBaseSummary(projectId, actorId);
+            const metric = `${summary.documents} doc(s), ${summary.folders} folder(s), ${summary.files} file(s)`;
+            activity.push({
+              actor: "agent",
+              title: "Loaded Knowledge Base summary",
+              detail: metric,
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "knowledge", entityId: projectId, name: "Knowledge Base Summary", category: "summary", status: metric, action: "viewed" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to load Knowledge Base summary", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "search_knowledge_base") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const q = String(fields.q || fields.query || op.reason || "").trim();
+          try {
+            const res = await this.knowledgeService.searchKnowledgeBase(projectId, actorId, { q, type: fields.type || "all", date: fields.date || "" }) as { list?: Body[]; total?: number };
+            const rows = Array.isArray(res?.list) ? res.list : [];
+            const top = rows.slice(0, 5).map((r) => `${r.type || "item"}: ${r.title || r.name || r.originalName || r.id}`).join("; ");
+            activity.push({
+              actor: "agent",
+              title: `Searched Knowledge Base for "${q}"`,
+              detail: `${rows.length} result(s)${top ? ` — ${top}` : ""}`,
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "knowledge", entityId: q, name: `Search: ${q}`, category: String(fields.type || "all"), status: `${rows.length} found`, targetRelease: top || "—", action: "viewed" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to search Knowledge Base", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "create_knowledge_document") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const title = String(fields.title || "").trim();
+          const contentText = String(fields.contentText || fields.content || "").trim();
+          try {
+            let folderId = fields.folderId && isUuid(String(fields.folderId)) ? String(fields.folderId) : "";
+            if (!folderId && fields.folderName) {
+              const f = await this.db.query<{ id: string }>("SELECT id FROM knowledge_folders WHERE project_id = $1 AND is_deleted = false AND LOWER(name) = LOWER($2) LIMIT 1", [projectId, String(fields.folderName).trim()]);
+              folderId = f.rows[0]?.id || "";
+            }
+            if (!folderId) {
+              const root = await this.db.query<{ id: string }>("SELECT id FROM knowledge_folders WHERE project_id = $1 AND is_root = true LIMIT 1", [projectId]);
+              folderId = root.rows[0]?.id || "";
+            }
+            const created = await this.knowledgeService.createKnowledgeDocument(projectId, actorId, {
+              folderId,
+              title,
+              contentText,
+              contentHtml: contentText ? `<p>${escapeHtml(contentText).replace(/\n/g, "<br/>")}</p>` : null,
+              documentType: fields.documentType || "general"
+            });
+            activity.push({
+              actor: "agent",
+              title: `Created KB document "${created.title}"`,
+              detail: created.title,
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "knowledge", entityId: String(created.id || ""), name: String(created.title || title), category: String(created.documentType || "general"), status: String(created.status || "draft"), action: "created" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to create KB document", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "update_knowledge_document") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const lookup = String(fields.documentId || fields.id || fields.currentTitle || fields.title || "").trim();
+          try {
+            const docId = await this.resolveKnowledgeDocId(projectId, lookup);
+            if (!docId) throw new Error(`Document not found: ${lookup}`);
+            const patch: Body = {};
+            if (fields.title !== undefined && (!fields.currentTitle || fields.title !== fields.currentTitle)) patch.title = fields.title;
+            if (fields.contentText !== undefined || fields.content !== undefined) {
+              const text = String(fields.contentText ?? fields.content ?? "");
+              patch.contentText = text;
+              patch.contentHtml = text ? `<p>${escapeHtml(text).replace(/\n/g, "<br/>")}</p>` : "";
+            }
+            if (fields.status !== undefined) patch.status = fields.status;
+            if (fields.documentType !== undefined) patch.documentType = fields.documentType;
+            const updated = await this.knowledgeService.updateKnowledgeDocument(projectId, actorId, docId, patch);
+            activity.push({
+              actor: "agent",
+              title: `Updated KB document "${updated.title}"`,
+              detail: updated.title,
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "knowledge", entityId: String(updated.id || docId), name: String(updated.title || lookup), category: String(updated.documentType || "general"), status: String(updated.status || "draft"), action: "updated" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to update KB document", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "duplicate_knowledge_document" || op.type === "delete_knowledge_document" || op.type === "move_knowledge_document") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const lookup = String(fields.documentId || fields.id || fields.title || "").trim();
+          try {
+            const docId = await this.resolveKnowledgeDocId(projectId, lookup);
+            if (!docId) throw new Error(`Document not found: ${lookup}`);
+            if (op.type === "duplicate_knowledge_document") {
+              const dup = await this.knowledgeService.duplicateKnowledgeDocument(projectId, actorId, docId);
+              activity.push({
+                actor: "agent",
+                title: `Duplicated KB document "${dup.title}"`,
+                detail: dup.title,
+                createdAt: new Date().toISOString(),
+                meta: { entityType: "knowledge", entityId: String(dup.id || ""), name: String(dup.title || lookup), category: "document", status: String(dup.status || "draft"), action: "created" }
+              });
+            } else if (op.type === "delete_knowledge_document") {
+              await this.knowledgeService.deleteKnowledgeDocument(projectId, actorId, docId);
+              activity.push({
+                actor: "agent",
+                title: `Deleted KB document "${lookup}"`,
+                detail: "Moved to trash",
+                createdAt: new Date().toISOString(),
+                meta: { entityType: "knowledge", entityId: docId, name: lookup, category: "document", status: "trash", action: "deleted" }
+              });
+            } else {
+              const targetFolderId = await this.resolveKnowledgeFolderId(projectId, String(fields.targetFolderId || fields.targetFolderName || fields.folderId || fields.folderName || "").trim());
+              if (!targetFolderId) throw new Error("Target folder not found");
+              const moved = await this.knowledgeService.moveKnowledgeDocument(projectId, actorId, docId, { folderId: targetFolderId });
+              activity.push({
+                actor: "agent",
+                title: `Moved KB document "${moved.title || lookup}"`,
+                detail: String(fields.targetFolderName || targetFolderId),
+                createdAt: new Date().toISOString(),
+                meta: { entityType: "knowledge", entityId: docId, name: String(moved.title || lookup), category: "document", status: "moved", action: "updated" }
+              });
+            }
+          } catch (err) {
+            activity.push({ actor: "agent", title: `Failed ${op.type}`, detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "create_knowledge_folder") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const name = String(fields.name || op.suiteName || "").trim();
+          try {
+            const parentLookup = String(fields.parentFolderId || fields.parentFolderName || "").trim();
+            const parentFolderId = parentLookup ? await this.resolveKnowledgeFolderId(projectId, parentLookup) : undefined;
+            const created = await this.knowledgeService.createKnowledgeFolder(projectId, actorId, { name, description: fields.description || null, parentFolderId });
+            activity.push({
+              actor: "agent",
+              title: `Created KB folder "${created.name}"`,
+              detail: created.name,
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "knowledge", entityId: String(created.id || ""), name: String(created.name || name), category: "folder", status: "active", action: "created" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to create KB folder", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "update_knowledge_folder" || op.type === "move_knowledge_folder" || op.type === "delete_knowledge_folder") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const lookup = String(fields.folderId || fields.id || fields.currentName || fields.name || op.suiteName || "").trim();
+          try {
+            const folderId = await this.resolveKnowledgeFolderId(projectId, lookup);
+            if (!folderId) throw new Error(`Folder not found: ${lookup}`);
+            if (op.type === "update_knowledge_folder") {
+              const patch: Body = {};
+              if (fields.name !== undefined && (!fields.currentName || fields.name !== fields.currentName)) patch.name = fields.name;
+              if (fields.description !== undefined) patch.description = fields.description;
+              const updated = await this.knowledgeService.updateKnowledgeFolder(projectId, actorId, folderId, patch);
+              activity.push({
+                actor: "agent",
+                title: `Updated KB folder "${updated.name}"`,
+                detail: updated.name,
+                createdAt: new Date().toISOString(),
+                meta: { entityType: "knowledge", entityId: folderId, name: String(updated.name || lookup), category: "folder", status: "updated", action: "updated" }
+              });
+            } else if (op.type === "move_knowledge_folder") {
+              const targetFolderId = await this.resolveKnowledgeFolderId(projectId, String(fields.targetFolderId || fields.targetFolderName || fields.parentFolderId || fields.parentFolderName || "").trim());
+              if (!targetFolderId) throw new Error("Target parent folder not found");
+              const moved = await this.knowledgeService.moveKnowledgeFolder(projectId, actorId, folderId, { parentFolderId: targetFolderId });
+              activity.push({
+                actor: "agent",
+                title: `Moved KB folder "${moved.name || lookup}"`,
+                detail: String(fields.targetFolderName || targetFolderId),
+                createdAt: new Date().toISOString(),
+                meta: { entityType: "knowledge", entityId: folderId, name: String(moved.name || lookup), category: "folder", status: "moved", action: "updated" }
+              });
+            } else {
+              await this.knowledgeService.deleteKnowledgeFolder(projectId, actorId, folderId);
+              activity.push({
+                actor: "agent",
+                title: `Deleted KB folder "${lookup}"`,
+                detail: "Moved to trash",
+                createdAt: new Date().toISOString(),
+                meta: { entityType: "knowledge", entityId: folderId, name: lookup, category: "folder", status: "trash", action: "deleted" }
+              });
+            }
+          } catch (err) {
+            activity.push({ actor: "agent", title: `Failed ${op.type}`, detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "approve_ai_memory" || op.type === "reject_ai_memory") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const lookup = String(fields.documentId || fields.id || fields.title || "").trim();
+          try {
+            const docId = await this.resolveKnowledgeDocId(projectId, lookup);
+            if (!docId) throw new Error(`AI memory document not found: ${lookup}`);
+            const updated = op.type === "approve_ai_memory"
+              ? await this.knowledgeService.approveAiMemory(projectId, actorId, docId)
+              : await this.knowledgeService.rejectAiMemory(projectId, actorId, docId);
+            const verb = op.type === "approve_ai_memory" ? "approved" : "rejected";
+            activity.push({
+              actor: "agent",
+              title: `${verb === "approved" ? "Approved" : "Rejected"} AI memory "${updated.title || lookup}"`,
+              detail: verb,
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "knowledge", entityId: docId, name: String(updated.title || lookup), category: "ai_memory", status: verb, action: "updated" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: `Failed ${op.type}`, detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "update_ai_memory_entry" || op.type === "delete_ai_memory_entry") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const entryId = String(fields.entryId || "").trim();
+          try {
+            const lookup = String(fields.documentId || fields.id || "").trim() || LegacyService.ZYRA_MEMORY_DOC_TITLE;
+            const docId = await this.resolveKnowledgeDocId(projectId, lookup);
+            if (!docId) throw new Error("Asisten QA memory document not found");
+            if (op.type === "update_ai_memory_entry") {
+              await this.knowledgeService.updateZyraMemoryEntry(projectId, actorId, docId, entryId, { note: String(fields.note ?? "") });
+              activity.push({
+                actor: "agent",
+                title: `Updated AI memory entry ${entryId}`,
+                detail: String(fields.note ?? "").slice(0, 120),
+                createdAt: new Date().toISOString(),
+                meta: { entityType: "knowledge", entityId: docId, name: `Memory ${entryId}`, category: "ai_memory", status: "updated", action: "updated" }
+              });
+            } else {
+              await this.knowledgeService.deleteZyraMemoryEntry(projectId, actorId, docId, entryId);
+              activity.push({
+                actor: "agent",
+                title: `Deleted AI memory entry ${entryId}`,
+                detail: entryId,
+                createdAt: new Date().toISOString(),
+                meta: { entityType: "knowledge", entityId: docId, name: `Memory ${entryId}`, category: "ai_memory", status: "deleted", action: "deleted" }
+              });
+            }
+          } catch (err) {
+            activity.push({ actor: "agent", title: `Failed ${op.type}`, detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "add_knowledge_comment") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const lookup = String(fields.documentId || fields.id || fields.title || "").trim();
+          const body = String(fields.body || fields.comment || fields.text || "").trim();
+          try {
+            const docId = await this.resolveKnowledgeDocId(projectId, lookup);
+            if (!docId) throw new Error(`Document not found: ${lookup}`);
+            await this.knowledgeService.createKnowledgeDocumentComment(projectId, actorId, docId, { body, parentCommentId: fields.parentCommentId || null });
+            activity.push({
+              actor: "agent",
+              title: `Added comment to KB document`,
+              detail: body.slice(0, 120),
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "knowledge", entityId: docId, name: lookup, category: "comment", status: "posted", action: "created" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to add KB comment", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "restore_knowledge_item") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const itemType = String(fields.itemType || "document").trim().toLowerCase();
+          const lookup = String(fields.itemId || fields.documentId || fields.folderId || fields.fileId || fields.id || fields.title || fields.name || "").trim();
+          try {
+            if (itemType === "version" && fields.versionId) {
+              const docId = await this.resolveKnowledgeDocId(projectId, lookup);
+              if (!docId) throw new Error(`Document not found: ${lookup}`);
+              const restored = await this.knowledgeService.restoreKnowledgeDocumentVersion(projectId, actorId, docId, { versionId: String(fields.versionId) });
+              activity.push({
+                actor: "agent",
+                title: `Restored version of "${restored.title || lookup}"`,
+                detail: String(fields.versionId),
+                createdAt: new Date().toISOString(),
+                meta: { entityType: "knowledge", entityId: docId, name: String(restored.title || lookup), category: "version", status: "restored", action: "updated" }
+              });
+            } else if (itemType === "folder") {
+              const folderId = isUuid(lookup) ? lookup : (await this.db.query<{ id: string }>("SELECT id FROM knowledge_folders WHERE project_id = $1 AND is_deleted = true AND LOWER(name) = LOWER($2) LIMIT 1", [projectId, lookup])).rows[0]?.id || "";
+              if (!folderId) throw new Error(`Deleted folder not found: ${lookup}`);
+              await this.knowledgeService.restoreKnowledgeFolder(projectId, actorId, folderId);
+              activity.push({ actor: "agent", title: `Restored KB folder "${lookup}"`, detail: folderId, createdAt: new Date().toISOString(), meta: { entityType: "knowledge", entityId: folderId, name: lookup, category: "folder", status: "restored", action: "updated" } });
+            } else if (itemType === "file") {
+              const fileId = isUuid(lookup) ? lookup : (await this.db.query<{ id: string }>("SELECT id FROM knowledge_files WHERE project_id = $1 AND is_deleted = true AND LOWER(original_name) = LOWER($2) LIMIT 1", [projectId, lookup])).rows[0]?.id || "";
+              if (!fileId) throw new Error(`Deleted file not found: ${lookup}`);
+              await this.knowledgeService.restoreKnowledgeFile(projectId, actorId, fileId);
+              activity.push({ actor: "agent", title: `Restored KB file "${lookup}"`, detail: fileId, createdAt: new Date().toISOString(), meta: { entityType: "knowledge", entityId: fileId, name: lookup, category: "file", status: "restored", action: "updated" } });
+            } else {
+              const docId = isUuid(lookup) ? lookup : (await this.db.query<{ id: string }>("SELECT id FROM knowledge_documents WHERE project_id = $1 AND is_deleted = true AND LOWER(title) = LOWER($2) LIMIT 1", [projectId, lookup])).rows[0]?.id || "";
+              if (!docId) throw new Error(`Deleted document not found: ${lookup}`);
+              await this.knowledgeService.restoreKnowledgeDocument(projectId, actorId, docId);
+              activity.push({ actor: "agent", title: `Restored KB document "${lookup}"`, detail: docId, createdAt: new Date().toISOString(), meta: { entityType: "knowledge", entityId: docId, name: lookup, category: "document", status: "restored", action: "updated" } });
+            }
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to restore KB item", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "get_workspace_overview") {
+          try {
+            const snap = await this.workspaceContextSnapshot(projectId, actorId, capabilities, "overview member activity task custom tag integration dashboard", 2000);
+            activity.push({
+              actor: "agent",
+              title: "Loaded Ruang QA workspace overview",
+              detail: snap.split("\n").slice(0, 3).join(" | "),
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "other", entityId: projectId, name: "Workspace Overview", category: "workspace", status: "loaded", action: "viewed" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to load workspace overview", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "create_custom_tag") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const name = String(fields.name || "").trim();
+          try {
+            const created = await this.customTags.createTag(actorId, projectId, { name, color: fields.color || undefined });
+            activity.push({
+              actor: "agent",
+              title: `Created custom tag "${created.name}"`,
+              detail: created.name,
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "other", entityId: String(created.id || ""), name: String(created.name || name), category: "custom_tag", status: "created", action: "created" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to create custom tag", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "delete_custom_tag") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const lookup = String(fields.tagId || fields.id || fields.name || "").trim();
+          try {
+            let tagId = isUuid(lookup) ? lookup : "";
+            if (!tagId) {
+              const tags = await this.customTags.listTags(actorId, projectId);
+              const found = tags.find((t) => String(t.name || "").toLowerCase() === lookup.toLowerCase());
+              tagId = String(found?.id || "");
+            }
+            if (!tagId) throw new Error(`Custom tag not found: ${lookup}`);
+            await this.customTags.deleteTag(actorId, projectId, tagId);
+            activity.push({
+              actor: "agent",
+              title: `Deleted custom tag "${lookup}"`,
+              detail: tagId,
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "other", entityId: tagId, name: lookup, category: "custom_tag", status: "deleted", action: "deleted" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to delete custom tag", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "send_telegram_summary") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const title = String(fields.title || "Asisten QA Summary").trim();
+          const bodyText = String(fields.message || fields.body || op.reason || "").trim();
+          try {
+            await dispatchProjectTelegramNotification(
+              this.db,
+              projectId,
+              { type: "zyra_summary", title, body: bodyText },
+              this.logger
+            );
+            activity.push({
+              actor: "agent",
+              title: `Sent Telegram summary "${title}"`,
+              detail: bodyText.slice(0, 120),
+              createdAt: new Date().toISOString(),
+              meta: { entityType: "other", entityId: projectId, name: title, category: "telegram", status: "dispatched", action: "done" }
+            });
+          } catch (err) {
+            activity.push({ actor: "agent", title: "Failed to send Telegram summary", detail: err instanceof Error ? err.message : String(err), createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "sync_release_defects") {
+          try {
+            const [current, bugsRes, projRes] = await Promise.all([
+              this.documentWorkflowService.getReleaseReadiness(projectId, actorId),
+              this.db.query<{ severity: string; status: string }>(
+                `SELECT severity, status FROM bugs WHERE project_id = $1 AND deleted_at IS NULL`,
+                [projectId]
+              ),
+              this.db.query<{ name: string }>(`SELECT name FROM projects WHERE id = $1 LIMIT 1`, [projectId]).catch(() => ({ rows: [] as Array<{ name: string }> }))
+            ]);
+            const prev = (current.data && typeof current.data === "object" ? current.data : {}) as Body;
+            const defaultProjectName = projRes.rows[0]?.name || "";
+            const next = LegacyService.ensureReleaseReadinessDefaults(prev, defaultProjectName);
+            const severities = ["Critical", "High", "Medium", "Low"];
+            const defectSummary = severities.map((sev) => {
+              const matching = bugsRes.rows.filter((b) => String(b.severity || "").toLowerCase() === sev.toLowerCase());
+              return {
+                severity: sev,
+                total: String(matching.length),
+                open: String(matching.filter((b) => String(b.status || "").toLowerCase() === "open").length),
+                inProgress: String(matching.filter((b) => String(b.status || "").toLowerCase() === "in progress").length),
+                reopened: String(matching.filter((b) => String(b.status || "").toLowerCase() === "reopened").length),
+                closed: String(matching.filter((b) => String(b.status || "").toLowerCase() === "closed").length),
+              };
+            });
+            next.defectSummary = defectSummary;
+            await this.documentWorkflowService.saveReleaseReadiness(projectId, actorId, next);
+            const totalBugs = bugsRes.rows.length;
+            const openBugs = bugsRes.rows.filter((b) => /^(open|reopened)$/i.test(String(b.status || ""))).length;
+            const displayName = String(next.applicationProject || defaultProjectName || "QA Readiness Release");
+            activity.push({
+              actor: "agent",
+              title: "Synced Defect Summary from Bugs",
+              detail: `${totalBugs} bug(s) synced (${openBugs} open/reopened)`,
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "release_readiness",
+                entityId: projectId,
+                name: `${displayName} — Defect Summary`,
+                category: String(next.releaseType || "TRD/CR"),
+                status: `${openBugs} Open`,
+                targetRelease: `${totalBugs} Total`,
+                action: "updated"
+              }
+            });
+            await this.logProjectActivity(projectId, actorId, "zyra_release_defects_synced", "release_readiness", projectId, displayName, { source: "zyra_chat", totalBugs, openBugs, reason: op.reason || null });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to sync Defect Summary", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "update_qa_assessment") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          try {
+            const current = await this.documentWorkflowService.getQaAssessment(projectId, actorId);
+            const prev = (current.data && typeof current.data === "object" ? current.data : {}) as Body;
+            const allowedRisk = new Set(["High", "Medium", "Low", "N/A", ""]);
+            const allowedSeverity = new Set(["Critical", "High", "Medium", "Low", "N/A", ""]);
+            const knownAreas = ["Website", "Android", "Database", "Third party Application", "configuration server"];
+            const next: Body = { ...prev };
+            if (typeof fields.qaLeadReviewer === "string") next.qaLeadReviewer = fields.qaLeadReviewer.trim();
+            if (typeof fields.assessmentDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fields.assessmentDate.trim())) {
+              next.assessmentDate = fields.assessmentDate.trim();
+            }
+            if (typeof fields.assessmentTime === "string") next.assessmentTime = fields.assessmentTime.trim();
+            if (typeof fields.picQa === "string") next.picQa = fields.picQa.trim();
+            if (typeof fields.finalRiskLevel === "string" && allowedRisk.has(fields.finalRiskLevel.trim())) {
+              next.finalRiskLevel = fields.finalRiskLevel.trim();
+            }
+            if (typeof fields.finalSeverity === "string" && allowedSeverity.has(fields.finalSeverity.trim())) {
+              next.finalSeverity = fields.finalSeverity.trim();
+            }
+            if (Array.isArray(fields.impactAreas)) {
+              const matched: string[] = [];
+              const extra: string[] = [];
+              for (const raw of fields.impactAreas) {
+                const text = String(raw || "").trim();
+                if (!text) continue;
+                const found = knownAreas.find((opt) => opt.toLowerCase() === text.toLowerCase());
+                if (found) {
+                  if (!matched.includes(found)) matched.push(found);
+                } else {
+                  extra.push(text);
+                }
+              }
+              next.impactAreas = matched;
+              if (extra.length) {
+                next.impactAreaOtherEnabled = true;
+                next.impactAreaOtherText = extra.join(", ");
+              }
+            }
+            if (typeof fields.impactAreaOtherEnabled === "boolean") {
+              next.impactAreaOtherEnabled = fields.impactAreaOtherEnabled;
+            }
+            if (typeof fields.impactAreaOtherText === "string") {
+              next.impactAreaOtherText = fields.impactAreaOtherText.trim();
+              if (next.impactAreaOtherText) next.impactAreaOtherEnabled = true;
+            }
+            if (typeof fields.notesReason === "string") next.notesReason = fields.notesReason.trim();
+            else if (typeof fields.notes === "string") next.notesReason = fields.notes.trim();
+            if (typeof fields.makerName === "string") next.makerName = fields.makerName.trim();
+            if (typeof fields.makerRole === "string") next.makerRole = fields.makerRole.trim();
+            if (typeof fields.approverName === "string") next.approverName = fields.approverName.trim();
+            if (typeof fields.approverRole === "string") next.approverRole = fields.approverRole.trim();
+
+            await this.documentWorkflowService.saveQaAssessment(projectId, actorId, next);
+            const areasSummary = [
+              ...(Array.isArray(next.impactAreas) ? next.impactAreas.map((v: unknown) => String(v)) : []),
+              ...(next.impactAreaOtherEnabled && next.impactAreaOtherText ? [String(next.impactAreaOtherText)] : [])
+            ].join(", ");
+            const summaryParts = [
+              next.finalRiskLevel ? `Risk: ${String(next.finalRiskLevel)}` : "",
+              next.finalSeverity ? `Severity: ${String(next.finalSeverity)}` : "",
+              areasSummary ? `Impact: ${areasSummary}` : ""
+            ].filter(Boolean);
+            activity.push({
+              actor: "agent",
+              title: "Updated QA Assessment",
+              detail: summaryParts.join(" · ") || "QA Assessment saved",
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "qa_assessment",
+                entityId: projectId,
+                name: summaryParts.join(" · ") || "QA Assessment",
+                priority: String(next.finalRiskLevel || ""),
+                status: String(next.finalSeverity || "Updated"),
+                category: areasSummary,
+                action: "updated"
+              }
+            });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            activity.push({ actor: "agent", title: "Failed to update QA Assessment", detail: msg, createdAt: new Date().toISOString() });
+          }
+        } else if (op.type === "update_bug" || op.type === "delete_bug") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const targetBugId = String(op.bugId || fields.bugId || "").trim();
+          const targetBugExt = String(op.bugExternalId || fields.bugExternalId || "").trim();
+          const targetBugTitle = String(op.bugTitle || fields.bugTitle || "").trim();
+          const targetRes = targetBugId && isUuid(targetBugId)
+            ? await this.db.query("SELECT id, external_id, title, status, priority, severity FROM bugs WHERE project_id = $1 AND id = $2 AND deleted_at IS NULL LIMIT 1", [projectId, targetBugId])
+            : targetBugExt
+              ? await this.db.query("SELECT id, external_id, title, status, priority, severity FROM bugs WHERE project_id = $1 AND LOWER(external_id) = LOWER($2) AND deleted_at IS NULL LIMIT 1", [projectId, targetBugExt])
+              : targetBugTitle
+                ? await this.db.query("SELECT id, external_id, title, status, priority, severity FROM bugs WHERE project_id = $1 AND LOWER(title) = LOWER($2) AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, targetBugTitle])
+                : { rows: [] as Body[] };
+          let bug = targetRes.rows[0];
+          if (!bug && targetBugTitle) {
+            const fuzzy = await this.db.query("SELECT id, external_id, title, status, priority, severity FROM bugs WHERE project_id = $1 AND title ILIKE $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, `%${targetBugTitle}%`]);
+            bug = fuzzy.rows[0];
+          }
           if (!bug) {
-            activity.push({ actor: "agent", title: "Bug not found", detail: op.bugExternalId || op.bugTitle || op.bugId || "Unknown bug", createdAt: new Date().toISOString() });
+            activity.push({ actor: "agent", title: "Bug not found", detail: targetBugExt || targetBugTitle || targetBugId || "Unknown bug", createdAt: new Date().toISOString() });
           } else if (op.type === "update_bug") {
-            const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
-            await this.updateBug(actorId, String(bug.id), fields);
-            const updatedTitle = String(fields.title || bug.title);
-            activity.push({ actor: "agent", title: "Updated bug", detail: `${bug.external_id || ""} ${updatedTitle}`.trim(), createdAt: new Date().toISOString() });
+            const payload: Body = { ...fields };
+            const rawAssigneeRef = String(fields.assigneeEmail || fields.assigneeName || fields.assignee || "").trim();
+            if (fields.assigneeName === null || fields.assigneeEmail === null || fields.assignee === null) {
+              payload.assigneeId = null;
+            } else if (!payload.assigneeId && rawAssigneeRef) {
+              const m = await this.db.query<{ id: string }>(
+                `SELECT u.id FROM project_members pm JOIN users u ON u.id = pm.user_id
+                 WHERE pm.project_id = $1 AND (LOWER(u.email) = LOWER($2) OR LOWER(COALESCE(u.name, '')) = LOWER($2) OR u.name ILIKE $3 OR u.email ILIKE $3)
+                 LIMIT 1`,
+                [projectId, rawAssigneeRef, `%${rawAssigneeRef}%`]
+              );
+              if (!m.rows[0]) {
+                activity.push({ actor: "agent", title: "Bug assignee not found", detail: `Member "${rawAssigneeRef}" is not in this project.`, createdAt: new Date().toISOString() });
+                continue;
+              }
+              payload.assigneeId = m.rows[0].id;
+            }
+            const updated = await this.updateBug(actorId, String(bug.id), payload);
+            const updatedTitle = String((updated as Body)?.title || fields.title || bug.title);
+            activity.push({
+              actor: "agent",
+              title: "Updated bug",
+              detail: `${bug.external_id || ""} ${updatedTitle}`.trim(),
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "bug",
+                entityId: String(bug.id),
+                key: String(bug.external_id || ""),
+                name: updatedTitle,
+                priority: String((updated as Body)?.priority ?? bug.priority ?? ""),
+                status: String((updated as Body)?.status ?? bug.status ?? "Open"),
+                action: "updated"
+              }
+            });
             await this.logProjectActivity(projectId, actorId, "zyra_bug_updated", "bug", String(bug.id), updatedTitle, { source: "zyra_chat", reason: op.reason || null });
           } else {
             await this.deleteBug(actorId, String(bug.id));
-            activity.push({ actor: "agent", title: "Deleted bug", detail: `${bug.external_id || ""} ${bug.title}`.trim(), createdAt: new Date().toISOString() });
+            activity.push({
+              actor: "agent",
+              title: "Deleted bug",
+              detail: `${bug.external_id || ""} ${bug.title}`.trim(),
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "bug",
+                entityId: String(bug.id),
+                key: String(bug.external_id || ""),
+                name: String(bug.title || ""),
+                priority: String(bug.priority || ""),
+                status: String(bug.status || ""),
+                action: "deleted"
+              }
+            });
             await this.logProjectActivity(projectId, actorId, "zyra_bug_deleted", "bug", String(bug.id), String(bug.title), { source: "zyra_chat", reason: op.reason || null });
+          }
+        } else if (op.type === "link_bug_items" || op.type === "unlink_bug_item") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const targetBugId = String(op.bugId || fields.bugId || "").trim();
+          const targetBugExt = String(op.bugExternalId || fields.bugExternalId || "").trim();
+          const targetBugTitle = String(op.bugTitle || fields.bugTitle || "").trim();
+          const targetRes = targetBugId && isUuid(targetBugId)
+            ? await this.db.query("SELECT id, external_id, title, status, priority FROM bugs WHERE project_id = $1 AND id = $2 AND deleted_at IS NULL LIMIT 1", [projectId, targetBugId])
+            : targetBugExt
+              ? await this.db.query("SELECT id, external_id, title, status, priority FROM bugs WHERE project_id = $1 AND LOWER(external_id) = LOWER($2) AND deleted_at IS NULL LIMIT 1", [projectId, targetBugExt])
+              : targetBugTitle
+                ? await this.db.query("SELECT id, external_id, title, status, priority FROM bugs WHERE project_id = $1 AND title ILIKE $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, `%${targetBugTitle}%`])
+                : { rows: [] as Body[] };
+          const bug = targetRes.rows[0];
+          if (!bug) {
+            activity.push({ actor: "agent", title: "Bug not found", detail: targetBugExt || targetBugTitle || targetBugId || "Unknown bug", createdAt: new Date().toISOString() });
+          } else {
+            const linkTcIds = await resolveRunTestcaseIds(op);
+            const linkRunId = String(op.runId || fields.runId || "").trim();
+            const linkRunName = String(op.runName || fields.runName || "").trim();
+            let resolvedCycleId: string | null = isUuid(linkRunId) ? linkRunId : null;
+            if (!resolvedCycleId && linkRunName) {
+              const rr = await this.db.query<{ id: string }>(
+                "SELECT id FROM cycles WHERE project_id = $1 AND deleted_at IS NULL AND name ILIKE $2 ORDER BY created_at DESC LIMIT 1",
+                [projectId, `%${linkRunName}%`]
+              );
+              resolvedCycleId = rr.rows[0]?.id || null;
+            }
+            if (op.type === "link_bug_items") {
+              let linkedCount = 0;
+              if (linkTcIds.length) {
+                for (const tcId of linkTcIds) {
+                  await this.addBugLink(actorId, String(bug.id), { testcaseId: tcId, cycleId: resolvedCycleId });
+                  linkedCount += 1;
+                }
+              } else if (resolvedCycleId) {
+                await this.addBugLink(actorId, String(bug.id), { cycleId: resolvedCycleId });
+                linkedCount += 1;
+              }
+              activity.push({
+                actor: "agent",
+                title: "Linked bug items",
+                detail: `${bug.external_id || bug.title}: ${linkedCount} link(s) added`,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "bug",
+                  entityId: String(bug.id),
+                  key: String(bug.external_id || ""),
+                  name: String(bug.title || ""),
+                  priority: String(bug.priority || ""),
+                  status: String(bug.status || ""),
+                  action: "updated"
+                }
+              });
+              await this.logProjectActivity(projectId, actorId, "zyra_bug_linked", "bug", String(bug.id), String(bug.title), { source: "zyra_chat", linkedCount, reason: op.reason || null });
+            } else {
+              const directLinkId = String(fields.linkId || "").trim();
+              let removedCount = 0;
+              if (directLinkId && isUuid(directLinkId)) {
+                await this.removeBugLink(actorId, String(bug.id), directLinkId);
+                removedCount = 1;
+              } else {
+                const blRes = await this.db.query<{ id: string }>(
+                  `SELECT id FROM bug_links
+                   WHERE bug_id = $1 AND deleted_at IS NULL
+                     AND (
+                       ($2::uuid[] IS NOT NULL AND testcase_id = ANY($2::uuid[]))
+                       OR ($3::uuid IS NOT NULL AND cycle_id = $3::uuid)
+                     )`,
+                  [bug.id, linkTcIds.length ? linkTcIds : null, resolvedCycleId]
+                );
+                for (const row of blRes.rows) {
+                  await this.removeBugLink(actorId, String(bug.id), String(row.id));
+                  removedCount += 1;
+                }
+              }
+              activity.push({
+                actor: "agent",
+                title: "Unlinked bug items",
+                detail: `${bug.external_id || bug.title}: ${removedCount} link(s) removed`,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "bug",
+                  entityId: String(bug.id),
+                  key: String(bug.external_id || ""),
+                  name: String(bug.title || ""),
+                  priority: String(bug.priority || ""),
+                  status: String(bug.status || ""),
+                  action: "updated"
+                }
+              });
+              await this.logProjectActivity(projectId, actorId, "zyra_bug_unlinked", "bug", String(bug.id), String(bug.title), { source: "zyra_chat", removedCount, reason: op.reason || null });
+            }
+          }
+        } else if (op.type === "add_bug_comment") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const targetBugId = String(op.bugId || fields.bugId || "").trim();
+          const targetBugExt = String(op.bugExternalId || fields.bugExternalId || "").trim();
+          const targetBugTitle = String(op.bugTitle || fields.bugTitle || "").trim();
+          const commentBody = String(fields.body || fields.comment || op.reason || "").trim();
+          const targetRes = targetBugId && isUuid(targetBugId)
+            ? await this.db.query("SELECT id, external_id, title, status, priority FROM bugs WHERE project_id = $1 AND id = $2 AND deleted_at IS NULL LIMIT 1", [projectId, targetBugId])
+            : targetBugExt
+              ? await this.db.query("SELECT id, external_id, title, status, priority FROM bugs WHERE project_id = $1 AND LOWER(external_id) = LOWER($2) AND deleted_at IS NULL LIMIT 1", [projectId, targetBugExt])
+              : targetBugTitle
+                ? await this.db.query("SELECT id, external_id, title, status, priority FROM bugs WHERE project_id = $1 AND title ILIKE $2 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1", [projectId, `%${targetBugTitle}%`])
+                : { rows: [] as Body[] };
+          const bug = targetRes.rows[0];
+          if (!bug) {
+            activity.push({ actor: "agent", title: "Bug not found", detail: targetBugExt || targetBugTitle || targetBugId || "Unknown bug", createdAt: new Date().toISOString() });
+          } else if (!commentBody) {
+            activity.push({ actor: "agent", title: "Comment body is required", detail: `${bug.external_id || bug.title}`, createdAt: new Date().toISOString() });
+          } else {
+            await this.createBugComment(projectId, actorId, String(bug.id), {
+              body: commentBody,
+              ...(fields.parentCommentId ? { parentCommentId: String(fields.parentCommentId) } : {})
+            });
+            activity.push({
+              actor: "agent",
+              title: "Added bug comment",
+              detail: `${bug.external_id || bug.title}: ${commentBody.slice(0, 120)}`,
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "bug",
+                entityId: String(bug.id),
+                key: String(bug.external_id || ""),
+                name: String(bug.title || ""),
+                priority: String(bug.priority || ""),
+                status: String(bug.status || ""),
+                action: "commented"
+              }
+            });
+            await this.logProjectActivity(projectId, actorId, "zyra_bug_commented", "bug", String(bug.id), String(bug.title), { source: "zyra_chat", reason: op.reason || null });
+          }
+        } else if (op.type === "bulk_update_bugs") {
+          const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+          const rawIds = [
+            ...(op.bugId ? [op.bugId] : []),
+            ...(Array.isArray(fields.bugIds) ? fields.bugIds : [])
+          ].map((v) => String(v || "").trim()).filter((v) => isUuid(v));
+          const rawExtIds = [
+            ...(op.bugExternalId ? [op.bugExternalId] : []),
+            ...(Array.isArray(fields.bugExternalIds) ? fields.bugExternalIds : []),
+            ...(Array.isArray(fields.externalIds) ? fields.externalIds : []),
+            ...(Array.isArray(op.externalIds) ? op.externalIds : [])
+          ].map((v) => String(v || "").trim().toLowerCase()).filter(Boolean);
+          const fromStatus = String(fields.fromStatus || "").trim();
+          const bugsRes = rawIds.length || rawExtIds.length
+            ? await this.db.query(
+                `SELECT id, external_id, title, status, priority FROM bugs
+                 WHERE project_id = $1 AND deleted_at IS NULL
+                   AND (
+                     ($2::uuid[] IS NOT NULL AND id = ANY($2::uuid[]))
+                     OR ($3::text[] IS NOT NULL AND LOWER(external_id) = ANY($3::text[]))
+                   )`,
+                [projectId, rawIds.length ? rawIds : null, rawExtIds.length ? rawExtIds : null]
+              )
+            : fromStatus
+              ? await this.db.query(
+                  "SELECT id, external_id, title, status, priority FROM bugs WHERE project_id = $1 AND deleted_at IS NULL AND LOWER(status) = LOWER($2)",
+                  [projectId, fromStatus]
+                )
+              : { rows: [] as Body[] };
+          if (!bugsRes.rows.length) {
+            activity.push({ actor: "agent", title: "No matching bugs found", detail: "Provide bugIds, bugExternalIds, or fromStatus.", createdAt: new Date().toISOString() });
+          } else {
+            const updatePayload: Body = {};
+            if (fields.status !== undefined) updatePayload.status = fields.status;
+            if (fields.severity !== undefined) updatePayload.severity = fields.severity;
+            if (fields.priority !== undefined) updatePayload.priority = fields.priority;
+            if (fields.dueDate !== undefined) updatePayload.dueDate = fields.dueDate;
+            const rawAssigneeRef = String(fields.assigneeEmail || fields.assigneeName || fields.assignee || "").trim();
+            if (fields.assigneeId === null || fields.assigneeName === null || fields.assigneeEmail === null || fields.assignee === null) {
+              updatePayload.assigneeId = null;
+            } else if (fields.assigneeId) {
+              updatePayload.assigneeId = fields.assigneeId;
+            } else if (rawAssigneeRef) {
+              const m = await this.db.query<{ id: string }>(
+                `SELECT u.id FROM project_members pm JOIN users u ON u.id = pm.user_id
+                 WHERE pm.project_id = $1 AND (LOWER(u.email) = LOWER($2) OR LOWER(COALESCE(u.name, '')) = LOWER($2) OR u.name ILIKE $3 OR u.email ILIKE $3)
+                 LIMIT 1`,
+                [projectId, rawAssigneeRef, `%${rawAssigneeRef}%`]
+              );
+              if (m.rows[0]) updatePayload.assigneeId = m.rows[0].id;
+            }
+            for (const bug of bugsRes.rows) {
+              await this.updateBug(actorId, String(bug.id), updatePayload);
+              activity.push({
+                actor: "agent",
+                title: "Updated bug",
+                detail: `${bug.external_id || ""} ${bug.title}`.trim(),
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "bug",
+                  entityId: String(bug.id),
+                  key: String(bug.external_id || ""),
+                  name: String(bug.title || ""),
+                  priority: String(updatePayload.priority ?? bug.priority ?? ""),
+                  status: String(updatePayload.status ?? bug.status ?? "Open"),
+                  action: "updated"
+                }
+              });
+            }
+            await this.logProjectActivity(projectId, actorId, "zyra_bugs_bulk_updated", "bug", null, `${bugsRes.rows.length} bug(s)`, { source: "zyra_chat", count: bugsRes.rows.length, reason: op.reason || null });
           }
         } else if (op.type === "generate_script" || op.type === "run_script") {
           const rawIds = [
@@ -5506,9 +8262,40 @@ export class LegacyService implements OnModuleInit {
               }
             }
           }
-        } else if (op.type === "create_performance_test" || op.type === "run_performance_test" || op.type === "analyze_performance_test") {
+        } else if (
+          op.type === "create_performance_test" ||
+          op.type === "update_performance_test" ||
+          op.type === "delete_performance_test" ||
+          op.type === "run_performance_test" ||
+          op.type === "cancel_performance_run" ||
+          op.type === "analyze_performance_test" ||
+          op.type === "set_performance_baseline" ||
+          op.type === "compare_performance_runs" ||
+          op.type === "get_performance_report"
+        ) {
           if (!this.performanceTests) {
             activity.push({ actor: "agent", title: "Performance test service unavailable", detail: "PerformanceTestsService is not available.", createdAt: new Date().toISOString() });
+          } else if (op.type === "get_performance_report") {
+            const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+            const rawRange = String(fields.range || "30d").toLowerCase();
+            const range = (rawRange === "7d" || rawRange === "all" ? rawRange : "30d") as "7d" | "30d" | "all";
+            const report = await this.performanceTests.getProjectReport(userId, projectId, range);
+            const k = report.kpis;
+            const errPct = k.avgErrorRate !== null ? `${(k.avgErrorRate * 100).toFixed(2)}%` : "—";
+            const slowest = report.slowestEndpoints[0];
+            const slowestStr = slowest ? ` · Slowest: ${slowest.method} ${slowest.url} (p95 ${slowest.p95Ms}ms)` : "";
+            activity.push({
+              actor: "agent",
+              title: `Performance report (${range})`,
+              detail: `${k.totalScenarios} scenario(s) · ${k.totalRuns} run(s) · Pass rate: ${k.passRatePct !== null ? `${k.passRatePct}%` : "—"} · Avg p95: ${k.avgP95Ms ?? "—"}ms · Avg RPS: ${k.avgRps ?? "—"} · Avg error: ${errPct}${slowestStr}`,
+              createdAt: new Date().toISOString(),
+              meta: {
+                entityType: "performance_report",
+                name: `Performance Report (${range})`,
+                status: k.passRatePct !== null ? `${k.passRatePct}% pass` : "No runs",
+                action: "reported"
+              }
+            });
           } else if (op.type === "create_performance_test") {
             const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
             const targetUrl = String(op.targetUrl || fields.targetUrl || "").trim();
@@ -5538,29 +8325,189 @@ export class LegacyService implements OnModuleInit {
               activity.push({
                 actor: "agent",
                 title: "Created k6 performance test",
-                detail: `${created.test.name} (${created.test.id}) — ${targetUrl}`,
-                createdAt: new Date().toISOString()
+                detail: `${created.test.name} (${created.test.id}) · ${targetUrl} · ${created.test.builderConfig?.vus ?? 10} VUs · ${created.test.builderConfig?.durationSec ?? 30}s`,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "performance_test",
+                  entityId: created.test.id,
+                  name: created.test.name,
+                  status: "Created",
+                  action: "created"
+                }
               });
               await this.logProjectActivity(projectId, actorId, "zyra_performance_created", "performance_test", created.test.id, created.test.name, { source: "zyra_chat" });
             }
           } else {
+            const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
             const { list } = await this.performanceTests.listTests(userId, projectId);
-            const targetId = op.performanceTestId?.trim();
-            const targetName = op.performanceTestName?.trim().toLowerCase();
+            const targetId = String(op.performanceTestId || fields.performanceTestId || fields.testId || fields.id || "").trim();
+            const targetName = String(op.performanceTestName || fields.currentName || (op.type === "update_performance_test" ? "" : fields.name) || "").trim().toLowerCase();
+            const fallbackName = String(fields.name || "").trim().toLowerCase();
             const matched =
               (targetId && list.find((t) => t.id === targetId)) ||
-              (targetName && list.find((t) => t.name.toLowerCase().includes(targetName))) ||
-              list[0];
+              (targetName && (list.find((t) => t.name.toLowerCase() === targetName) || list.find((t) => t.name.toLowerCase().includes(targetName)))) ||
+              (!targetId && !targetName && fallbackName && (list.find((t) => t.name.toLowerCase() === fallbackName) || list.find((t) => t.name.toLowerCase().includes(fallbackName)))) ||
+              (!targetId && !targetName && !fallbackName && list.length === 1 ? list[0] : undefined);
             if (!matched) {
-              activity.push({ actor: "agent", title: "No performance test found", detail: "Create a k6 performance test first or specify its exact name/ID.", createdAt: new Date().toISOString() });
+              const label = targetName || fallbackName || targetId;
+              activity.push({
+                actor: "agent",
+                title: label ? `Performance test not found: ${label}` : "Performance test required",
+                detail: list.length
+                  ? `Specify an existing test name/ID. Available: ${list.slice(0, 5).map((t) => t.name).join(", ")}.`
+                  : "Create a k6 performance test first.",
+                createdAt: new Date().toISOString()
+              });
+            } else if (op.type === "update_performance_test") {
+              const existingCfg = matched.builderConfig;
+              const nextBuilderCfg = matched.mode === "builder" && existingCfg
+                ? {
+                  ...existingCfg,
+                  ...(op.targetUrl || fields.targetUrl ? { targetUrl: String(op.targetUrl || fields.targetUrl).trim() } : {}),
+                  ...(fields.method ? { method: String(fields.method).toUpperCase() as "GET" | "POST" | "PUT" | "PATCH" | "DELETE" } : {}),
+                  ...(fields.loadProfile ? { loadProfile: fields.loadProfile as "fixed" | "ramping" | "constant-arrival-rate" } : {}),
+                  ...(fields.vus !== undefined ? { vus: Number(fields.vus) } : {}),
+                  ...(fields.durationSec !== undefined ? { durationSec: Number(fields.durationSec) } : {}),
+                  ...(fields.targetRps !== undefined ? { targetRps: fields.targetRps === null ? null : Number(fields.targetRps) } : {}),
+                  ...(fields.p95ThresholdMs !== undefined ? { p95ThresholdMs: Number(fields.p95ThresholdMs) } : {}),
+                  ...(fields.errorRateThresholdPct !== undefined ? { errorRateThresholdPct: Number(fields.errorRateThresholdPct) } : {}),
+                  ...(fields.abortOnFail !== undefined ? { abortOnFail: Boolean(fields.abortOnFail) } : {}),
+                  ...(fields.customMetrics !== undefined ? { customMetrics: Boolean(fields.customMetrics) } : {}),
+                  ...(fields.headers && typeof fields.headers === "object" ? { headers: fields.headers as Record<string, string> } : {}),
+                  ...(fields.body !== undefined ? { body: typeof fields.body === "string" ? fields.body : null } : {})
+                }
+                : undefined;
+              const updated = await this.performanceTests.updateTest(userId, projectId, matched.id, {
+                ...(fields.name && String(fields.name).trim() ? { name: String(fields.name).trim().slice(0, 140) } : {}),
+                ...(fields.description !== undefined ? { description: String(fields.description || "").trim() || null } : {}),
+                ...(nextBuilderCfg ? { builderConfig: nextBuilderCfg } : {})
+              });
+              const cfgSummary = updated.test.builderConfig
+                ? ` · ${updated.test.builderConfig.vus} VUs · ${updated.test.builderConfig.durationSec}s · p95<=${updated.test.builderConfig.p95ThresholdMs}ms`
+                : "";
+              activity.push({
+                actor: "agent",
+                title: "Updated k6 performance test",
+                detail: `${updated.test.name} (${updated.test.id})${cfgSummary}`,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "performance_test",
+                  entityId: updated.test.id,
+                  name: updated.test.name,
+                  status: "Updated",
+                  action: "updated"
+                }
+              });
+              await this.logProjectActivity(projectId, actorId, "zyra_performance_updated", "performance_test", updated.test.id, updated.test.name, { source: "zyra_chat" });
+            } else if (op.type === "delete_performance_test") {
+              await this.performanceTests.deleteTest(userId, projectId, matched.id);
+              activity.push({
+                actor: "agent",
+                title: "Deleted k6 performance test",
+                detail: `${matched.name} (${matched.id})`,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "performance_test",
+                  entityId: matched.id,
+                  name: matched.name,
+                  status: "Deleted",
+                  action: "deleted"
+                }
+              });
+              await this.logProjectActivity(projectId, actorId, "zyra_performance_deleted", "performance_test", matched.id, matched.name, { source: "zyra_chat" });
             } else if (op.type === "run_performance_test") {
               const { run } = await this.performanceTests.triggerRun(userId, projectId, matched.id);
               activity.push({
                 actor: "agent",
                 title: "Queued k6 performance run",
-                detail: `${matched.name} — Run ${run.id} (${run.vus ?? 10} VUs, ${run.durationSec ?? 30}s)`,
-                createdAt: new Date().toISOString()
+                detail: `${matched.name} · Run ${run.id} (${run.vus ?? 10} VUs, ${run.durationSec ?? 30}s)`,
+                createdAt: new Date().toISOString(),
+                meta: {
+                  entityType: "performance_test",
+                  entityId: matched.id,
+                  name: matched.name,
+                  status: run.status,
+                  action: "run_queued"
+                }
               });
+              await this.logProjectActivity(projectId, actorId, "zyra_performance_run_queued", "performance_test", matched.id, matched.name, { source: "zyra_chat", runId: run.id });
+            } else if (op.type === "cancel_performance_run") {
+              let runIdToCancel = String(fields.runId || op.runId || "").trim();
+              if (!runIdToCancel) {
+                const detail = await this.performanceTests.getTest(userId, projectId, matched.id);
+                const active = detail.runs.find((r) => r.status === "queued" || r.status === "running");
+                runIdToCancel = active?.id || "";
+              }
+              if (!runIdToCancel) {
+                activity.push({ actor: "agent", title: `No active run for ${matched.name}`, detail: "There is no queued or running k6 run to cancel.", createdAt: new Date().toISOString() });
+              } else {
+                const { run } = await this.performanceTests.cancelRun(userId, projectId, matched.id, runIdToCancel);
+                activity.push({
+                  actor: "agent",
+                  title: "Cancelled k6 performance run",
+                  detail: `${matched.name} · Run ${run.id} (${run.status})`,
+                  createdAt: new Date().toISOString(),
+                  meta: {
+                    entityType: "performance_test",
+                    entityId: matched.id,
+                    name: matched.name,
+                    status: run.status,
+                    action: "cancelled"
+                  }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_performance_run_cancelled", "performance_test", matched.id, matched.name, { source: "zyra_chat", runId: run.id });
+              }
+            } else if (op.type === "set_performance_baseline") {
+              let runIdForBaseline = String(fields.runId || op.runId || "").trim();
+              if (!runIdForBaseline) {
+                const detail = await this.performanceTests.getTest(userId, projectId, matched.id);
+                const passed = detail.runs.find((r) => r.status === "passed");
+                runIdForBaseline = passed?.id || detail.runs[0]?.id || "";
+              }
+              if (!runIdForBaseline) {
+                activity.push({ actor: "agent", title: `No runs yet for ${matched.name}`, detail: "Run the k6 performance test first before setting a baseline.", createdAt: new Date().toISOString() });
+              } else {
+                const { run } = await this.performanceTests.setBaselineRun(userId, projectId, matched.id, runIdForBaseline);
+                activity.push({
+                  actor: "agent",
+                  title: "Set performance baseline run",
+                  detail: `${matched.name} · Baseline run ${run.id} (p95: ${run.p95Ms ?? "—"}ms, RPS: ${run.rps ?? "—"})`,
+                  createdAt: new Date().toISOString(),
+                  meta: {
+                    entityType: "performance_test",
+                    entityId: matched.id,
+                    name: matched.name,
+                    status: "Baseline set",
+                    action: "baseline_set"
+                  }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_performance_baseline_set", "performance_test", matched.id, matched.name, { source: "zyra_chat", runId: run.id });
+              }
+            } else if (op.type === "compare_performance_runs") {
+              let runIdToCompare = String(fields.runId || op.runId || "").trim();
+              const baselineRunId = String(fields.baselineRunId || "").trim() || undefined;
+              if (!runIdToCompare) {
+                const detail = await this.performanceTests.getTest(userId, projectId, matched.id);
+                runIdToCompare = detail.runs[0]?.id || "";
+              }
+              if (!runIdToCompare) {
+                activity.push({ actor: "agent", title: `No runs yet for ${matched.name}`, detail: "Run the k6 performance test first before comparing.", createdAt: new Date().toISOString() });
+              } else {
+                const cmp = await this.performanceTests.compareRuns(userId, projectId, matched.id, runIdToCompare, baselineRunId);
+                activity.push({
+                  actor: "agent",
+                  title: `k6 Run Comparison: ${matched.name}`,
+                  detail: `${cmp.summary} · Regression: ${cmp.regressionDetected ? "YES" : "No"} (run ${cmp.runId} vs baseline ${cmp.baselineRunId})`,
+                  createdAt: new Date().toISOString(),
+                  meta: {
+                    entityType: "performance_test",
+                    entityId: matched.id,
+                    name: matched.name,
+                    status: cmp.regressionDetected ? "Regression" : "No regression",
+                    action: "compared"
+                  }
+                });
+              }
             } else {
               const latest = matched.latestRun;
               if (!latest) {
@@ -5571,8 +8518,480 @@ export class LegacyService implements OnModuleInit {
                   actor: "agent",
                   title: `k6 Run Summary: ${matched.name} (${latest.status})`,
                   detail: `RPS: ${latest.rps ?? "—"} · p95: ${latest.p95Ms ?? "—"}ms · Avg: ${latest.avgMs ?? "—"}ms · Error: ${errPct} · Thresholds: ${latest.thresholdsPassed === null ? "—" : latest.thresholdsPassed ? "Passed" : "Failed"}`,
-                  createdAt: new Date().toISOString()
+                  createdAt: new Date().toISOString(),
+                  meta: {
+                    entityType: "performance_test",
+                    entityId: matched.id,
+                    name: matched.name,
+                    status: latest.status,
+                    action: "analyzed"
+                  }
                 });
+              }
+            }
+          }
+        } else if (
+          op.type === "create_data_validation_suite" ||
+          op.type === "update_data_validation_suite" ||
+          op.type === "delete_data_validation_suite" ||
+          op.type === "get_data_validation_report" ||
+          op.type === "triage_data_validation_item" ||
+          op.type === "create_bug_from_validation_diff"
+        ) {
+          if (!this.dataValidation) {
+            activity.push({ actor: "agent", title: "Data Validation service unavailable", detail: "DataValidationService is not available.", createdAt: new Date().toISOString() });
+          } else {
+            const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+            const resolveDvSuite = async (nameOverride?: string) => {
+              const { list: suites } = await this.dataValidation!.listSuites(userId, projectId);
+              const targetId = String(op.suiteId || fields.suiteId || fields.id || "").trim();
+              const targetName = String(nameOverride ?? op.suiteName ?? fields.suiteName ?? fields.currentName ?? (op.type === "update_data_validation_suite" ? "" : fields.name) ?? "").trim().toLowerCase();
+              const fallbackName = String(fields.name || "").trim().toLowerCase();
+              const matched =
+                (targetId && suites.find((s) => s.id === targetId)) ||
+                (targetName && (suites.find((s) => s.name.toLowerCase() === targetName) || suites.find((s) => s.name.toLowerCase().includes(targetName)))) ||
+                (!targetId && !targetName && fallbackName && (suites.find((s) => s.name.toLowerCase() === fallbackName) || suites.find((s) => s.name.toLowerCase().includes(fallbackName)))) ||
+                (!targetId && !targetName && !fallbackName && suites.length === 1 ? suites[0] : undefined);
+              return { matched, suites };
+            };
+            const resolveDvRunId = async (suiteId?: string) => {
+              const explicitRunId = String(fields.runId || op.runId || "").trim();
+              if (explicitRunId) return explicitRunId;
+              if (!suiteId) return "";
+              const { list: runs } = await this.dataValidation!.listSuiteRuns(userId, projectId, suiteId, 1);
+              return runs[0]?.id || "";
+            };
+
+            if (op.type === "create_data_validation_suite") {
+              const name = String(op.suiteName || fields.name || "").trim().slice(0, 255);
+              if (!name) {
+                activity.push({ actor: "agent", title: "Suite name required", detail: "Provide a name to create a Data Validation suite.", createdAt: new Date().toISOString() });
+              } else {
+                const dataMode = fields.dataMode === "kpi" ? "kpi" : "table";
+                const cfg = (fields.config && typeof fields.config === "object" ? fields.config : undefined) as Body | undefined;
+                const { suite } = await this.dataValidation.createSuite(userId, projectId, {
+                  name,
+                  description: typeof fields.description === "string" ? fields.description : null,
+                  dataMode,
+                  config: cfg
+                });
+                activity.push({
+                  actor: "agent",
+                  title: "Created Data Validation suite",
+                  detail: `${suite.name} (${suite.dataMode})`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "data_validation", entityId: suite.id, name: suite.name, status: "Created", action: "created" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_data_validation_suite_created", "data_validation_suite", suite.id, suite.name, { source: "zyra_chat" });
+              }
+            } else if (op.type === "update_data_validation_suite") {
+              const { matched } = await resolveDvSuite(String(op.suiteName || fields.suiteName || fields.currentName || ""));
+              if (!matched) {
+                activity.push({ actor: "agent", title: "Data Validation suite not found", detail: "Specify which Data Validation suite to update (by name or ID).", createdAt: new Date().toISOString() });
+              } else {
+                const incomingCfg = (fields.config && typeof fields.config === "object" ? fields.config : null) as Body | null;
+                const mergedConfig = incomingCfg
+                  ? {
+                      ...matched.config,
+                      ...incomingCfg,
+                      ...(incomingCfg.normalization && typeof incomingCfg.normalization === "object"
+                        ? { normalization: { ...matched.config.normalization, ...(incomingCfg.normalization as Body) } }
+                        : {}),
+                      ...(incomingCfg.tolerance && typeof incomingCfg.tolerance === "object"
+                        ? { tolerance: { ...matched.config.tolerance, ...(incomingCfg.tolerance as Body) } }
+                        : {})
+                    }
+                  : undefined;
+                const { suite } = await this.dataValidation.updateSuite(userId, projectId, matched.id, {
+                  ...(fields.name !== undefined ? { name: String(fields.name) } : {}),
+                  ...(fields.description !== undefined ? { description: fields.description === null ? null : String(fields.description) } : {}),
+                  ...(mergedConfig ? { config: mergedConfig } : {})
+                });
+                activity.push({
+                  actor: "agent",
+                  title: "Updated Data Validation suite",
+                  detail: `${suite.name} (${suite.dataMode}) · tolerance: ${suite.config.tolerance.type}(${suite.config.tolerance.value})`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "data_validation", entityId: suite.id, name: suite.name, status: "Updated", action: "updated" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_data_validation_suite_updated", "data_validation_suite", suite.id, suite.name, { source: "zyra_chat" });
+              }
+            } else if (op.type === "delete_data_validation_suite") {
+              const { matched } = await resolveDvSuite();
+              if (!matched) {
+                activity.push({ actor: "agent", title: "Data Validation suite not found", detail: "Specify which Data Validation suite to delete (by name or ID).", createdAt: new Date().toISOString() });
+              } else {
+                await this.dataValidation.deleteSuite(userId, projectId, matched.id);
+                activity.push({
+                  actor: "agent",
+                  title: "Deleted Data Validation suite",
+                  detail: `${matched.name} (${matched.id})`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "data_validation", entityId: matched.id, name: matched.name, status: "Deleted", action: "deleted" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_data_validation_suite_deleted", "data_validation_suite", matched.id, matched.name, { source: "zyra_chat" });
+              }
+            } else if (op.type === "get_data_validation_report") {
+              const { matched, suites } = await resolveDvSuite();
+              if (!matched) {
+                const overview = suites.slice(0, 10).map((s) => {
+                  const lr = s.latestRun;
+                  return lr?.summary
+                    ? `${s.name} (${lr.status}, match ${lr.summary.matchRate}%, mismatch ${lr.summary.mismatchCount}, missing ${lr.summary.missingInUiCount}, extra ${lr.summary.extraInUiCount})`
+                    : `${s.name} (no runs yet)`;
+                }).join(" | ");
+                activity.push({
+                  actor: "agent",
+                  title: `Data Validation overview (${suites.length} suite(s))`,
+                  detail: overview || "No Data Validation suites created yet.",
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "data_validation", name: "Data Validation Overview", status: `${suites.length} suite(s)`, action: "reported" }
+                });
+              } else {
+                const runId = await resolveDvRunId(matched.id);
+                if (!runId) {
+                  activity.push({
+                    actor: "agent",
+                    title: `No runs yet for ${matched.name}`,
+                    detail: "Upload UI and Reference sources in the Data Validation UI to execute the first run.",
+                    createdAt: new Date().toISOString(),
+                    meta: { entityType: "data_validation", entityId: matched.id, name: matched.name, status: "No runs", action: "reported" }
+                  });
+                } else {
+                  const { run } = await this.dataValidation.getRun(userId, projectId, runId);
+                  const statusFilter = typeof fields.status === "string" ? fields.status : undefined;
+                  const searchFilter = typeof fields.search === "string" ? fields.search : undefined;
+                  const limit = Math.min(Math.max(Number(fields.limit) || 10, 1), 25);
+                  const { items } = await this.dataValidation.listRunItems({
+                    userId,
+                    projectId,
+                    runId,
+                    status: statusFilter,
+                    search: searchFilter,
+                    limit
+                  });
+                  const previewItems = (statusFilter ? items : items.filter((i) => i.status !== "matched")).slice(0, 10);
+                  const previewText = previewItems.length
+                    ? ` · Items: ${previewItems.map((i) => `${i.rowKey} [${i.status}/${i.triageStatus}]`).join(", ")}`
+                    : "";
+                  activity.push({
+                    actor: "agent",
+                    title: `Validation Report: ${matched.name} (${run.status})`,
+                    detail: `Match rate: ${run.summary.matchRate}% · Matched: ${run.summary.matchedCount} · Mismatch: ${run.summary.mismatchCount} · Missing in UI: ${run.summary.missingInUiCount} · Extra in UI: ${run.summary.extraInUiCount}${previewText}`,
+                    createdAt: new Date().toISOString(),
+                    meta: { entityType: "data_validation", entityId: matched.id, name: matched.name, status: `${run.summary.matchRate}% match`, action: "reported" }
+                  });
+                }
+              }
+            } else if (op.type === "triage_data_validation_item") {
+              const { matched } = await resolveDvSuite();
+              const runId = await resolveDvRunId(matched?.id);
+              const triageStatus = String(fields.triageStatus || fields.status || "").trim().toLowerCase() === "accepted" ? "accepted" : "open";
+              let itemId = String(fields.itemId || "").trim();
+              const rowKey = String(fields.rowKey || "").trim();
+              if (!itemId && runId && rowKey) {
+                const { items } = await this.dataValidation.listRunItems({ userId, projectId, runId, search: rowKey, limit: 10 });
+                const found = items.find((i) => i.rowKey.toLowerCase() === rowKey.toLowerCase()) || items[0];
+                itemId = found?.id || "";
+              }
+              if (!runId || !itemId) {
+                activity.push({ actor: "agent", title: "Validation diff item not found", detail: "Specify the validation suite/runId and diff itemId or rowKey to triage.", createdAt: new Date().toISOString() });
+              } else {
+                const { item } = await this.dataValidation.updateItemTriage({ userId, projectId, runId, itemId, triageStatus });
+                activity.push({
+                  actor: "agent",
+                  title: "Updated diff item triage",
+                  detail: `"${item.rowKey}" marked as ${item.triageStatus}`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "data_validation", entityId: matched?.id, name: item.rowKey, status: item.triageStatus, action: "updated" }
+                });
+              }
+            } else if (op.type === "create_bug_from_validation_diff") {
+              const { matched } = await resolveDvSuite();
+              const runId = await resolveDvRunId(matched?.id);
+              let itemId = String(fields.itemId || "").trim();
+              const rowKey = String(fields.rowKey || "").trim();
+              if (!itemId && runId && rowKey) {
+                const { items } = await this.dataValidation.listRunItems({ userId, projectId, runId, search: rowKey, limit: 10 });
+                const found = items.find((i) => i.rowKey.toLowerCase() === rowKey.toLowerCase()) || items[0];
+                itemId = found?.id || "";
+              }
+              if (!runId || !itemId) {
+                activity.push({ actor: "agent", title: "Validation diff item not found", detail: "Specify the validation suite/runId and diff itemId or rowKey to create a bug.", createdAt: new Date().toISOString() });
+              } else {
+                const { item, bug } = await this.dataValidation.createBugFromDiffItem({
+                  userId,
+                  projectId,
+                  runId,
+                  itemId,
+                  title: typeof fields.title === "string" ? fields.title : undefined,
+                  severity: typeof fields.severity === "string" ? fields.severity : undefined,
+                  priority: typeof fields.priority === "string" ? fields.priority : undefined,
+                  notes: typeof fields.notes === "string" ? fields.notes : undefined
+                });
+                activity.push({
+                  actor: "agent",
+                  title: "Created bug from validation diff",
+                  detail: `${bug.externalId || bug.id} for "${item.rowKey}" (${item.status})`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "bug", entityId: bug.id, key: bug.externalId || undefined, name: item.rowKey, status: "Open", action: "created" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_data_validation_bug_created", "bug", bug.id, item.rowKey, { source: "zyra_chat", runId, diffItemId: item.id });
+              }
+            }
+          }
+        } else if (
+          op.type === "create_ai_eval_target" ||
+          op.type === "update_ai_eval_target" ||
+          op.type === "delete_ai_eval_target" ||
+          op.type === "create_ai_eval_dataset" ||
+          op.type === "update_ai_eval_dataset" ||
+          op.type === "delete_ai_eval_dataset" ||
+          op.type === "trigger_ai_eval_run" ||
+          op.type === "get_ai_eval_report" ||
+          op.type === "submit_ai_eval_review"
+        ) {
+          if (!this.projectAiEval) {
+            activity.push({ actor: "agent", title: "AI Evaluation service unavailable", detail: "ProjectAiEvalService is not available.", createdAt: new Date().toISOString() });
+          } else {
+            const fields = (op.fields && typeof op.fields === "object" ? op.fields : {}) as Body;
+            const resolveEvalTarget = async (nameOverride?: string) => {
+              const targets = await this.projectAiEval!.listTargets(userId, projectId);
+              const targetId = String(fields.targetId || "").trim();
+              const targetName = String(nameOverride ?? fields.targetName ?? fields.currentName ?? (op.type === "update_ai_eval_target" ? "" : fields.name) ?? "").trim().toLowerCase();
+              const fallbackName = String(fields.name || "").trim().toLowerCase();
+              const matched =
+                (targetId && targets.find((t) => t.targetId === targetId)) ||
+                (targetName && (targets.find((t) => t.name.toLowerCase() === targetName) || targets.find((t) => t.name.toLowerCase().includes(targetName)))) ||
+                (!targetId && !targetName && fallbackName && (targets.find((t) => t.name.toLowerCase() === fallbackName) || targets.find((t) => t.name.toLowerCase().includes(fallbackName)))) ||
+                (!targetId && !targetName && !fallbackName && targets.length === 1 ? targets[0] : undefined);
+              return { matched, targets };
+            };
+            const resolveEvalDataset = async (titleOverride?: string) => {
+              const datasets = await this.projectAiEval!.listDatasets(userId, projectId);
+              const datasetId = String(fields.datasetId || "").trim();
+              const title = String(titleOverride ?? fields.currentTitle ?? (op.type === "update_ai_eval_dataset" ? "" : fields.title) ?? "").trim().toLowerCase();
+              const fallbackTitle = String(fields.title || "").trim().toLowerCase();
+              const matched =
+                (datasetId && datasets.find((d) => d.datasetId.toLowerCase() === datasetId.toLowerCase())) ||
+                (title && (datasets.find((d) => d.title.toLowerCase() === title) || datasets.find((d) => d.title.toLowerCase().includes(title)))) ||
+                (!datasetId && !title && fallbackTitle && (datasets.find((d) => d.title.toLowerCase() === fallbackTitle) || datasets.find((d) => d.title.toLowerCase().includes(fallbackTitle)))) ||
+                (!datasetId && !title && !fallbackTitle && datasets.length === 1 ? datasets[0] : undefined);
+              return { matched, datasets };
+            };
+
+            if (op.type === "create_ai_eval_target") {
+              const name = String(fields.name || "").trim();
+              const endpointUrl = String(fields.endpointUrl || "").trim();
+              if (!name || !endpointUrl) {
+                activity.push({ actor: "agent", title: "Target name and endpointUrl required", detail: "Provide both name and endpointUrl to register an AI eval target.", createdAt: new Date().toISOString() });
+              } else {
+                const target = await this.projectAiEval.createTarget(userId, projectId, {
+                  name,
+                  endpointUrl,
+                  headers: fields.headers && typeof fields.headers === "object" ? fields.headers as Record<string, string> : undefined,
+                  requestBodyTemplate: typeof fields.requestBodyTemplate === "string" ? fields.requestBodyTemplate : undefined,
+                  responseTextPath: typeof fields.responseTextPath === "string" ? fields.responseTextPath : undefined
+                });
+                activity.push({
+                  actor: "agent",
+                  title: "Created AI eval target",
+                  detail: `${target.name} (${target.endpointUrl})`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", entityId: target.targetId, name: target.name, status: "Created", action: "created" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_ai_eval_target_created", "ai_eval", target.targetId, target.name, { source: "zyra_chat" });
+              }
+            } else if (op.type === "update_ai_eval_target") {
+              const { matched } = await resolveEvalTarget(String(fields.targetName || fields.currentName || ""));
+              if (!matched) {
+                activity.push({ actor: "agent", title: "AI eval target not found", detail: "Specify which AI eval target to update (by name or ID).", createdAt: new Date().toISOString() });
+              } else {
+                const updated = await this.projectAiEval.updateTarget(userId, projectId, matched.targetId, {
+                  ...(fields.name !== undefined ? { name: String(fields.name) } : {}),
+                  ...(fields.endpointUrl !== undefined ? { endpointUrl: String(fields.endpointUrl) } : {}),
+                  ...(fields.headers && typeof fields.headers === "object" ? { headers: fields.headers as Record<string, string> } : {}),
+                  ...(fields.requestBodyTemplate !== undefined ? { requestBodyTemplate: String(fields.requestBodyTemplate) } : {}),
+                  ...(fields.responseTextPath !== undefined ? { responseTextPath: String(fields.responseTextPath) } : {})
+                });
+                activity.push({
+                  actor: "agent",
+                  title: "Updated AI eval target",
+                  detail: `${updated.name} (${updated.endpointUrl})`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", entityId: updated.targetId, name: updated.name, status: "Updated", action: "updated" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_ai_eval_target_updated", "ai_eval", updated.targetId, updated.name, { source: "zyra_chat" });
+              }
+            } else if (op.type === "delete_ai_eval_target") {
+              const { matched } = await resolveEvalTarget();
+              if (!matched) {
+                activity.push({ actor: "agent", title: "AI eval target not found", detail: "Specify which AI eval target to delete (by name or ID).", createdAt: new Date().toISOString() });
+              } else {
+                await this.projectAiEval.deleteTarget(userId, projectId, matched.targetId);
+                activity.push({
+                  actor: "agent",
+                  title: "Deleted AI eval target",
+                  detail: `${matched.name} (${matched.targetId})`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", entityId: matched.targetId, name: matched.name, status: "Deleted", action: "deleted" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_ai_eval_target_deleted", "ai_eval", matched.targetId, matched.name, { source: "zyra_chat" });
+              }
+            } else if (op.type === "create_ai_eval_dataset") {
+              const title = String(fields.title || "").trim();
+              const prompt = String(fields.prompt || "").trim();
+              const expectedBehavior = String(fields.expectedBehavior || "").trim();
+              if (!title || !prompt || !expectedBehavior) {
+                activity.push({ actor: "agent", title: "Dataset fields required", detail: "Provide title, prompt, and expectedBehavior to create an AI eval dataset item.", createdAt: new Date().toISOString() });
+              } else {
+                const validCategories = ["normal", "complex", "incomplete", "ambiguous", "contradictory", "adversarial"];
+                const validSeverities = ["critical", "high", "medium", "low"];
+                const item = await this.projectAiEval.createDatasetItem(userId, projectId, {
+                  title,
+                  prompt,
+                  expectedBehavior,
+                  category: validCategories.includes(String(fields.category)) ? String(fields.category) as "normal" : undefined,
+                  severity: validSeverities.includes(String(fields.severity)) ? String(fields.severity) as "high" : undefined,
+                  forbiddenBehaviors: Array.isArray(fields.forbiddenBehaviors) ? fields.forbiddenBehaviors.map(String) : undefined,
+                  assertions: fields.assertions && typeof fields.assertions === "object" ? fields.assertions as Body : undefined
+                });
+                activity.push({
+                  actor: "agent",
+                  title: "Created AI eval dataset item",
+                  detail: `${item.datasetId}: ${item.title} [${item.category}/${item.severity}]`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", entityId: item.datasetId, key: item.datasetId, name: item.title, status: "Created", action: "created" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_ai_eval_dataset_created", "ai_eval", item.datasetId, item.title, { source: "zyra_chat" });
+              }
+            } else if (op.type === "update_ai_eval_dataset") {
+              const { matched } = await resolveEvalDataset(String(fields.currentTitle || ""));
+              if (!matched) {
+                activity.push({ actor: "agent", title: "AI eval dataset item not found", detail: "Specify which dataset item to update (by ID or title).", createdAt: new Date().toISOString() });
+              } else {
+                const validCategories = ["normal", "complex", "incomplete", "ambiguous", "contradictory", "adversarial"];
+                const validSeverities = ["critical", "high", "medium", "low"];
+                const updated = await this.projectAiEval.updateDatasetItem(userId, projectId, matched.datasetId, {
+                  ...(fields.title !== undefined ? { title: String(fields.title) } : {}),
+                  ...(fields.prompt !== undefined ? { prompt: String(fields.prompt) } : {}),
+                  ...(fields.expectedBehavior !== undefined ? { expectedBehavior: String(fields.expectedBehavior) } : {}),
+                  ...(validCategories.includes(String(fields.category)) ? { category: String(fields.category) as "normal" } : {}),
+                  ...(validSeverities.includes(String(fields.severity)) ? { severity: String(fields.severity) as "high" } : {}),
+                  ...(Array.isArray(fields.forbiddenBehaviors) ? { forbiddenBehaviors: fields.forbiddenBehaviors.map(String) } : {}),
+                  ...(fields.assertions && typeof fields.assertions === "object" ? { assertions: fields.assertions as Body } : {})
+                });
+                activity.push({
+                  actor: "agent",
+                  title: "Updated AI eval dataset item",
+                  detail: `${updated.datasetId}: ${updated.title} [${updated.category}/${updated.severity}]`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", entityId: updated.datasetId, key: updated.datasetId, name: updated.title, status: "Updated", action: "updated" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_ai_eval_dataset_updated", "ai_eval", updated.datasetId, updated.title, { source: "zyra_chat" });
+              }
+            } else if (op.type === "delete_ai_eval_dataset") {
+              const { matched } = await resolveEvalDataset();
+              if (!matched) {
+                activity.push({ actor: "agent", title: "AI eval dataset item not found", detail: "Specify which dataset item to delete (by ID or title).", createdAt: new Date().toISOString() });
+              } else {
+                await this.projectAiEval.deleteDatasetItem(userId, projectId, matched.datasetId);
+                activity.push({
+                  actor: "agent",
+                  title: "Deleted AI eval dataset item",
+                  detail: `${matched.datasetId}: ${matched.title}`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", entityId: matched.datasetId, key: matched.datasetId, name: matched.title, status: "Deleted", action: "deleted" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_ai_eval_dataset_deleted", "ai_eval", matched.datasetId, matched.title, { source: "zyra_chat" });
+              }
+            } else if (op.type === "trigger_ai_eval_run") {
+              const { matched } = await resolveEvalTarget();
+              if (!matched) {
+                activity.push({ actor: "agent", title: "AI eval target not found", detail: "Specify which target to run (by targetId or targetName).", createdAt: new Date().toISOString() });
+              } else {
+                const datasetItemIds = Array.isArray(fields.datasetItemIds) ? fields.datasetItemIds.map(String).filter(Boolean) : undefined;
+                const repetitions = fields.repetitions !== undefined ? Number(fields.repetitions) : 1;
+                const run = await this.projectAiEval.triggerRun(userId, projectId, {
+                  targetId: matched.targetId,
+                  datasetItemIds,
+                  repetitions
+                });
+                const passedCount = run.attempts.filter((a) => a.passed).length;
+                activity.push({
+                  actor: "agent",
+                  title: `Triggered AI eval run: ${run.targetName}`,
+                  detail: `${run.runId} · ${run.status} · Pass rate: ${run.passRatePercent ?? 0}% (${passedCount}/${run.attempts.length} attempts)`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", entityId: run.runId, key: run.runId, name: run.targetName, status: run.status, action: "ran" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_ai_eval_run_triggered", "ai_eval", run.runId, run.targetName, { source: "zyra_chat" });
+              }
+            } else if (op.type === "get_ai_eval_report") {
+              const runs = await this.projectAiEval.listRuns(userId, projectId);
+              const explicitRunId = String(fields.runId || op.runId || "").trim();
+              const run = explicitRunId ? runs.find((r) => r.runId === explicitRunId) : runs[0];
+              if (!run) {
+                const [targets, datasets] = await Promise.all([
+                  this.projectAiEval.listTargets(userId, projectId),
+                  this.projectAiEval.listDatasets(userId, projectId)
+                ]);
+                activity.push({
+                  actor: "agent",
+                  title: "AI Evaluation overview",
+                  detail: `${targets.length} target(s), ${datasets.length} dataset item(s), 0 runs yet.`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", name: "AI Evaluation Overview", status: "No runs", action: "reported" }
+                });
+              } else {
+                const passedCount = run.attempts.filter((a) => a.passed).length;
+                const failedAttempts = run.attempts.filter((a) => !a.passed).slice(0, 5);
+                const reviewScores = Object.values(run.reviews || {})
+                  .map((rv) => rv.overallScorePercent)
+                  .filter((n): n is number => typeof n === "number");
+                const avgReview = reviewScores.length
+                  ? `${Math.round(reviewScores.reduce((a, b) => a + b, 0) / reviewScores.length)}%`
+                  : "none";
+                const failedDetail = failedAttempts.length
+                  ? ` · Failed: ${failedAttempts.map((a) => `${a.datasetId}#${a.attemptNumber} (${a.errorDetail || a.forbiddenHits.join(",") || "assertion failed"})`).join(", ")}`
+                  : "";
+                activity.push({
+                  actor: "agent",
+                  title: `AI Eval Report: ${run.targetName} (${run.status})`,
+                  detail: `${run.runId} · Pass rate: ${run.passRatePercent ?? 0}% (${passedCount}/${run.attempts.length}) · Reviews: ${reviewScores.length} (avg: ${avgReview})${failedDetail}`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", entityId: run.runId, key: run.runId, name: run.targetName, status: `${run.passRatePercent ?? 0}% pass`, action: "reported" }
+                });
+              }
+            } else if (op.type === "submit_ai_eval_review") {
+              const runs = await this.projectAiEval.listRuns(userId, projectId);
+              const explicitRunId = String(fields.runId || op.runId || "").trim();
+              const run = explicitRunId ? runs.find((r) => r.runId === explicitRunId) : runs[0];
+              const { matched: dataset } = await resolveEvalDataset();
+              const rawScores = (fields.dimensionScores && typeof fields.dimensionScores === "object" ? fields.dimensionScores : null) as Body | null;
+              if (!run || !dataset || !rawScores) {
+                activity.push({ actor: "agent", title: "Review target incomplete", detail: "Provide a valid runId (or existing run), datasetId/title, and dimensionScores.", createdAt: new Date().toISOString() });
+              } else {
+                const updatedRun = await this.projectAiEval.submitItemReview(userId, projectId, run.runId, dataset.datasetId, {
+                  dimensionScores: {
+                    accuracy: Number(rawScores.accuracy ?? 0),
+                    completeness: Number(rawScores.completeness ?? 0),
+                    groundedness: Number(rawScores.groundedness ?? 0),
+                    relevance: Number(rawScores.relevance ?? 0),
+                    consistency: rawScores.consistency === null || rawScores.consistency === undefined ? null : Number(rawScores.consistency),
+                    robustness: Number(rawScores.robustness ?? 0)
+                  },
+                  notes: typeof fields.notes === "string" ? fields.notes : undefined
+                });
+                const savedReview = updatedRun.reviews[dataset.datasetId];
+                activity.push({
+                  actor: "agent",
+                  title: "Submitted AI eval review",
+                  detail: `${dataset.datasetId} in ${run.runId} · Overall: ${savedReview?.overallScorePercent ?? "—"}%`,
+                  createdAt: new Date().toISOString(),
+                  meta: { entityType: "ai_eval", entityId: run.runId, key: dataset.datasetId, name: dataset.title, status: `${savedReview?.overallScorePercent ?? "—"}%`, action: "reviewed" }
+                });
+                await this.logProjectActivity(projectId, actorId, "zyra_ai_eval_reviewed", "ai_eval", run.runId, `${dataset.datasetId} (${dataset.title})`, { source: "zyra_chat" });
               }
             }
           }
@@ -5921,7 +9340,7 @@ export class LegacyService implements OnModuleInit {
     const generationInput: ZyraGenerationInput = {
       story: params.message,
       context: [
-        "Generated from Zyra chat after reading project knowledge, Jira ticket details, Zyra memory, and existing testcase coverage.",
+        "Generated from Asisten QA chat after reading project knowledge, Jira ticket details, Asisten QA memory, and existing testcase coverage.",
         // The generator never sees the chat itself, so a confirmation ("yes, do it", "save
         // those") would otherwise arrive as a story with no content. The conversation is passed
         // whole and the model decides whether the request refers back to it.
@@ -5959,7 +9378,7 @@ export class LegacyService implements OnModuleInit {
           ...draft,
           jiraIssueKey: citedKey || params.jiraIssueKeys[0] || draft.jiraIssueKey || null
         },
-        reason: "Generated by AI from Zyra chat context."
+        reason: "Generated by AI from Asisten QA chat context."
       };
     };
     // A plan batch bigger than one chunk is written by several calls at once (generateZyraChunkedDrafts):
@@ -6167,12 +9586,12 @@ export class LegacyService implements OnModuleInit {
               type: draft.type || "Functional",
               component: componentAlreadySet ? undefined : (draft.component || null)
             },
-            reason: `Generated by AI from Zyra chat context; redirected to update — closely matches an existing test case (similarity ${updateTarget.cosineSimilarity.toFixed(2)}).`
+            reason: `Generated by AI from Asisten QA chat context; redirected to update — closely matches an existing test case (similarity ${updateTarget.cosineSimilarity.toFixed(2)}).`
           };
         }
         return createOperation(draft) as ZyraChatDecision["operations"][number];
       }),
-      testcases: finalResult.drafts.map((draft) => this.chatDraftRow(draft, "suggested", "Generated by AI from Zyra chat context.")),
+      testcases: finalResult.drafts.map((draft) => this.chatDraftRow(draft, "suggested", "Generated by AI from Asisten QA chat context.")),
       draftScenarios: finalResult.drafts.map((draft) => (typeof draft.scenario === "number" ? draft.scenario : null)),
       ...(liveStaged ? { liveStaged } : {})
     };
@@ -7767,12 +11186,13 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       ...linearIssueKeys.map((key) => ({ type: "linear", title: key, detail: derivedKeys.has(`linear:${key}`) ? derivedDetail : "Selected Linear ticket queued for Asisten QA." })),
       ...notionPageIds.map((id) => ({ type: "notion", title: notionKeys.get(id) || notionPageKey(id), detail: derivedKeys.has(`notion:${id}`) ? derivedDetail : "Selected Notion page queued for Asisten QA." }))
     ];
+    const taskType = body.taskType === "requirements" ? "requirements" : "test_cases";
     const res = await this.db.query(
       `INSERT INTO ai_generation_requests
        (project_id, requested_by, provider, model, user_story, acceptance_criteria, custom_prompt, requested_count,
         generated_count, generated_payload, agent_name, task_status, feedback, context, jira_issue_keys, linear_issue_keys,
-        token_input, token_output, token_total, source_summary, activity_log, language, notion_page_ids)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,'[]'::jsonb,$9,'todo',$10,$11,$12::jsonb,$13::jsonb,0,0,0,$14::jsonb,$15::jsonb,$16,$17::jsonb)
+        token_input, token_output, token_total, source_summary, activity_log, language, notion_page_ids, task_type, artifact_payload)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,'[]'::jsonb,$9,'todo',$10,$11,$12::jsonb,$13::jsonb,0,0,0,$14::jsonb,$15::jsonb,$16,$17::jsonb,$18,'[]'::jsonb)
        RETURNING *`,
       [
         projectId,
@@ -7793,7 +11213,8 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
         // The language the task's own text is written in (detectScriptLanguage), stored because
         // processZyraTask runs after this request has returned. No signal is English.
         detectScriptLanguage([story, acceptanceCriteria, context].join("\n")) ?? "en",
-        JSON.stringify(notionPageIds)
+        JSON.stringify(notionPageIds),
+        taskType
       ]
     );
     void this.processZyraTask(projectId, res.rows[0].id, { userId: uid, knowledgeItemIds }).catch(() => undefined);
@@ -7927,7 +11348,7 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
         actor: "agent",
         stage: "in_progress",
         title: "Picked up task",
-        detail: "Zyra moved this task from Todo to In Progress.",
+        detail: "Asisten QA moved this task from Todo to In Progress.",
         createdAt: now
       }];
       const startRes = await this.db.query(
@@ -7949,9 +11370,76 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       const linearIssueKeys = normalizeJsonArray(task.linear_issue_keys).map(String);
       const notionPageIds = normalizeJsonArray(task.notion_page_ids).map(String);
       const projectSettings = this.parseProjectSettings((await this.getProject(projectId)).settings).zyraAgent || {};
-      const testcaseRange = String((projectSettings as Body).testcaseRange || "all");
+      const testcaseRange = String((projectSettings as Body).testcaseRange || "1-10");
       const { requestedCount } = this.testcaseRangeConfig(testcaseRange);
       ({ provider, model } = LegacyService.zyraTaskProviderAndModel(task, allocation.rows[0]));
+      if (String(task.task_type || "test_cases") === "requirements") {
+        const reqSystemPrompt =
+          "You are Asisten QA. Extract or author structured manual software requirements from the input. Return ONLY a JSON array of 1-5 objects with fields: { \"title\": string, \"module\": string, \"priority\": \"Low\"|\"Medium\"|\"High\"|\"Critical\", \"status\": \"Draft\"|\"Approved\", \"description\": string }. No markdown fences, no commentary.";
+        const reqUserPrompt = [
+          `Story: ${story}`,
+          context ? `Context:\n${context.slice(0, 3000)}` : "",
+          acceptanceCriteria ? `Acceptance Criteria:\n${acceptanceCriteria.slice(0, 1500)}` : ""
+        ].filter(Boolean).join("\n\n");
+        const reqRes = await this.runProjectAiPrompt(projectId, reqSystemPrompt, reqUserPrompt, 2048);
+        let reqDrafts: Array<{ title: string; module: string; priority: string; status: string; description: string }> = [];
+        try {
+          const cleaned = String(reqRes.text || "").replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+          const parsed = JSON.parse(cleaned);
+          const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.requirements) ? parsed.requirements : [];
+          reqDrafts = list
+            .filter((r: unknown) => r && typeof r === "object" && String((r as Body).title || "").trim())
+            .slice(0, 10)
+            .map((r: Body) => ({
+              title: String(r.title).trim().slice(0, 500),
+              module: String(r.module || "").trim().slice(0, 200),
+              priority: ["Low", "Medium", "High", "Critical"].includes(String(r.priority)) ? String(r.priority) : "Medium",
+              status: ["Draft", "Approved"].includes(String(r.status)) ? String(r.status) : "Draft",
+              description: String(r.description || "").trim().slice(0, 4000)
+            }));
+        } catch {
+          reqDrafts = [];
+        }
+        if (!reqDrafts.length) {
+          reqDrafts = [{
+            title: story.slice(0, 500) || "Untitled requirement",
+            module: "",
+            priority: "Medium",
+            status: "Draft",
+            description: [context, acceptanceCriteria].filter(Boolean).join("\n\n").slice(0, 4000)
+          }];
+        }
+        const doneActivity = [{
+          actor: "agent",
+          stage: "in_review",
+          title: "Generated requirement drafts",
+          detail: `${reqDrafts.length} requirement draft(s) ready for review.`,
+          createdAt: new Date().toISOString()
+        }];
+        await this.db.query(
+          `UPDATE ai_generation_requests
+           SET task_status = 'in_review',
+               generated_count = $3,
+               artifact_payload = $4::jsonb,
+               token_input = $5,
+               token_output = $6,
+               token_total = $7,
+               activity_log = activity_log || $8::jsonb,
+               updated_at = now()
+           WHERE id = $1 AND project_id = $2`,
+          [
+            taskId,
+            projectId,
+            reqDrafts.length,
+            JSON.stringify(reqDrafts),
+            0,
+            0,
+            0,
+            JSON.stringify(doneActivity)
+          ]
+        );
+        return;
+      }
       const { knowledge, knowledgeConfidence } = await this.zyraTaskKnowledge(projectId, options.knowledgeItemIds || [], [story, context, acceptanceCriteria]);
       const jira = await this.jiraSnapshot(projectId, jiraIssueKeys);
       const linear = await this.linearSnapshot(projectId, linearIssueKeys);
@@ -9146,6 +12634,40 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       return { savedCount: 0, suiteId: body.suiteId || null, testcases: [] };
     }
 
+    // Handle requirements task type: persist artifact_payload items directly to manual_requirements.
+    const taskMeta = await this.db.query<{ task_type: string; artifact_payload: unknown }>(
+      `SELECT task_type, artifact_payload FROM ai_generation_requests WHERE id = $1 AND project_id = $2 LIMIT 1`,
+      [taskId, projectId]
+    );
+    if (taskMeta.rows[0]?.task_type === "requirements") {
+      const allReqs = normalizeJsonArray(taskMeta.rows[0].artifact_payload);
+      const targets = selectedIndexes
+        ? allReqs.filter((_, idx) => selectedIndexes.includes(idx))
+        : allReqs;
+      const savedReqs: Body[] = [];
+      for (const item of targets) {
+        const created = await this.integrationsService.createManualRequirement(projectId, uid, item);
+        if ((created as Body)?.requirement) savedReqs.push((created as Body).requirement as Body);
+      }
+      const savedActivity = [{
+        actor: "user",
+        stage: "done",
+        title: "Saved requirements",
+        detail: `Saved ${savedReqs.length} requirement(s) to Manual Requirements.`,
+        createdAt: new Date().toISOString()
+      }];
+      await this.db.query(
+        `UPDATE ai_generation_requests
+         SET task_status = 'done',
+             saved_count = COALESCE(saved_count, 0) + $3,
+             activity_log = activity_log || $4::jsonb,
+             updated_at = now()
+         WHERE id = $1 AND project_id = $2`,
+        [taskId, projectId, savedReqs.length, JSON.stringify(savedActivity)]
+      );
+      return { savedCount: savedReqs.length, suiteId: null, testcases: [], requirements: savedReqs };
+    }
+
     for (let attempt = 1; ; attempt++) {
       try {
         const result = await this.zyraSaveAttempt(projectId, uid, taskId, body, selectedIndexes);
@@ -9715,7 +13237,7 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
 
   private static wantsManualRequirements(message: string): boolean {
     if (LegacyService.isTrivialZyraMessage(message)) return false;
-    return /\b(req(?:uirement)?s?|req-[a-z0-9-]+|coverage|cakupan|modul|module|create|buat|buatkan|generate|bikin|audit|review|gap|missing|test\s*cases?)\b/i.test(message);
+    return /\b(req(?:uirement)?s?|req-[a-z0-9-]+|spesifikasi|spek|kebutuhan|user\s*story|acceptance\s*criteria|kriteria\s*penerimaan|prd|ac|coverage|cakupan|modul|module|create|buat|buatkan|generate|bikin|audit|review|gap|missing|test\s*cases?)\b/i.test(message);
   }
 
   private static wantsCycleSummary(message: string): boolean {
@@ -9725,12 +13247,159 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
 
   private static wantsReleaseOrChecklist(message: string): boolean {
     if (LegacyService.isTrivialZyraMessage(message)) return false;
-    return /\b(release|rilis|ready|readiness|siap|checklist|dokumen|document|doc|sign[\s-]?off|go[\s-]?live|deploy)\b/i.test(message);
+    return /\b(release|rilis|ready|readiness|siap|checklist|dokumen|document|doc|sign[\s-]?off|go[\s-]?live|go[\s/-]?no[\s-]?go|conditional\s+go|defect\s+summary|sync\s+bugs?|pelaksana|menyetujui|mengetahui|deploy|template|seed|matriks|matrix|pic|mandatory|wajib|opsional|optional|not\s+applicable|n\/a|hotfix|adhoc|cr_trd|external_app|new_project|hapus\s+dokumen|delete\s+dokumen)\b/i.test(message);
+  }
+
+  private async resolveKnowledgeDocId(projectId: string, lookup: string): Promise<string> {
+    const trimmed = lookup.trim();
+    if (!trimmed) return "";
+    if (isUuid(trimmed)) return trimmed;
+    const exact = await this.db.query<{ id: string }>(
+      "SELECT id FROM knowledge_documents WHERE project_id = $1 AND is_deleted = false AND LOWER(title) = LOWER($2) ORDER BY updated_at DESC LIMIT 1",
+      [projectId, trimmed]
+    );
+    if (exact.rows[0]?.id) return exact.rows[0].id;
+    const fuzzy = await this.db.query<{ id: string }>(
+      "SELECT id FROM knowledge_documents WHERE project_id = $1 AND is_deleted = false AND title ILIKE $2 ORDER BY updated_at DESC LIMIT 1",
+      [projectId, `%${trimmed}%`]
+    );
+    return fuzzy.rows[0]?.id || "";
+  }
+
+  private async resolveKnowledgeFolderId(projectId: string, lookup: string): Promise<string> {
+    const trimmed = lookup.trim();
+    if (!trimmed) return "";
+    if (isUuid(trimmed)) return trimmed;
+    const exact = await this.db.query<{ id: string }>(
+      "SELECT id FROM knowledge_folders WHERE project_id = $1 AND is_deleted = false AND LOWER(name) = LOWER($2) LIMIT 1",
+      [projectId, trimmed]
+    );
+    if (exact.rows[0]?.id) return exact.rows[0].id;
+    const fuzzy = await this.db.query<{ id: string }>(
+      "SELECT id FROM knowledge_folders WHERE project_id = $1 AND is_deleted = false AND name ILIKE $2 LIMIT 1",
+      [projectId, `%${trimmed}%`]
+    );
+    return fuzzy.rows[0]?.id || "";
+  }
+
+  private static wantsWorkspaceContext(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(member|members|anggota|tim|role|owner|manager|siapa\s+(?:saja|yang)|activity|aktivitas|audit\s+log|riwayat|log\s+perubahan|agent\s*task|task\s*board|tugas\s+agen|schedule|jadwal\s*run|custom\s*field|custom\s*tag|tag|tags|integrasi|integration|jira|linear|notion|telegram|dashboard|settings|pengaturan|panduan|guide|fitur\s+ruang\s*qa|kondisi\s+project|overview\s+project|api\s*token)\b/i.test(message);
+  }
+
+  private async workspaceContextSnapshot(
+    projectId: string,
+    userId: string | null | undefined,
+    capabilities: ZyraCapabilities,
+    message: string,
+    charBudget = 2200
+  ): Promise<string> {
+    if (!LegacyService.wantsWorkspaceContext(message)) return "";
+    const [membersRes, activityRes, tasksRes, fields, tags, jira, linear, notion] = await Promise.all([
+      this.db.query<{ name: string | null; email: string | null; role: string }>(
+        `SELECT u.name, u.email, pm.role FROM project_members pm JOIN users u ON u.id = pm.user_id WHERE pm.project_id = $1 ORDER BY pm.role, u.name LIMIT 20`,
+        [projectId]
+      ).catch(() => ({ rows: [] as Array<{ name: string | null; email: string | null; role: string }> })),
+      this.reportsService.listActivity(projectId, { limit: 10 }).catch(() => ({ list: [] as Body[] })),
+      this.db.query<{ id: string; agent_name: string; task_status: string; user_story: string | null; generated_count: number | null; saved_count: number | null }>(
+        `SELECT id, agent_name, task_status, user_story, generated_count, saved_count FROM ai_generation_requests WHERE project_id = $1 AND agent_name = ANY($2::text[]) ORDER BY updated_at DESC LIMIT 10`,
+        [projectId, ZYRA_AGENT_NAMES]
+      ).catch(() => ({ rows: [] as Array<{ id: string; agent_name: string; task_status: string; user_story: string | null; generated_count: number | null; saved_count: number | null }> })),
+      userId ? this.customFields.listDefinitions(userId, projectId).catch(() => []) : Promise.resolve([]),
+      userId ? this.customTags.listTags(userId, projectId).catch(() => []) : Promise.resolve([]),
+      this.integrationsService.jiraStatusForProject(projectId).catch(() => null),
+      userId ? this.integrationsService.linearStatus(projectId, userId).catch(() => null) : Promise.resolve(null),
+      userId ? this.integrationsService.notionStatus(projectId, userId).catch(() => null) : Promise.resolve(null)
+    ]);
+    const lines: string[] = [];
+    if (membersRes.rows.length) {
+      lines.push("Members: " + membersRes.rows.map((m) => `${m.name || m.email || "User"} (${m.role})`).join(", "));
+    }
+    const acts = Array.isArray((activityRes as Body)?.list) ? ((activityRes as Body).list as Body[]) : [];
+    if (acts.length) {
+      lines.push("Recent activity:");
+      for (const a of acts.slice(0, 6)) {
+        lines.push(`- ${String(a.action || a.title || "activity")}: ${String(a.entityName || a.detail || a.entityType || "").slice(0, 80)}`);
+      }
+    }
+    if (tasksRes.rows.length) {
+      lines.push("Agent Task Board: " + tasksRes.rows.slice(0, 6).map((t) => `[${t.task_status}] ${String(t.user_story || t.id).slice(0, 50)} (gen:${t.generated_count ?? 0}/saved:${t.saved_count ?? 0})`).join("; "));
+    }
+    if (Array.isArray(fields) && fields.length) {
+      lines.push("Custom fields: " + fields.slice(0, 10).map((f) => `${f.name} (${f.fieldType || "text"})`).join(", "));
+    }
+    if (Array.isArray(tags) && tags.length) {
+      lines.push("Custom tags: " + tags.slice(0, 15).map((t) => t.name).join(", "));
+    }
+    const intParts: string[] = [];
+    if (jira) intParts.push(`Jira: ${(jira as Body).connected ? "connected" : "disconnected"}`);
+    if (linear) intParts.push(`Linear: ${(linear as Body).connected ? "connected" : "disconnected"}`);
+    if (notion) intParts.push(`Notion: ${(notion as Body).connected ? "connected" : "disconnected"}`);
+    if (intParts.length) lines.push("Integrations: " + intParts.join(", "));
+    const activeCaps = Object.entries(capabilities).filter(([, v]) => Boolean(v)).map(([k]) => k);
+    lines.push("Active capabilities: " + activeCaps.join(", "));
+    lines.push("Scheduled test runs: NOT implemented in backend yet.");
+    return lines.join("\n").slice(0, charBudget);
+  }
+
+  private static wantsKnowledgeContext(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(knowledge\s*base|kb|dokumen|document|folder|cari\s+(?:dokumen|file|folder|kb)|search\s+(?:kb|knowledge|doc)|ai\s*memory|memori\s+ai|memori\s+asisten|approve\s+memory|reject\s+memory|trash|sampah|restore|pulihkan|komentar\s+dokumen|duplikat\s+dokumen|pindah\s+(?:dokumen|folder)|ringkasan\s+kb|isi\s+kb|versi\s+dokumen)\b/i.test(message);
+  }
+
+  private async knowledgeBaseContextSnapshot(projectId: string, message: string, charBudget = 2200): Promise<string> {
+    if (!LegacyService.wantsKnowledgeContext(message)) return "";
+    const [foldersRes, docsRes, filesCountRes, trashDocsRes, trashFoldersRes, trashFilesRes] = await Promise.all([
+      this.db.query<{ id: string; name: string; is_root: boolean }>(
+        `SELECT id, name, is_root FROM knowledge_folders WHERE project_id = $1 AND is_deleted = false ORDER BY is_root DESC, name ASC LIMIT 25`,
+        [projectId]
+      ).catch(() => ({ rows: [] as Array<{ id: string; name: string; is_root: boolean }> })),
+      this.db.query<{ id: string; title: string; document_type: string; status: string; folder_name: string | null }>(
+        `SELECT d.id, d.title, d.document_type, d.status, f.name AS folder_name
+         FROM knowledge_documents d
+         LEFT JOIN knowledge_folders f ON f.id = d.folder_id
+         WHERE d.project_id = $1 AND d.is_deleted = false
+         ORDER BY d.updated_at DESC LIMIT 25`,
+        [projectId]
+      ).catch(() => ({ rows: [] as Array<{ id: string; title: string; document_type: string; status: string; folder_name: string | null }> })),
+      this.db.query<{ count: string }>(`SELECT COUNT(*)::int AS count FROM knowledge_files WHERE project_id = $1 AND is_deleted = false`, [projectId]).catch(() => ({ rows: [{ count: "0" }] })),
+      this.db.query<{ id: string; title: string }>(`SELECT id, title FROM knowledge_documents WHERE project_id = $1 AND is_deleted = true ORDER BY deleted_at DESC NULLS LAST LIMIT 10`, [projectId]).catch(() => ({ rows: [] as Array<{ id: string; title: string }> })),
+      this.db.query<{ id: string; name: string }>(`SELECT id, name FROM knowledge_folders WHERE project_id = $1 AND is_deleted = true ORDER BY deleted_at DESC NULLS LAST LIMIT 10`, [projectId]).catch(() => ({ rows: [] as Array<{ id: string; name: string }> })),
+      this.db.query<{ id: string; name: string }>(`SELECT id, original_name AS name FROM knowledge_files WHERE project_id = $1 AND is_deleted = true ORDER BY deleted_at DESC NULLS LAST LIMIT 10`, [projectId]).catch(() => ({ rows: [] as Array<{ id: string; name: string }> }))
+    ]);
+    const nonRootFolders = foldersRes.rows.filter((f) => !f.is_root);
+    const pendingMemory = docsRes.rows.filter((d) => d.document_type === "ai_memory" && d.status !== "approved" && d.status !== "rejected");
+    const lines: string[] = [
+      `Summary: ${nonRootFolders.length} folder(s), ${docsRes.rows.length} document(s) shown, ${Number(filesCountRes.rows[0]?.count || 0)} file(s), ${pendingMemory.length} pending AI memory doc(s), ${trashDocsRes.rows.length + trashFoldersRes.rows.length + trashFilesRes.rows.length} trash item(s) shown.`
+    ];
+    if (nonRootFolders.length) {
+      lines.push("Folders: " + nonRootFolders.slice(0, 15).map((f) => `${f.name} (id:${f.id})`).join(", "));
+    }
+    if (docsRes.rows.length) {
+      lines.push("Recent documents:");
+      for (const d of docsRes.rows.slice(0, 15)) {
+        lines.push(`- ${d.title} [type:${d.document_type}, status:${d.status}, folder:${d.folder_name || "root"}, id:${d.id}]`);
+      }
+    }
+    if (trashDocsRes.rows.length || trashFoldersRes.rows.length || trashFilesRes.rows.length) {
+      const trashParts = [
+        ...trashDocsRes.rows.slice(0, 5).map((d) => `doc:${d.title} (id:${d.id})`),
+        ...trashFoldersRes.rows.slice(0, 5).map((f) => `folder:${f.name} (id:${f.id})`),
+        ...trashFilesRes.rows.slice(0, 5).map((f) => `file:${f.name} (id:${f.id})`)
+      ];
+      lines.push("Trash: " + trashParts.join(", "));
+    }
+    return lines.join("\n").slice(0, charBudget);
+  }
+
+  private static wantsReportsContext(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(report|reports|laporan|insight|insights|analitik|analytics|tren|trend|trends|pass\s*rate|flaky|flakiness|health\s*score|skor\s+kesehatan|coverage\s*gap|untested\s*p1|traceability|matrix|matriks|velocity|bug\s+discovery|executive\s+summary|ringkasan\s+(?:qa|eksekutif|minggu|kualitas)|kualitas\s+project|export\s+(?:csv|xlsx|excel|report|laporan)|statistik\s+eksekusi)\b/i.test(message);
   }
 
   private static wantsBugContext(message: string): boolean {
     if (LegacyService.isTrivialZyraMessage(message)) return false;
-    return /\b(bug|bugs|defect|defects|issue|error|errors|crash|broken|rusak|gagal|fail(?:ed|ing|ure)?|triage|severity|bug-\d+)\b/i.test(message);
+    return /\b(bug|bugs|defect|defects|issue|error|errors|crash|broken|rusak|gagal|fail(?:ed|ing|ure)?|triage|severity|bug-\d+|assignee|assign|tutup|selesaikan|komentar|comment|duplikat|kendala|masalah|laporan\s+bug|unlink|tautkan|kaitkan)\b/i.test(message);
   }
 
   private static wantsAutomationContext(message: string): boolean {
@@ -9740,7 +13409,17 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
 
   private static wantsPerformanceContext(message: string): boolean {
     if (LegacyService.isTrivialZyraMessage(message)) return false;
-    return /\b(k6|perf(?:ormance)?|load\s*test|stress\s*test|spike|soak|rps|p95|latency|vu|vus|throughput)\b/i.test(message);
+    return /\b(k6|perf(?:ormance|orma)?|load\s*test|stress\s*test|uji\s*beban|beban|spike|soak|rps|p95|latenc(?:y|i)|lambat|baseline|bandingkan\s+run|compare\s+run|vu|vus|throughput|cancel\s+run|batal(?:kan)?\s+run|laporan\s+performa|performance\s+report)\b/i.test(message);
+  }
+
+  private static wantsDataValidationContext(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(data\s*validation|validasi\s*data|diff|mismatch|missing\s*in\s*ui|extra\s*in\s*ui|tidak\s*cocok|selisih|triage|kpi|reconcil|rekonsiliasi|spreadsheet|csv|excel|tolerance|toleransi|column\s*mapping)\b/i.test(message);
+  }
+
+  private static wantsAiEvalContext(message: string): boolean {
+    if (LegacyService.isTrivialZyraMessage(message)) return false;
+    return /\b(ai\s*eval|evaluasi\s*ai|ai\s*feature|dataset\s*eval|eval(?:uation)?\s*dataset|target\s*ai|prompt\s*eval|eval(?:uation)?\s*run|pass\s*rate|assertion|forbidden\s*behavior|human\s*review|dimension\s*score|groundedness|hallucinat)\b/i.test(message);
   }
 
   private async manualRequirementsSnapshot(
@@ -9790,8 +13469,25 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
       rows = res.rows;
     }
     if (!rows.length) return "";
+    const coverageRes = await this.db.query<{ req_key: string; linked_count: number }>(
+      `SELECT mr.req_key,
+              (SELECT COUNT(*)::int FROM testcase_manual_requirements tmr WHERE tmr.requirement_id = mr.id) AS linked_count
+       FROM manual_requirements mr
+       WHERE mr.project_id = $1 AND mr.deleted_at IS NULL
+       ORDER BY linked_count ASC, mr.created_at ASC`,
+      [projectId]
+    ).catch(() => ({ rows: [] as Array<{ req_key: string; linked_count: number }> }));
+    const totalReqs = coverageRes.rows.length;
+    const uncoveredKeys = coverageRes.rows.filter((r) => Number(r.linked_count ?? 0) === 0).map((r) => String(r.req_key));
     const parts: string[] = [];
     let used = 0;
+    if (totalReqs > 0) {
+      const summary = uncoveredKeys.length
+        ? `Coverage summary: ${uncoveredKeys.length} uncovered / ${totalReqs} total manual requirement(s). Uncovered: ${uncoveredKeys.slice(0, 12).join(", ")}${uncoveredKeys.length > 12 ? ", ..." : ""}.`
+        : `Coverage summary: All ${totalReqs} manual requirement(s) have at least 1 linked test case.`;
+      parts.push(summary);
+      used += summary.length + 1;
+    }
     for (const r of rows) {
       const head = `${r.req_key} | ${String(r.title || "").slice(0, 140)} | ${r.module || "-"} | ${r.priority || "Medium"} | ${r.status || "Approved"} | Linked TCs: ${Number(r.linked_count ?? 0)}`;
       const descLimit = explicitKey ? 600 : 140;
@@ -9804,7 +13500,7 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     return parts.join("\n").slice(0, charBudget);
   }
 
-  private async qaAssessmentSnapshot(projectId: string, message: string, charBudget = 600): Promise<string> {
+  private async qaAssessmentSnapshot(projectId: string, message: string, charBudget = 900): Promise<string> {
     if (LegacyService.isTrivialZyraMessage(message)) return "";
     const res = await this.db.query(
       `SELECT data FROM project_qa_assessments WHERE project_id = $1 LIMIT 1`,
@@ -9813,53 +13509,244 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     const data = res.rows[0]?.data;
     if (!data || typeof data !== "object") return "";
     const fields: string[] = [];
+    if (data.qaLeadReviewer) fields.push(`QA Lead: ${String(data.qaLeadReviewer).slice(0, 80)}`);
     if (data.picQa) fields.push(`PIC QA: ${String(data.picQa).slice(0, 80)}`);
-    if (data.finalRiskLevel) fields.push(`Risk: ${String(data.finalRiskLevel).slice(0, 40)}`);
-    if (Array.isArray(data.impactAreas) && data.impactAreas.length) {
-      fields.push(`Impact: ${data.impactAreas.map((v: unknown) => String(v)).slice(0, 6).join(", ")}`);
+    if (data.assessmentDate) {
+      const when = `${String(data.assessmentDate).slice(0, 20)}${data.assessmentTime ? ` ${String(data.assessmentTime).slice(0, 10)}` : ""}`;
+      fields.push(`Date: ${when}`);
     }
-    if (data.scopeSummary) fields.push(`Scope: ${String(data.scopeSummary).replace(/\s+/g, " ").slice(0, 180)}`);
+    if (data.finalRiskLevel) fields.push(`Risk: ${String(data.finalRiskLevel).slice(0, 40)}`);
+    if (data.finalSeverity) fields.push(`Severity: ${String(data.finalSeverity).slice(0, 40)}`);
+    const impactList = Array.isArray(data.impactAreas)
+      ? data.impactAreas.map((v: unknown) => String(v)).filter(Boolean)
+      : [];
+    if (data.impactAreaOtherEnabled && data.impactAreaOtherText) {
+      impactList.push(String(data.impactAreaOtherText).slice(0, 80));
+    }
+    if (impactList.length) fields.push(`Impact: ${impactList.slice(0, 8).join(", ")}`);
+    const notesText = data.notesReason || data.notes || "";
+    if (notesText) fields.push(`Notes: ${String(notesText).replace(/\s+/g, " ").trim().slice(0, 240)}`);
+    if (data.scopeSummary) fields.push(`Scope: ${String(data.scopeSummary).replace(/\s+/g, " ").slice(0, 140)}`);
     if (data.testingEnvironment) fields.push(`Env: ${String(data.testingEnvironment).slice(0, 80)}`);
-    if (data.notes) fields.push(`Notes: ${String(data.notes).replace(/\s+/g, " ").slice(0, 140)}`);
     return fields.join(" | ").slice(0, charBudget);
   }
 
-  private async releaseAndChecklistSnapshot(projectId: string, message: string, charBudget = 600): Promise<string> {
+  private static ensureReleaseReadinessDefaults(raw: Body, projectName = ""): Body {
+    const defaultMain = [
+      { no: 1, area: "Requirement", checklist: "BRS/BRD/Form TRD/CR direview, jelas dan testable", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+      { no: 2, area: "Scope", checklist: "Project Charter/Form CR/TRD — scope & business process terdefinisi", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+      { no: 3, area: "Risk Assessment", checklist: "Risk Register & Risk Review dilakukan", projectBaruReq: "Wajib", trdCrReq: "Kondisional" },
+      { no: 4, area: "Test Plan", checklist: "Test Plan tersedia dan direview QA Lead", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+      { no: 5, area: "Test Scenario", checklist: "Test scenario & test script tersedia dan direview", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+      { no: 6, area: "Smoke & Internal Testing", checklist: "Smoke test dan internal testing dilakukan", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+      { no: 7, area: "Additional Testing", checklist: "SIT / Regression / Performance / Security — sesuai kebutuhan", projectBaruReq: "Kondisional", trdCrReq: "Kondisional" },
+      { no: 8, area: "UAT", checklist: "UAT selesai dan mendapat approval User/PO", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+      { no: 9, area: "Documentation", checklist: "Kelengkapan dokumen telah diverifikasi sesuai Matrix Dokumen project yang berlaku", projectBaruReq: "Wajib", trdCrReq: "Kondisional" },
+      { no: 10, area: "Deployment & Rollback", checklist: "Deployment plan & rollback plan tersedia dan diverifikasi", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+      { no: 11, area: "Governance Sign-off", checklist: "Berita Acara Top Table / Komite Deploy dilaksanakan", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+      { no: 12, area: "Operational Readiness", checklist: "Monitoring, support, dan PIC operasional siap", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+      { no: 13, area: "Segregation of Duties", checklist: "Tester bukan orang yang sama dengan Developer yang mengerjakan perubahan ini", projectBaruReq: "Wajib", trdCrReq: "Wajib" },
+    ].map((r) => ({ ...r, status: "", evidenceLabel: `Evidence ${r.area}`, evidenceUrl: "" }));
+    const defaultAdhoc = [
+      { no: 1, checklist: "Timeline tercatat di Jira" },
+      { no: 2, checklist: "Smoke test dasar dilakukan dan hasilnya Pass" },
+      { no: 3, checklist: "Segregation of Duties terpenuhi (tester ≠ developer)" },
+      { no: 4, checklist: "Rollback plan siap jika diperlukan" },
+    ].map((r) => ({ ...r, status: "", evidenceRemarks: "" }));
+    const defaultDefects = ["Critical", "High", "Medium", "Low"].map((severity) => ({
+      severity, total: "0", open: "0", inProgress: "0", reopened: "0", closed: "0"
+    }));
+    const prevSo = raw.signOff && typeof raw.signOff === "object" ? (raw.signOff as Body) : {};
+    return {
+      subtitle: typeof raw.subtitle === "string" ? raw.subtitle : "TRD / CR",
+      applicationProject: typeof raw.applicationProject === "string" ? raw.applicationProject : projectName,
+      releaseVersion: typeof raw.releaseVersion === "string" ? raw.releaseVersion : "v.1",
+      releaseType: typeof raw.releaseType === "string" ? raw.releaseType : "TRD/CR",
+      linkProjectDocLabel: typeof raw.linkProjectDocLabel === "string" ? raw.linkProjectDocLabel : "",
+      linkProjectDocUrl: typeof raw.linkProjectDocUrl === "string" ? raw.linkProjectDocUrl : "",
+      businessOwnerPo: typeof raw.businessOwnerPo === "string" ? raw.businessOwnerPo : "",
+      baPm: typeof raw.baPm === "string" ? raw.baPm : "",
+      qaPic: typeof raw.qaPic === "string" ? raw.qaPic : "",
+      developmentPic: typeof raw.developmentPic === "string" ? raw.developmentPic : "",
+      plannedReleaseDate: typeof raw.plannedReleaseDate === "string" ? raw.plannedReleaseDate : "",
+      environment: typeof raw.environment === "string" ? raw.environment : "Production",
+      mainChecklist: Array.isArray(raw.mainChecklist) && raw.mainChecklist.length ? raw.mainChecklist : defaultMain,
+      adhocChecklist: Array.isArray(raw.adhocChecklist) && raw.adhocChecklist.length ? raw.adhocChecklist : defaultAdhoc,
+      adhocDecision: typeof raw.adhocDecision === "string" ? raw.adhocDecision : "",
+      defectSummary: Array.isArray(raw.defectSummary) && raw.defectSummary.length ? raw.defectSummary : defaultDefects,
+      releaseDecision: typeof raw.releaseDecision === "string" ? raw.releaseDecision : "",
+      conditionalRiskNote: typeof raw.conditionalRiskNote === "string" ? raw.conditionalRiskNote : "",
+      qaNote: typeof raw.qaNote === "string" ? raw.qaNote : "",
+      signOff: {
+        pelaksanaName: typeof prevSo.pelaksanaName === "string" ? prevSo.pelaksanaName : "",
+        pelaksanaRole: typeof prevSo.pelaksanaRole === "string" ? prevSo.pelaksanaRole : "Quality Assurance Tester",
+        menyetujuiName: typeof prevSo.menyetujuiName === "string" ? prevSo.menyetujuiName : "",
+        menyetujuiRole: typeof prevSo.menyetujuiRole === "string" ? prevSo.menyetujuiRole : "Quality Assurance Lead",
+        mengetahuiName: typeof prevSo.mengetahuiName === "string" ? prevSo.mengetahuiName : "",
+        mengetahuiRole: typeof prevSo.mengetahuiRole === "string" ? prevSo.mengetahuiRole : "Quality Assurance Department Head",
+      },
+    };
+  }
+
+  private async reportsContextSnapshot(projectId: string, message: string, charBudget = 2200): Promise<string> {
+    if (!LegacyService.wantsReportsContext(message)) return "";
+    const [overview, insights, trends, repo] = await Promise.all([
+      this.reportsService.reportsOverview(projectId).catch(() => null),
+      this.reportsService.reportsInsights(projectId).catch(() => null),
+      this.reportsService.reportsTrends(projectId).catch(() => null),
+      this.reportsService.repositorySummary(projectId).catch(() => null)
+    ]);
+    const lines: string[] = [];
+    if (overview) {
+      lines.push(
+        `Overview: latestPassRate=${overview.latestPassRate}%, trendDelta=${overview.trendDelta >= 0 ? "+" : ""}${overview.trendDelta}%, flakyCount=${overview.flakyCount}, coverageGapCount=${overview.coverageGapCount}, untestedP1Count=${overview.untestedP1Count}`
+      );
+      if (overview.aiSummary) lines.push(`Summary: ${overview.aiSummary}`);
+      if (Array.isArray(overview.latestSuiteHealth) && overview.latestSuiteHealth.length > 0) {
+        lines.push(
+          "Latest suite health: " +
+            overview.latestSuiteHealth
+              .slice(0, 8)
+              .map((s) => `${s.suiteName} (${s.passed}P/${s.failed}F/${s.blocked}B/${s.executed}exec)`)
+              .join(", ")
+        );
+      }
+    }
+    if (insights) {
+      lines.push(`Health score: ${insights.healthScore}/100 (${insights.healthLabel})`);
+      const flaky = Array.isArray(insights.flakyTests) ? (insights.flakyTests as Body[]) : [];
+      if (flaky.length > 0) {
+        lines.push("Top flaky tests:");
+        for (const f of flaky.slice(0, 8)) {
+          const hist = Array.isArray(f.runs)
+            ? (f.runs as Body[]).slice(-4).map((r) => `${r.runName}:${r.status}`).join(", ")
+            : "";
+          lines.push(`- ${f.externalId || "?"} | ${f.title} | suite=${f.suiteName} | flips=${f.flipCount} (${f.flakinessLabel})${hist ? ` | recent=[${hist}]` : ""}`);
+        }
+      }
+      const gaps = Array.isArray(insights.coverageGaps) ? (insights.coverageGaps as Body[]) : [];
+      if (gaps.length > 0) {
+        lines.push(
+          "Coverage gaps (<70%): " +
+            gaps.slice(0, 8).map((g) => `${g.suiteName} (${g.covered}/${g.total} = ${g.pct}%)`).join(", ")
+        );
+      }
+    }
+    if (trends) {
+      const execTotal = trends.executionVelocity.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
+      const bugs6w = trends.bugDiscoveryRate.map((b) => `${b.week}:${b.count}`).join(", ");
+      lines.push(`Trends (last ${trends.executionVelocity.length} runs): delta=${trends.trendDelta >= 0 ? "+" : ""}${trends.trendDelta}%, totalExecuted=${execTotal}`);
+      if (bugs6w) lines.push(`Bug discovery rate (6w): ${bugs6w}`);
+    }
+    if (repo && typeof repo === "object") {
+      const r = repo as Body;
+      const total = r.totalTestCases ?? r.totalCases;
+      if (total !== undefined) lines.push(`Repository: totalTestCases=${total}`);
+    }
+    lines.push(
+      `Export URLs (CSV/XLSX only; no PDF): /api/projects/${projectId}/reports/export/{csv|xlsx}?view={overview|execution|matrix|repository|insights|trends}`
+    );
+    return lines.join("\n").slice(0, charBudget);
+  }
+
+  private async releaseAndChecklistSnapshot(projectId: string, message: string, charBudget = 2200): Promise<string> {
     if (!LegacyService.wantsReleaseOrChecklist(message)) return "";
     const [relRes, docRes] = await Promise.all([
       this.db.query(`SELECT data FROM project_release_readiness WHERE project_id = $1 LIMIT 1`, [projectId]).catch(() => ({ rows: [] as Body[] })),
       this.db.query(
-        `SELECT doc_name, status, is_mandatory
+        `SELECT doc_name, category, status, is_mandatory, pic_name, doc_url
          FROM project_document_checklists
          WHERE project_id = $1 AND deleted_at IS NULL
-         ORDER BY is_mandatory DESC, position ASC, created_at ASC
-         LIMIT 30`,
+         ORDER BY category ASC, is_mandatory DESC, position ASC, created_at ASC
+         LIMIT 100`,
         [projectId]
       ).catch(() => ({ rows: [] as Body[] }))
     ]);
     const lines: string[] = [];
     const rel = relRes.rows[0]?.data;
     if (rel && typeof rel === "object") {
-      const rParts: string[] = [];
-      if (rel.decision || rel.status || rel.releaseStatus) rParts.push(`Status: ${String(rel.decision || rel.status || rel.releaseStatus).slice(0, 40)}`);
-      if (rel.targetRelease || rel.version) rParts.push(`Target: ${String(rel.targetRelease || rel.version).slice(0, 60)}`);
-      if (rel.summary || rel.notes) rParts.push(`Note: ${String(rel.summary || rel.notes).replace(/\s+/g, " ").slice(0, 140)}`);
-      if (rParts.length) lines.push(`Release: ${rParts.join(" | ")}`);
+      const rType = String(rel.releaseType || "TRD/CR");
+      const rParts: string[] = [`Type: ${rType}`];
+      if (rel.applicationProject) rParts.push(`App: ${String(rel.applicationProject).slice(0, 60)}`);
+      if (rel.releaseVersion) rParts.push(`Version: ${String(rel.releaseVersion).slice(0, 30)}`);
+      if (rel.plannedReleaseDate) rParts.push(`Planned: ${String(rel.plannedReleaseDate).slice(0, 30)}`);
+      if (rel.environment) rParts.push(`Env: ${String(rel.environment).slice(0, 30)}`);
+      if (rel.qaPic) rParts.push(`QA PIC: ${String(rel.qaPic).slice(0, 50)}`);
+      const activeDecision = rType === "Adhoc" ? rel.adhocDecision : rel.releaseDecision;
+      rParts.push(`Decision: ${activeDecision ? String(activeDecision) : "Pending"}`);
+      lines.push(`Release Readiness: ${rParts.join(" | ")}`);
+      if (rel.conditionalRiskNote) {
+        lines.push(`Risk Acceptance Note: ${String(rel.conditionalRiskNote).replace(/\s+/g, " ").slice(0, 180)}`);
+      }
+      if (rel.qaNote) {
+        lines.push(`QA Note: ${String(rel.qaNote).replace(/\s+/g, " ").slice(0, 180)}`);
+      }
+      if (rType === "Adhoc" && Array.isArray(rel.adhocChecklist)) {
+        const rows = rel.adhocChecklist as Body[];
+        const done = rows.filter((r) => r.status === "Pass" || r.status === "N/A").length;
+        const failed = rows.filter((r) => r.status === "Fail").map((r) => `#${r.no} ${String(r.checklist || "").slice(0, 40)}`);
+        const empty = rows.filter((r) => !r.status).map((r) => `#${r.no} ${String(r.checklist || "").slice(0, 40)}`);
+        lines.push(`Adhoc Checklist: ${done}/${rows.length} Pass/N/A${failed.length ? ` | Fail: ${failed.join(", ")}` : ""}${empty.length ? ` | Unfilled: ${empty.slice(0, 4).join(", ")}` : ""}`);
+      } else if (Array.isArray(rel.mainChecklist)) {
+        const rows = rel.mainChecklist as Body[];
+        const done = rows.filter((r) => r.status === "P" || r.status === "N/A").length;
+        const failed = rows.filter((r) => r.status === "F").map((r) => `#${r.no} ${String(r.area || "").slice(0, 30)}`);
+        const empty = rows.filter((r) => !r.status).map((r) => `#${r.no} ${String(r.area || "").slice(0, 30)}`);
+        lines.push(`Main Checklist: ${done}/${rows.length} P/N/A${failed.length ? ` | Fail: ${failed.join(", ")}` : ""}${empty.length ? ` | Unfilled (${empty.length}): ${empty.slice(0, 6).join(", ")}${empty.length > 6 ? ", ..." : ""}` : ""}`);
+      }
+      if (Array.isArray(rel.defectSummary)) {
+        const defectParts = (rel.defectSummary as Body[])
+          .filter((d) => Number(d.total || 0) > 0)
+          .map((d) => `${d.severity}: ${d.total} total (${d.open} open, ${d.inProgress} in-prog, ${d.reopened} reopened, ${d.closed} closed)`);
+        lines.push(`Defect Summary: ${defectParts.length ? defectParts.join(" | ") : "0 defects recorded"}`);
+      }
+      if (rel.signOff && typeof rel.signOff === "object") {
+        const so = rel.signOff as Body;
+        const soParts = [
+          so.pelaksanaName ? `Pelaksana: ${String(so.pelaksanaName)}` : "",
+          so.menyetujuiName ? `Menyetujui: ${String(so.menyetujuiName)}` : "",
+          so.mengetahuiName ? `Mengetahui: ${String(so.mengetahuiName)}` : "",
+        ].filter(Boolean);
+        if (soParts.length) lines.push(`Sign-Off: ${soParts.join(" | ")}`);
+      }
     }
     if (docRes.rows.length) {
       const counts = new Map<string, number>();
+      const catCounts = new Map<string, { total: number; ready: number }>();
       const pendingMandatory: string[] = [];
+      let mandatoryApplicable = 0;
+      let mandatoryReady = 0;
+      let missingUrlActive = 0;
       for (const row of docRes.rows) {
         const st = String(row.status || "Pending");
+        const isNa = /^not\s+applicable$/i.test(st);
+        const isReady = /^(done|approved|complete|completed|ready)$/i.test(st);
         counts.set(st, (counts.get(st) ?? 0) + 1);
-        if (row.is_mandatory && !/^(done|approved|complete|completed|ready)$/i.test(st) && pendingMandatory.length < 5) {
-          pendingMandatory.push(String(row.doc_name || "").slice(0, 60));
+        const cat = String(row.category || "QA");
+        const curCat = catCounts.get(cat) ?? { total: 0, ready: 0 };
+        if (!isNa) curCat.total += 1;
+        if (isReady) curCat.ready += 1;
+        catCounts.set(cat, curCat);
+        if ((isReady || /^in\s+progress$/i.test(st)) && !String(row.doc_url || "").trim()) {
+          missingUrlActive += 1;
+        }
+        if (row.is_mandatory && !isNa) {
+          mandatoryApplicable += 1;
+          if (isReady) {
+            mandatoryReady += 1;
+          } else if (pendingMandatory.length < 10) {
+            const pic = String(row.pic_name || "").trim();
+            pendingMandatory.push(`${String(row.doc_name || "").slice(0, 50)}${pic ? ` (${pic})` : ""}`);
+          }
         }
       }
       const statStr = Array.from(counts.entries()).map(([k, v]) => `${k}: ${v}`).join(", ");
       lines.push(`Documents (${docRes.rows.length}): ${statStr}`);
+      lines.push(`Mandatory readiness (excl. N/A): ${mandatoryReady}/${mandatoryApplicable} Ready${missingUrlActive ? ` | Missing URL (Ready/In Progress): ${missingUrlActive}` : ""}`);
+      const catStr = Array.from(catCounts.entries()).map(([k, v]) => `${k}: ${v.ready}/${v.total}`).join(" | ");
+      if (catStr) lines.push(`By category: ${catStr}`);
       if (pendingMandatory.length) {
-        lines.push(`Pending mandatory: ${pendingMandatory.join(", ")}`);
+        lines.push(`Pending mandatory (top ${pendingMandatory.length}): ${pendingMandatory.join(", ")}`);
       }
     }
     return lines.join("\n").slice(0, charBudget);
@@ -9871,17 +13758,31 @@ Plan scenarios for ${key} only — every other ticket in this request is planned
     limit = 8
   ): Promise<Array<{ id: string; title: string; description: string; status: string; priority: string }>> {
     const terms = this.zyraSearchTerms(message);
-    if (!terms.length) return [];
-    const res = await this.db.query(
-      `SELECT id, title, description, status, priority
-       FROM bugs
-       WHERE project_id = $1 AND deleted_at IS NULL
-         AND (lower(title) LIKE ANY($2::text[]) OR lower(coalesce(description, '')) LIKE ANY($2::text[]))
-       ORDER BY CASE WHEN lower(title) LIKE ANY($2::text[]) THEN 0 ELSE 1 END, updated_at DESC
-       LIMIT $3`,
-      [projectId, terms.map((term) => `%${term}%`), limit]
-    ).catch(() => ({ rows: [] as Body[] }));
-    return res.rows.map((row) => ({
+    let rows: Body[] = [];
+    if (terms.length) {
+      const res = await this.db.query(
+        `SELECT id, title, description, status, priority
+         FROM bugs
+         WHERE project_id = $1 AND deleted_at IS NULL
+           AND (lower(title) LIKE ANY($2::text[]) OR lower(coalesce(description, '')) LIKE ANY($2::text[]))
+         ORDER BY CASE WHEN lower(title) LIKE ANY($2::text[]) THEN 0 ELSE 1 END, updated_at DESC
+         LIMIT $3`,
+        [projectId, terms.map((term) => `%${term}%`), limit]
+      ).catch(() => ({ rows: [] as Body[] }));
+      rows = res.rows;
+    }
+    if (!rows.length && LegacyService.wantsBugContext(message)) {
+      const res = await this.db.query(
+        `SELECT id, title, description, status, priority
+         FROM bugs
+         WHERE project_id = $1 AND deleted_at IS NULL
+         ORDER BY CASE WHEN lower(coalesce(status, '')) = 'open' THEN 0 ELSE 1 END, updated_at DESC
+         LIMIT $2`,
+        [projectId, limit]
+      ).catch(() => ({ rows: [] as Body[] }));
+      rows = res.rows;
+    }
+    return rows.map((row) => ({
       id: String(row.id || ""),
       title: String(row.title || "Untitled bug").slice(0, 512),
       description: String(row.description || "").slice(0, 400),

@@ -675,7 +675,66 @@ export default function AsistenQaTaskDetailPage() {
         ))}
       </div>
 
-      {activeTab === "testcases" && (
+      {activeTab === "testcases" && task.taskType === "requirements" ? (
+        <div className="space-y-4">
+          <Card className="overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-3">
+              <div className="text-sm text-[var(--muted)]">
+                <span className="font-semibold text-[var(--foreground)]">{(task.artifactPayload || []).length}</span> requirement draft(s)
+              </div>
+              <Button
+                variant="primary"
+                disabled={done || working || !(task.artifactPayload || []).length}
+                onClick={() => {
+                  const idxs = (task.artifactPayload || []).map((_, i) => i);
+                  setWorking(true);
+                  setMessage(null);
+                  setError(null);
+                  void saveAsistenQaTask(projectId, task.id, { selectedDraftIndexes: idxs })
+                    .then(async (res) => {
+                      setMessage(`Saved ${res.savedCount} requirement(s) to Manual Requirements.`);
+                      await loadData();
+                    })
+                    .catch((err) => setError(err instanceof Error ? err.message : "Failed to save requirements."))
+                    .finally(() => setWorking(false));
+                }}
+              >
+                Save to Requirements ({(task.artifactPayload || []).length})
+              </Button>
+            </div>
+            <div className="divide-y divide-[var(--border)]">
+              {(task.artifactPayload || []).map((req, idx) => (
+                <div key={`${req.title}-${idx}`} className="space-y-1.5 px-4 py-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-[var(--foreground)]">{req.title}</span>
+                    {req.module && (
+                      <span className="rounded bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">
+                        {req.module}
+                      </span>
+                    )}
+                    <span className="rounded border border-[var(--border)] px-2 py-0.5 text-[11px] font-medium text-[var(--foreground)]">
+                      {req.priority || "Medium"}
+                    </span>
+                    <span className="rounded bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]">
+                      {req.status || "Draft"}
+                    </span>
+                  </div>
+                  {req.description && (
+                    <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-[var(--muted)]">
+                      {req.description}
+                    </p>
+                  )}
+                </div>
+              ))}
+              {!(task.artifactPayload || []).length && (
+                <div className="p-8 text-center text-sm text-[var(--muted)]">
+                  No requirement drafts yet.
+                </div>
+              )}
+            </div>
+          </Card>
+        </div>
+      ) : activeTab === "testcases" && (
         <div className="space-y-4">
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-3">
@@ -698,7 +757,13 @@ export default function AsistenQaTaskDetailPage() {
                     />
                   </span>
                 )}
-                <Button variant="secondary" onClick={() => openSaveModal()} disabled={done || selectedDrafts.length === 0}>{t("task.saveSelected")}</Button>
+                <Button
+                  variant={selectedDrafts.length > 0 ? "primary" : "secondary"}
+                  onClick={() => openSaveModal()}
+                  disabled={done || selectedDrafts.length === 0}
+                >
+                  {selectedDrafts.length > 0 ? `${t("task.saveSelected")} (${selectedDrafts.length})` : t("task.saveSelected")}
+                </Button>
                 <Button variant="secondary" onClick={() => void handleDeleteSelectedDrafts()} disabled={done || working || selectedDrafts.length === 0}>{t("task.deleteSelected")}</Button>
               </div>
             </div>

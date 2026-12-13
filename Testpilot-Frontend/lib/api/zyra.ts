@@ -125,6 +125,15 @@ export interface AsistenQaTask {
   acceptanceCriteria: string;
   customPrompt: string;
   requestedCount: number;
+  taskType?: "test_cases" | "requirements" | string;
+  artifactPayload?: Array<{
+    reqKey?: string;
+    title: string;
+    module?: string;
+    priority?: string;
+    status?: string;
+    description?: string;
+  }>;
   generatedCount: number;
   savedCount: number;
   taskStatus: "todo" | "in_progress" | "in_review" | "failed" | "done" | string;
@@ -155,6 +164,8 @@ export interface ZyraCapabilities {
   bugOperations: boolean;
   automationOperations: boolean;
   performanceOperations: boolean;
+  dataValidationOperations: boolean;
+  aiEvalOperations: boolean;
   manualRequirements: boolean;
   qaAssessment: boolean;
   releaseReadiness: boolean;
@@ -254,6 +265,21 @@ export const ZYRA_MESSAGE_RESUMING = "resuming";
 /** How many consecutive timeouts a resume chain tolerates before Continue requires `narrow: true`. */
 export const ZYRA_RESUME_ATTEMPT_CAP = 2;
 
+export interface ZyraActivityMeta {
+  entityType?: "plan" | "requirement" | "bug" | "run" | "doc_checklist" | "release_readiness" | "qa_assessment" | "report" | "knowledge" | "suite" | "automation" | "performance" | "data_validation" | "ai_eval" | string;
+  entityId?: string;
+  key?: string;
+  name?: string;
+  module?: string;
+  category?: string;
+  environment?: string;
+  targetRelease?: string;
+  picName?: string;
+  priority?: string;
+  status?: string;
+  action?: "created" | "updated" | "deleted" | string;
+}
+
 export interface ZyraChatMessage {
   id: string;
   sessionId: string;
@@ -265,7 +291,7 @@ export interface ZyraChatMessage {
   actionType: string | null;
   status: string;
   testcases: ZyraChatTestcaseRow[];
-  activity: Array<{ actor?: string; title?: string; detail?: string; createdAt?: string }>;
+  activity: Array<{ actor?: string; title?: string; detail?: string; createdAt?: string; meta?: ZyraActivityMeta }>;
   createdAt: string;
   /** Set when this message proposed create/update/archive operations awaiting review/Save. */
   reviewRequestId?: string | null;
@@ -531,6 +557,7 @@ export async function createAsistenQaTask(
     notionPageIds?: string[];
     knowledgeItemIds?: string[];
     count?: number;
+    taskType?: "test_cases" | "requirements";
   }
 ): Promise<GenerateAiTestCasesResponse & { task: AsistenQaTask; tokenUsage: { input: number; output: number; total: number } }> {
   return api(`/api/projects/${projectId}/agents/asistenqa/tasks`, {

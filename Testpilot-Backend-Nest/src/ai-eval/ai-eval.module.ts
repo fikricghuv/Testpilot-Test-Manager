@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+import { forwardRef, Module } from "@nestjs/common";
 import { AdminModule } from "../admin/admin.module";
 import { LegacyModule } from "../legacy/legacy.module";
 import { AiEvalReportController } from "./ai-eval-report.controller";
@@ -12,7 +12,7 @@ import { ProjectAiEvalService } from "./project-ai-eval.service";
 import { RootCauseService } from "./root-cause.service";
 
 @Module({
-  imports: [LegacyModule, AdminModule],
+  imports: [forwardRef(() => LegacyModule), AdminModule],
   controllers: [AiEvalReportController, ProjectAiEvalController],
   providers: [
     EvalRunnerService,
