@@ -37,6 +37,8 @@ import { WorkspaceProjectsService } from "./workspace-projects.service";
 import { ZyraController } from "./zyra.controller";
 import { AdminNotificationsController } from "./admin-notifications.controller";
 import { ZyraAiService } from "./zyra-ai.service";
+import { WeeklyReportController } from "./weekly-report.controller";
+import { WeeklyReportService } from "./weekly-report.service";
 
 @Module({
   imports: [
@@ -54,8 +56,8 @@ import { ZyraAiService } from "./zyra-ai.service";
     forwardRef(() => AiEvalModule),
     forwardRef(() => ScriptRunnerModule)
   ],
-  controllers: [SignupController, DocumentWorkflowController, BugsController, ReportsController, KnowledgeController, PlansCyclesController, IntegrationsLegacyController, TestcasesController, WorkspaceProjectsController, ZyraController, AdminNotificationsController],
-  providers: [LegacyService, SignupService, ZyraProgressService, ZyraChatSessionService, KbExtractionRunnerService, DocumentWorkflowService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService],
-  exports: [LegacyService, DocumentWorkflowService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService]
+  controllers: [SignupController, DocumentWorkflowController, BugsController, ReportsController, KnowledgeController, PlansCyclesController, IntegrationsLegacyController, TestcasesController, WorkspaceProjectsController, ZyraController, AdminNotificationsController, WeeklyReportController],
+  providers: [LegacyService, SignupService, ZyraProgressService, ZyraChatSessionService, KbExtractionRunnerService, DocumentWorkflowService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService, WeeklyReportService],
+  exports: [LegacyService, DocumentWorkflowService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService, WeeklyReportService]
 })
 export class LegacyModule {}

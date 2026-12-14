@@ -490,6 +490,9 @@ export interface TestCaseExportFilters {
   /** Repository table column sort. Omitted keeps the server's default (ID sequence) order. */
   sortBy?: "id" | "title" | "priority";
   sortDir?: "asc" | "desc";
+  /** PDF only: include a 3rd manual signature slot for Project Owner (e.g. UAT suites). */
+  includePo?: boolean;
+  poName?: string;
 }
 
 // Mirrors the repository screen's own filters AND its current column sort (see loadSelectedSuiteCases'
@@ -500,10 +503,11 @@ export interface TestCaseExportFilters {
 // A non-empty `ids` short-circuits every other filter field: a user who ticked specific rows and
 // hit Export means exactly those rows, regardless of the suite/status/search filters still active
 // in the panel behind them. The column sort still applies, matching the on-screen row order.
-export function getExportUrl(projectId: string, format: "csv" | "xlsx", filters?: TestCaseExportFilters): string {
+export function getExportUrl(projectId: string, format: "csv" | "xlsx" | "pdf", filters?: TestCaseExportFilters): string {
   const sp = new URLSearchParams();
   if (filters?.ids?.length) {
     sp.set("ids", filters.ids.join(","));
+    if (format === "pdf" && filters?.suiteId) sp.set("suiteId", filters.suiteId);
   } else {
     if (filters?.suiteId) sp.set("suiteId", filters.suiteId);
     if (filters?.includeDescendants) sp.set("includeDescendants", "true");
@@ -520,6 +524,10 @@ export function getExportUrl(projectId: string, format: "csv" | "xlsx", filters?
   }
   if (filters?.sortBy) sp.set("sortBy", filters.sortBy);
   if (filters?.sortDir) sp.set("sortDir", filters.sortDir);
+  if (format === "pdf") {
+    if (filters?.includePo !== undefined) sp.set("includePo", filters.includePo ? "true" : "false");
+    if (filters?.poName?.trim()) sp.set("poName", filters.poName.trim());
+  }
   const qs = sp.toString();
   return `${API_BASE}/api/projects/${projectId}/testcases/export/${format}${qs ? `?${qs}` : ""}`;
 }

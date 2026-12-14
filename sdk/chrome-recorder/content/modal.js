@@ -13,6 +13,25 @@
   let statusMessage = "";
   let autoRunActive = false;
 
+  function safeSendMessage(message, callback) {
+    if (!chrome?.runtime?.id) {
+      statusMessage = "Extension reloaded — refresh halaman ini untuk melanjutkan.";
+      render();
+      if (typeof callback === "function") callback(null, new Error("Extension context invalidated."));
+      return;
+    }
+    try {
+      chrome.runtime.sendMessage(message, (res) => {
+        const lastErr = chrome.runtime.lastError || null;
+        if (typeof callback === "function") callback(res, lastErr);
+      });
+    } catch (err) {
+      statusMessage = "Extension reloaded — refresh halaman ini untuk melanjutkan.";
+      render();
+      if (typeof callback === "function") callback(null, err);
+    }
+  }
+
   function ensureModal() {
     if (host) return;
     host = document.createElement("div");
@@ -672,13 +691,13 @@
     makeDraggable(shadow.getElementById("drag-handle"));
 
     shadow.getElementById("btn-pause").onclick = () => {
-      chrome.runtime.sendMessage({ type: "TOGGLE_PAUSE" });
+      safeSendMessage({ type: "TOGGLE_PAUSE" });
     };
     shadow.getElementById("btn-assert").onclick = () => {
-      chrome.runtime.sendMessage({ type: "TOGGLE_ASSERT" });
+      safeSendMessage({ type: "TOGGLE_ASSERT" });
     };
     shadow.getElementById("btn-close").onclick = () => {
-      chrome.runtime.sendMessage({ type: "STOP_SESSION" });
+      safeSendMessage({ type: "STOP_SESSION" });
     };
     shadow.getElementById("tab-steps").onclick = () => {
       activeTab = "steps";
@@ -689,23 +708,23 @@
       render();
     };
     shadow.getElementById("btn-mask").onclick = () => {
-      chrome.runtime.sendMessage({ type: "TOGGLE_MASK_PASSWORDS" });
+      safeSendMessage({ type: "TOGGLE_MASK_PASSWORDS" });
     };
     shadow.getElementById("btn-clear").onclick = () => {
-      chrome.runtime.sendMessage({ type: "CLEAR_STEPS" });
+      safeSendMessage({ type: "CLEAR_STEPS" });
     };
     shadow.querySelectorAll("[data-del]").forEach((btn) => {
       btn.onclick = () => {
         const idx = Number(btn.getAttribute("data-del"));
-        chrome.runtime.sendMessage({ type: "REMOVE_STEP", index: idx });
+        safeSendMessage({ type: "REMOVE_STEP", index: idx });
       };
     });
     shadow.getElementById("btn-save-script").onclick = () => {
       statusMessage = "Saving script to RuangQA...";
       render();
-      chrome.runtime.sendMessage({ type: "SAVE_SCRIPT" }, (res) => {
-        if (chrome.runtime.lastError) {
-          statusMessage = chrome.runtime.lastError.message || "Failed to save";
+      safeSendMessage({ type: "SAVE_SCRIPT" }, (res, err) => {
+        if (err) {
+          statusMessage = err.message || "Failed to save";
         } else if (res?.ok) {
           statusMessage = "Script saved to RuangQA!";
         } else {
@@ -723,8 +742,8 @@
     }
   });
 
-  chrome.runtime.sendMessage({ type: "GET_SESSION" }, (res) => {
-    if (!chrome.runtime.lastError && res?.session) {
+  safeSendMessage({ type: "GET_SESSION" }, (res, err) => {
+    if (!err && res?.session) {
       currentSession = res.session;
       render();
     }

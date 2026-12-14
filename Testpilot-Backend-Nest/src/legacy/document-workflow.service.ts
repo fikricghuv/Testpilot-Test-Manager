@@ -485,6 +485,9 @@ export class DocumentWorkflowService {
     if (docType === "qa_assessment") {
       return { linkEntityType: "qa_assessment", linkEntityId: projectId };
     }
+    if (docType === "test_suite_cases") {
+      return { linkEntityType: "test_suite", linkEntityId: `${projectId}:${docId}` };
+    }
     return { linkEntityType: "release_readiness", linkEntityId: projectId };
   }
 

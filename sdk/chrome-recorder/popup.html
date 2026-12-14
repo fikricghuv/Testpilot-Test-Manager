@@ -51,7 +51,11 @@
   <input id="testcaseId" placeholder="22222222-..." />
   <label>Project API Token (tsbo_...)</label>
   <input id="token" type="password" placeholder="tsbo_..." />
-  <button id="startBtn">Start Recording on Current Tab</button>
+  <label style="display:flex;align-items:center;gap:6px;margin-bottom:10px;font-weight:400;cursor:pointer;">
+    <input id="incognito" type="checkbox" style="width:auto;margin:0;" />
+    Open in Incognito (clean session)
+  </label>
+  <button id="startBtn">Start Recording</button>
   <div id="status"></div>
   <script src="popup.js"></script>
 </body>

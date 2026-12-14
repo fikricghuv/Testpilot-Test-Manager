@@ -79,6 +79,8 @@ function resolveNotificationHref(n: AppNotification): string | null {
       return `/projects/${id}/release-readiness`;
     case "qa_assessment":
       return `/projects/${id}/qa-assessment`;
+    case "test_suite":
+      return projectId && entityId ? `/projects/${projectId}/testcases?suiteId=${entityId}` : null;
     default:
       return null;
   }
@@ -91,7 +93,7 @@ function resolveNotificationHref(n: AppNotification): string | null {
  * project and yield null.
  */
 const PROJECT_ID_ONLY_TYPES = new Set(["project", "project_members", "knowledge_base", "requirements", "zyra_chat", "zyra_task_board", "release_readiness", "qa_assessment"]);
-const PROJECT_PREFIXED_TYPES = new Set(["test_run", "test_plan", "project_integration", "testcase", "zyra_task", "knowledge_document", "bug"]);
+const PROJECT_PREFIXED_TYPES = new Set(["test_run", "test_plan", "project_integration", "testcase", "zyra_task", "knowledge_document", "bug", "test_suite"]);
 function notificationProjectId(n: AppNotification): string | null {
   const id = n.link_entity_id;
   if (!id) return null;

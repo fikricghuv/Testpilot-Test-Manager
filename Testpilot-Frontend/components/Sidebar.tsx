@@ -301,6 +301,7 @@ function SidebarContent() {
               <div className="space-y-0.5">
                 <NavLink href="/dashboard" label="Dashboard" icon="dashboard" active={pathname === "/dashboard"} collapsed={isCollapsed} />
                 <NavLink href="/projects" label="Projects" icon="folders" active={pathname === "/projects"} collapsed={isCollapsed} />
+                <NavLink href="/weekly-report" label="Weekly Report" icon="clipboardCheck" active={isPathActive("/weekly-report")} collapsed={isCollapsed} />
                 <NavLink href="/activity" label="Activity" icon="activity" active={pathname === "/activity"} collapsed={isCollapsed} />
                 {isPlatformAdmin && (
                   <NavLink href="/admin/ai-eval" label="AI Evaluation" icon="dashboard" active={isPathActive("/admin/ai-eval")} collapsed={isCollapsed} />

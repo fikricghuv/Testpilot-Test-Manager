@@ -35,6 +35,7 @@ interface DocumentSignaturePanelProps {
   slots: SignatureSlotConfig[];
   workflow: DocumentSignatureWorkflow | null;
   onWorkflowChange: (wf: DocumentSignatureWorkflow) => void;
+  embedded?: boolean;
 }
 
 export default function DocumentSignaturePanel({
@@ -45,6 +46,7 @@ export default function DocumentSignaturePanel({
   slots,
   workflow,
   onWorkflowChange,
+  embedded = false,
 }: DocumentSignaturePanelProps) {
   const { currentUser } = useAppData();
   const { projectMembers } = useProjectData();
@@ -179,8 +181,13 @@ export default function DocumentSignaturePanel({
     }
   })();
 
+  const Wrapper = embedded ? "div" : Card;
+  const wrapperClassName = embedded ? "space-y-4" : "p-5 space-y-4";
+  const requestGridCols = slots.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3";
+  const stepGridCols = (workflow?.steps.length ?? slots.length) === 2 ? "md:grid-cols-2" : "md:grid-cols-3";
+
   return (
-    <Card className="p-5 space-y-4">
+    <Wrapper className={wrapperClassName}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <IconSignature size={18} className="text-[var(--accent-light)]" />
@@ -220,7 +227,7 @@ export default function DocumentSignaturePanel({
 
       {canRequest ? (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className={`grid grid-cols-1 gap-3 ${requestGridCols}`}>
             {slots.map((slot, idx) => {
               const isTester = idx === 0;
               const assignedId = assignments[slot.slotKey] || "";
@@ -283,7 +290,7 @@ export default function DocumentSignaturePanel({
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className={`grid grid-cols-1 gap-3 ${stepGridCols}`}>
             {workflow?.steps.map((step) => {
               const isCurrent = activePendingStep?.id === step.id;
               return (
@@ -403,6 +410,6 @@ export default function DocumentSignaturePanel({
           )}
         </div>
       )}
-    </Card>
+    </Wrapper>
   );
 }

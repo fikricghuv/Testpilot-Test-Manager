@@ -262,6 +262,26 @@ function parsePlaywrightSpecToDebugSteps(scriptContent, fallbackUrl) {
   return steps;
 }
 
+function isAllowedIncognitoAccess() {
+  return new Promise((resolve) => {
+    chrome.extension.isAllowedIncognitoAccess((allowed) => resolve(Boolean(allowed)));
+  });
+}
+
+async function openTargetTab(url, incognito) {
+  if (incognito) {
+    const allowed = await isAllowedIncognitoAccess();
+    if (!allowed) {
+      throw new Error(
+        "Mode Incognito belum diizinkan untuk ekstensi ini. Buka chrome://extensions → Details → aktifkan 'Allow in Incognito', lalu coba lagi."
+      );
+    }
+    const win = await chrome.windows.create({ url, incognito: true, focused: true });
+    return win?.tabs?.[0] || null;
+  }
+  return chrome.tabs.create({ url, active: true });
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const senderTabId = sender.tab?.id;
 
@@ -280,7 +300,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
 
     (async () => {
-      const targetTab = await chrome.tabs.create({ url: openUrl, active: true });
+      const targetTab = await openTargetTab(openUrl, Boolean(p.incognito));
+      if (!targetTab?.id) {
+        sendResponse({ ok: false, error: "Could not open target browser tab." });
+        return;
+      }
       const tabId = targetTab.id;
       const sessions = await getSessions();
       sessions[tabId] = {
@@ -326,7 +350,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           targetTab = activeTab;
         }
       } else {
-        targetTab = await chrome.tabs.create({ url: p.targetUrl, active: true });
+        targetTab = await openTargetTab(p.targetUrl, Boolean(p.incognito));
       }
       if (!targetTab?.id) {
         sendResponse({ ok: false, error: "Could not resolve target browser tab." });

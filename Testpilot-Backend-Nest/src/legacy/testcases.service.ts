@@ -7,6 +7,8 @@ import { CustomFieldDefinitionDto } from "../custom-fields/custom-fields.types";
 import { SuitesCacheService } from "../cache/suites-cache.service";
 import { TestcasesListCacheService } from "../cache/testcases-list-cache.service";
 import { canonicalizeImportValue } from "../common/export-i18n";
+import { renderPdfFromHtml } from "../common/playwright-rpc.util";
+import { buildTestSuiteCasesPdfHtml, escHtml, type SignatureStepForPdf, type TestSuitePdfCaseItem } from "./document-pdf.templates";
 import { notificationLinks, notificationMessages } from "./notification-events";
 import { IntegrationsLegacyService } from "./integrations-legacy.service";
 import { notionPageKey } from "../integration-sync/notion-api";
@@ -843,6 +845,152 @@ export class TestcasesService {
       }
       return exportRow;
     });
+  }
+
+  async exportTestCasesPdf(
+    userId: string | null | undefined,
+    projectId: string,
+    query: Body = {}
+  ): Promise<{ fileName: string; buffer: Buffer }> {
+    const uid = this.requireUser(userId);
+    const project = (await this.legacy.requireProjectAccess(uid, projectId)) as Record<string, unknown>;
+    const projectName = String(project.name || "Project");
+
+    const rawSuiteId = typeof query.suiteId === "string" ? query.suiteId.trim() : "";
+    if (!rawSuiteId || !isUuid(rawSuiteId)) {
+      throw new BadRequestException({ error: "Pilih Test Suite terlebih dahulu untuk export PDF." });
+    }
+
+    const suiteRes = await this.db.query<{ id: string; name: string }>(
+      `SELECT id, name FROM suites WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL LIMIT 1`,
+      [rawSuiteId, projectId]
+    );
+    const suite = suiteRes.rows[0];
+    if (!suite) {
+      throw new NotFoundException({ error: "Test suite not found." });
+    }
+
+    const { filters, values, suiteSubtreeCteSql, customFieldJoinSql } = await this.buildTestcaseFilterFragments(projectId, query);
+    const where = filters.join(" AND ");
+    const orderBySql = this.buildTestcaseOrderBySql(query);
+
+    const casesRes = await this.db.query<{
+      id: string;
+      external_id: string | null;
+      title: string | null;
+      preconditions: string | null;
+      steps: unknown;
+      priority: string | null;
+      type: string | null;
+      status: string | null;
+      automation_status: string | null;
+    }>(
+      `${suiteSubtreeCteSql}SELECT testcases.id, testcases.external_id, testcases.title,
+              COALESCE(testcases.preconditions, '') AS preconditions,
+              testcases.steps,
+              COALESCE(testcases.priority, '') AS priority,
+              COALESCE(testcases.type, '') AS type,
+              COALESCE(testcases.status, '') AS status,
+              COALESCE(testcases.automation_status, '') AS automation_status
+       FROM testcases
+       LEFT JOIN suites s ON s.id = testcases.suite_id AND s.deleted_at IS NULL
+       ${customFieldJoinSql}
+       WHERE ${where}
+       ORDER BY ${orderBySql}`,
+      values
+    );
+
+    const cases: TestSuitePdfCaseItem[] = casesRes.rows.map((row) => {
+      const parsedSteps = this.legacy.safeSteps(row.steps);
+      const formattedSteps = parsedSteps
+        .map((step: any) => {
+          if (typeof step === "string") {
+            return { action: step, expectedResult: "" };
+          }
+          const action = String(step?.action || step?.step || step?.description || "").trim();
+          const expectedResult = String(step?.expectedResult || step?.expected || "").trim();
+          return { action, expectedResult };
+        })
+        .filter((s) => s.action || s.expectedResult);
+
+      return {
+        externalId: row.external_id || "",
+        title: row.title || "",
+        preconditions: row.preconditions || "",
+        steps: formattedSteps,
+        priority: row.priority || "",
+        type: row.type || "",
+        status: row.status || "",
+        automationStatus: row.automation_status || "",
+      };
+    });
+
+    const sigRes = await this.db.query<{
+      slot_key: string;
+      status: string;
+      signed_name: string | null;
+      signature_data_url: string | null;
+      signed_at: string | null;
+    }>(
+      `SELECT s.slot_key, s.status, s.signed_name, s.signature_data_url, s.signed_at
+       FROM document_signature_workflows w
+       JOIN document_signature_steps s ON s.workflow_id = w.id
+       WHERE w.project_id = $1 AND w.doc_type = 'test_suite_cases' AND w.doc_id = $2
+       ORDER BY s.step_order ASC`,
+      [projectId, suite.id]
+    );
+
+    const sigSteps: SignatureStepForPdf[] = sigRes.rows.map((r) => ({
+      slotKey: r.slot_key,
+      status: r.status,
+      signedName: r.signed_name,
+      signatureDataUrl: r.signature_data_url,
+      signedAt: r.signed_at,
+    }));
+
+    const hasIdsFilter = Boolean(typeof query.ids === "string" && query.ids.trim());
+    const selectionNote = hasIdsFilter ? `${cases.length} test case terpilih` : undefined;
+    const rawIncludePo = typeof query.includePo === "string" ? query.includePo.trim().toLowerCase() : "";
+    const includePo =
+      rawIncludePo === "true" || rawIncludePo === "1"
+        ? true
+        : rawIncludePo === "false" || rawIncludePo === "0"
+        ? false
+        : /\buat\b/i.test(suite.name || "");
+    const poName = typeof query.poName === "string" ? query.poName.trim().slice(0, 120) : "";
+    const exportedAtLabel = new Date().toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    });
+
+    const html = buildTestSuiteCasesPdfHtml({
+      projectName,
+      suiteName: suite.name || "Test Suite",
+      exportedAtLabel,
+      selectionNote,
+      includePo,
+      poName,
+      cases,
+      steps: sigSteps,
+    });
+
+    const buffer = await renderPdfFromHtml({
+      html,
+      landscape: true,
+      footerTemplate: `<div style="width:100%;font-size:8px;color:#64748b;padding:0 11mm;display:flex;justify-content:space-between;"><span>Test Cases — ${escHtml(suite.name || "Test Suite")}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      margin: { top: "10mm", bottom: "13mm", left: "11mm", right: "11mm" },
+    });
+
+    const safeSuiteSlug = String(suite.name || "suite")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "suite";
+
+    return {
+      fileName: `testcases-${safeSuiteSlug}.pdf`,
+      buffer,
+    };
   }
 
   /**

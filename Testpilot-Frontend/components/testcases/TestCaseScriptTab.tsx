@@ -169,6 +169,7 @@ export function TestCaseScriptTab({
   const [running, setRunning] = useState(false);
   const [runMode, setRunMode] = useState<"headless" | "headed">("headless");
   const [selectedBrowser, setSelectedBrowser] = useState<TestScriptBrowser>("chromium");
+  const [browserSessionMode, setBrowserSessionMode] = useState<"normal" | "incognito">("normal");
   const [launchingRecorder, setLaunchingRecorder] = useState(false);
   const [extensionReady, setExtensionReady] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
@@ -674,6 +675,7 @@ export function TestCaseScriptTab({
               testcaseTitle: session.testcaseTitle,
               testcaseExternalId: session.testcaseExternalId,
               targetUrl: trimmedUrl,
+              incognito: browserSessionMode === "incognito",
             },
           },
           "*"
@@ -685,7 +687,11 @@ export function TestCaseScriptTab({
         return;
       }
       setExtensionReady(true);
-      setSuccess("Web Recorder opened in a new tab. Click Save Script in the floating modal when done.");
+      setSuccess(
+        browserSessionMode === "incognito"
+          ? "Web Recorder opened in a clean Incognito window. Click Save Script in the floating modal when done."
+          : "Web Recorder opened in a new tab. Click Save Script in the floating modal when done."
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to start Web Recorder session.");
     } finally {
@@ -753,6 +759,7 @@ export function TestCaseScriptTab({
               targetUrl: targetUrl.trim() || null,
               scriptContent,
               autoRun,
+              incognito: browserSessionMode === "incognito",
             },
           },
           "*"
@@ -766,8 +773,12 @@ export function TestCaseScriptTab({
       setExtensionReady(true);
       setSuccess(
         autoRun
-          ? "Playwright started in visible Chrome tab via Extension. Report will appear when execution completes."
-          : "Step-by-Step Debugger opened in a new Chrome tab."
+          ? browserSessionMode === "incognito"
+            ? "Playwright started in a clean Incognito window via Extension. Report will appear when execution completes."
+            : "Playwright started in visible Chrome tab via Extension. Report will appear when execution completes."
+          : browserSessionMode === "incognito"
+            ? "Step-by-Step Debugger opened in a clean Incognito window."
+            : "Step-by-Step Debugger opened in a new Chrome tab."
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to launch Chrome Extension runner.");
@@ -1004,6 +1015,16 @@ export function TestCaseScriptTab({
                 <span className="mr-0.5 text-[10.5px] font-semibold uppercase tracking-wider text-[var(--muted-soft)]">
                   Extension
                 </span>
+                <select
+                  value={browserSessionMode}
+                  onChange={(e) => setBrowserSessionMode(e.target.value as "normal" | "incognito")}
+                  aria-label="Chrome session mode"
+                  title="Choose whether to open Chrome in your current profile or a clean Incognito window (requires Allow in Incognito in chrome://extensions)"
+                  className="h-7 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--foreground)] focus:outline-none"
+                >
+                  <option value="normal">Current browser</option>
+                  <option value="incognito">Incognito (clean)</option>
+                </select>
                 <Button
                   type="button"
                   variant="secondary"
@@ -1752,6 +1773,11 @@ export function TestCaseScriptTab({
               <li>
                 Klik <strong className="text-[var(--foreground)]">Load unpacked</strong>, pilih folder hasil ekstrak, lalu klik{" "}
                 <strong className="text-[var(--foreground)]">Re-check Connection</strong> (atau refresh halaman ini).
+              </li>
+              <li>
+                Opsional: untuk mode <strong className="text-[var(--foreground)]">Incognito (clean)</strong>, buka{" "}
+                <strong className="text-[var(--foreground)]">Details</strong> pada ekstensi lalu aktifkan{" "}
+                <strong className="text-[var(--foreground)]">Allow in Incognito</strong>.
               </li>
             </ol>
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2">

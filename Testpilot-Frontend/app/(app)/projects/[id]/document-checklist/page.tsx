@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   IconCheck,
   IconClipboardCheck,
+  IconCopy,
   IconEdit,
   IconExternalLink,
   IconLoader2,
+  IconMail,
   IconPlus,
   IconPrinter,
   IconSearch,
@@ -282,6 +284,52 @@ export default function DocumentChecklistPage() {
 
   // Delete confirm
   const [deletingItem, setDeletingItem] = useState<DocumentChecklistItem | null>(null);
+
+  // Security Testing Outlook modal
+  const [secModalOpen, setSecModalOpen] = useState(false);
+  const [secTo, setSecTo] = useState("");
+  const [secProjectLabel, setSecProjectLabel] = useState("");
+  const [secLinksText, setSecLinksText] = useState("");
+  const [secExtraNotes, setSecExtraNotes] = useState("");
+  const [secCopied, setSecCopied] = useState(false);
+
+  const normalizedSecProject = useMemo(() => {
+    const raw = (secProjectLabel || projectName || "Project").trim();
+    return /^project\b/i.test(raw) ? raw : `Project ${raw}`;
+  }, [secProjectLabel, projectName]);
+
+  const secEmailSubject = useMemo(
+    () => `Permohonan Security Testing - ${normalizedSecProject}`,
+    [normalizedSecProject]
+  );
+
+  const secEmailBody = useMemo(() => {
+    const links = secLinksText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const linkBlock = links.length > 0 ? links.join("\n") : "-";
+    const extra = secExtraNotes.trim();
+    return [
+      "Dear Tim Security,",
+      "",
+      `Sehubungan dengan pengembangan ${normalizedSecProject}, kami mohon bantuan Tim Security untuk melakukan Security Testing terhadap aplikasi tersebut sebelum aplikasi digunakan lebih lanjut.`,
+      "Berikut kami sampaikan informasi yang diperlukan untuk pelaksanaan pengujian:",
+      "",
+      "Link :",
+      linkBlock,
+      ...(extra ? ["", extra] : []),
+      "",
+      "Apabila terdapat dokumen atau informasi tambahan yang perlu kami lengkapi, mohon dapat diinformasikan kepada kami.",
+      "Demikian kami sampaikan. Atas perhatian dan kerjasamanya, kami ucapkan terima kasih.",
+    ].join("\n");
+  }, [normalizedSecProject, secLinksText, secExtraNotes]);
+
+  function openSecurityModal() {
+    setSecProjectLabel((prev) => prev || projectName || "");
+    setSecCopied(false);
+    setSecModalOpen(true);
+  }
   const [deleting, setDeleting] = useState(false);
 
   // Load template confirm
@@ -486,6 +534,13 @@ export default function DocumentChecklistPage() {
           }
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="secondary"
+                onClick={openSecurityModal}
+              >
+                <IconMail size={15} stroke={1.75} />
+                Request Security (Outlook)
+              </Button>
               <Button
                 variant="secondary"
                 disabled={items.length === 0 || exportingPdf}
@@ -910,6 +965,94 @@ export default function DocumentChecklistPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        open={secModalOpen}
+        onClose={() => setSecModalOpen(false)}
+        title="Request Security Testing (Outlook)"
+        className="max-w-3xl"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field>
+              <FieldLabel>Nama Project</FieldLabel>
+              <Input
+                value={secProjectLabel}
+                onChange={(e) => setSecProjectLabel(e.target.value)}
+                placeholder="Contoh: CR Subrogation PARI"
+              />
+            </Field>
+            <Field>
+              <FieldLabel>Email Tim Security (Opsional)</FieldLabel>
+              <Input
+                value={secTo}
+                onChange={(e) => setSecTo(e.target.value)}
+                placeholder="Kosongkan untuk pilih langsung di Outlook"
+              />
+            </Field>
+          </div>
+
+          <Field>
+            <FieldLabel>Daftar Link Aplikasi yang Diuji (1 link per baris)</FieldLabel>
+            <Textarea
+              rows={4}
+              value={secLinksText}
+              onChange={(e) => setSecLinksText(e.target.value)}
+              placeholder={"https://dev-app-brisurf.brins.co.id/Informasi/infoClaimSubro\nhttps://dev-app-brisurf.brins.co.id/subrovalidation/pari"}
+            />
+          </Field>
+
+          <Field>
+            <FieldLabel>Informasi Tambahan / Catatan (Opsional)</FieldLabel>
+            <Input
+              value={secExtraNotes}
+              onChange={(e) => setSecExtraNotes(e.target.value)}
+              placeholder="Contoh: Akun/environment testing tersedia di dokumen TRD terlampir"
+            />
+          </Field>
+
+          <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] p-3.5 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[var(--foreground)]">Preview Email</span>
+              <span className="text-[var(--muted)]">Subject: {secEmailSubject}</span>
+            </div>
+            <pre className="max-h-52 overflow-y-auto whitespace-pre-wrap rounded border border-[var(--border)] bg-[var(--surface)] p-3 font-sans text-xs leading-relaxed text-[var(--foreground)]">
+              {secEmailBody}
+            </pre>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] pt-3">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(`Subject: ${secEmailSubject}\n\n${secEmailBody}`);
+                  setSecCopied(true);
+                  setTimeout(() => setSecCopied(false), 2500);
+                } catch {
+                  // ignore clipboard fallback
+                }
+              }}
+            >
+              {secCopied ? <IconCheck size={15} /> : <IconCopy size={15} />}
+              {secCopied ? "Tersalin!" : "Copy Teks Email"}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => {
+                const to = secTo.trim();
+                const mailtoUrl = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(secEmailSubject)}&body=${encodeURIComponent(secEmailBody)}`;
+                window.location.href = mailtoUrl;
+              }}
+            >
+              <IconMail size={15} />
+              Buka di Outlook
+            </Button>
+          </div>
+        </div>
       </Modal>
 
       <ConfirmModal

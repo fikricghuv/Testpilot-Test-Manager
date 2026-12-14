@@ -276,6 +276,19 @@ export class TestcasesController {
     await sendWorkbook(res, "testcases.xlsx", exportSheetName(locale, "Test Cases"), localized.rows, localized.headers);
   }
 
+  @Get("/api/projects/:projectId/testcases/export/pdf")
+  async exportPdf(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Query() query: Record<string, any>,
+    @Res() res: Response
+  ) {
+    const file = await this.testcases.exportTestCasesPdf(req.userId, projectId, query);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${file.fileName}"`);
+    return res.send(file.buffer);
+  }
+
   @Get("/api/projects/:projectId/testcases/import/template")
   async template(
     @Req() req: AuthenticatedRequest,

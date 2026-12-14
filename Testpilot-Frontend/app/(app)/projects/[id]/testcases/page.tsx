@@ -23,6 +23,7 @@ import {
   IconPlayerPlay,
   IconPlus,
   IconSearch,
+  IconSignature,
   IconTable,
   IconTrash,
   IconUpload,
@@ -43,6 +44,7 @@ import {
   bulkDeleteTestCases,
   getExportUrl,
   getTemplateUrl,
+  getDocumentSignatureWorkflow,
   getRepositorySummary,
   listCustomFieldDefinitions,
   getCustomFieldValues,
@@ -63,11 +65,13 @@ import {
   type CustomFieldFilterCondition,
   type BugItem,
   type CustomTag,
+  type DocumentSignatureWorkflow,
   type ZyraSourceRef,
   notionPageKey,
 } from "@/lib/api";
 import { ZyraContextDrawer } from "@/components/agents/ZyraContextDrawer";
 import { TestCaseScriptTab } from "@/components/testcases/TestCaseScriptTab";
+import DocumentSignaturePanel from "@/components/signatures/DocumentSignaturePanel";
 
 function ManualRequirementsMultiSelect({
   requirements,
@@ -609,6 +613,36 @@ export default function TestCasesPage() {
   const [isImportExportMenuOpen, setIsImportExportMenuOpen] = useState(false);
   const importExportMenuRef = useRef<HTMLDivElement>(null);
   const [importToast, setImportToast] = useState<string | null>(null);
+  const [suiteSignatureWorkflow, setSuiteSignatureWorkflow] = useState<DocumentSignatureWorkflow | null>(null);
+  const [isSuiteSignOffModalOpen, setIsSuiteSignOffModalOpen] = useState(false);
+  const [includePoSignature, setIncludePoSignature] = useState(false);
+  const [poSignatureName, setPoSignatureName] = useState("");
+
+  const activeRealSuite = useMemo(
+    () => (activeSuiteId && activeSuiteId !== UNASSIGNED_SUITE_ID ? suites.find((s) => s.id === activeSuiteId) ?? null : null),
+    [activeSuiteId, suites]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeRealSuite) {
+      setSuiteSignatureWorkflow(null);
+      setIsSuiteSignOffModalOpen(false);
+      setIncludePoSignature(false);
+      return;
+    }
+    setIncludePoSignature(/\buat\b/i.test(activeRealSuite.name));
+    getDocumentSignatureWorkflow(projectId, "test_suite_cases", activeRealSuite.id)
+      .then((wf) => {
+        if (!cancelled) setSuiteSignatureWorkflow(wf);
+      })
+      .catch(() => {
+        if (!cancelled) setSuiteSignatureWorkflow(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, activeRealSuite]);
 
   function showImportToast(msg: string) {
     setImportToast(msg);
@@ -1056,6 +1090,8 @@ export default function TestCasesPage() {
       ids: selectedCaseIds.length ? selectedCaseIds : undefined,
       sortBy: suiteCasesSort?.column,
       sortDir: suiteCasesSort?.direction,
+      includePo: includePoSignature,
+      poName: poSignatureName,
     }),
     [
       activeSuiteId,
@@ -1072,6 +1108,8 @@ export default function TestCasesPage() {
       suiteTagFilter,
       selectedCaseIds,
       suiteCasesSort,
+      includePoSignature,
+      poSignatureName,
     ]
   );
 
@@ -1922,6 +1960,35 @@ export default function TestCasesPage() {
         {topBarEndEl &&
           createPortal(
             <div className="flex flex-wrap items-center gap-2">
+              {activeRealSuite && (
+                <button
+                  type="button"
+                  onClick={() => setIsSuiteSignOffModalOpen(true)}
+                  className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
+                >
+                  <IconSignature size={13} stroke={1.75} />
+                  Sign-off
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                      suiteSignatureWorkflow?.status === "completed"
+                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                        : suiteSignatureWorkflow?.status === "pending"
+                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                        : suiteSignatureWorkflow?.status === "rejected"
+                        ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                        : "bg-[var(--surface-secondary)] text-[var(--muted)]"
+                    }`}
+                  >
+                    {suiteSignatureWorkflow?.status === "completed"
+                      ? "Approved"
+                      : suiteSignatureWorkflow?.status === "pending"
+                      ? "Pending"
+                      : suiteSignatureWorkflow?.status === "rejected"
+                      ? "Rejected"
+                      : "Draft"}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setIsImportModalOpen(true)}
@@ -1962,6 +2029,26 @@ export default function TestCasesPage() {
                       <IconUpload size={14} stroke={1.75} className="text-[var(--muted-soft)]" />
                       Export as Excel{exportCasesSuffix}
                     </a>
+                    {activeRealSuite ? (
+                      <a
+                        href={getExportUrl(projectId, "pdf", currentTestCaseExportFilters)}
+                        target="_blank"
+                        rel="noreferrer"
+                        onClick={() => setIsImportExportMenuOpen(false)}
+                        className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-[var(--foreground)] hover:bg-[var(--surface-secondary)]"
+                      >
+                        <IconFileText size={14} stroke={1.75} className="text-[var(--muted-soft)]" />
+                        Export as PDF{exportCasesSuffix}
+                      </a>
+                    ) : (
+                      <div
+                        className="flex w-full cursor-not-allowed items-center gap-2.5 px-4 py-2 text-left text-sm text-[var(--muted-soft)] opacity-60"
+                        title="Pilih Test Suite terlebih dahulu untuk export PDF dengan TTD"
+                      >
+                        <IconFileText size={14} stroke={1.75} />
+                        Export as PDF (pilih suite)
+                      </div>
+                    )}
                     <div className="my-1 border-t border-[var(--border)]" />
                     <a
                       href={getTemplateUrl(projectId, "csv")}
@@ -3825,6 +3912,84 @@ export default function TestCasesPage() {
             {isRenamingSuite ? "Saving..." : "Save"}
           </Button>
         </div>
+      </Modal>
+
+      <Modal
+        open={isSuiteSignOffModalOpen && Boolean(activeRealSuite)}
+        onClose={() => setIsSuiteSignOffModalOpen(false)}
+        title={`Sign-off & Export PDF — ${activeRealSuite?.name || "Test Suite"}`}
+        className="max-w-3xl"
+      >
+        {activeRealSuite && (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-3">
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-[13px] font-semibold text-[var(--foreground)]">
+                  Dokumen Test Case — {activeRealSuite.name}
+                </div>
+                <div className="text-xs text-[var(--muted)]">
+                  Tanda tangan digital Tester &amp; Lead QA otomatis tersemat pada template PDF A4 Landscape.
+                </div>
+              </div>
+              <a
+                href={getExportUrl(projectId, "pdf", currentTestCaseExportFilters)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--cta-primary)] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--cta-hover)]"
+              >
+                <IconFileText size={15} stroke={1.75} />
+                Download PDF{exportCasesSuffix}
+              </a>
+            </div>
+
+            <div className="border-t border-[var(--border)] pt-4">
+              <DocumentSignaturePanel
+                embedded
+                projectId={projectId}
+                docType="test_suite_cases"
+                docId={activeRealSuite.id}
+                docTitle={activeRealSuite.name}
+                slots={[
+                  { slotKey: "pembuat", slotLabel: "Pembuat (Tester)", roleLabel: "Tester" },
+                  { slotKey: "mengetahui", slotLabel: "Mengetahui / Menyetujui (Lead QA)", roleLabel: "Lead QA" },
+                ]}
+                workflow={suiteSignatureWorkflow}
+                onWorkflowChange={setSuiteSignatureWorkflow}
+              />
+            </div>
+
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 space-y-3">
+              <label className="flex cursor-pointer items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-semibold text-[var(--foreground)]">
+                    Slot TTD Project Owner (PO)
+                  </div>
+                  <div className="text-[11px] text-[var(--muted)]">
+                    Tambahkan kolom tanda tangan ke-3 pada PDF untuk penandatanganan eksternal (seperti UAT).
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={includePoSignature}
+                  onChange={(e) => setIncludePoSignature(e.target.checked)}
+                  className="h-4 w-4 shrink-0 rounded border-[var(--border-strong)] accent-[var(--cta-primary)]"
+                />
+              </label>
+              {includePoSignature && (
+                <div className="border-t border-[var(--border)] pt-3">
+                  <label className="mb-1.5 block text-xs font-medium text-[var(--foreground)]">
+                    Nama Project Owner (PO)
+                  </label>
+                  <Input
+                    value={poSignatureName}
+                    onChange={(e) => setPoSignatureName(e.target.value)}
+                    placeholder="Contoh: Budi Santoso"
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* ── Import Modal ── */}

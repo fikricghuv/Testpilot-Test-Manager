@@ -3,6 +3,7 @@ export interface SignatureStepForPdf {
   status: string;
   signedName: string | null;
   signatureDataUrl: string | null;
+  signedAt?: string | null;
 }
 
 export function escHtml(value: unknown): string {
@@ -755,6 +756,300 @@ export function buildQaTestPlanPdfHtml(
       <td style="width:50%"><div class="sign-role">Disetujui,</div><div style="height:54px;"></div><div class="sign-name">${escHtml(signOff.approver2Name || "")}</div><div class="sign-title">${escHtml(signOff.approver2Role || "")}</div></td>
     </tr>
   </table>
+</body>
+</html>`;
+}
+
+// ── 5. Test Suite Test Cases PDF HTML (A4 Landscape) ──
+
+export interface TestSuitePdfCaseItem {
+  externalId: string;
+  title: string;
+  preconditions: string;
+  steps: Array<{ action: string; expectedResult: string }>;
+  priority: string;
+  type: string;
+  status: string;
+  automationStatus: string;
+}
+
+function formatSignatureDateLabel(raw: string | null | undefined): string {
+  if (!raw) return "";
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export function buildTestSuiteCasesPdfHtml(opts: {
+  projectName: string;
+  suiteName: string;
+  exportedAtLabel: string;
+  selectionNote?: string;
+  includePo?: boolean;
+  poName?: string;
+  cases: TestSuitePdfCaseItem[];
+  steps: SignatureStepForPdf[];
+}): string {
+  const { projectName, suiteName, exportedAtLabel, selectionNote, includePo, poName, cases, steps } = opts;
+
+  const pembuatStep = steps.find((s) => s.slotKey === "pembuat" && s.status === "signed");
+  const mengetahuiStep = steps.find((s) => s.slotKey === "mengetahui" && s.status === "signed");
+
+  const pembuatDate = formatSignatureDateLabel(pembuatStep?.signedAt);
+  const mengetahuiDate = formatSignatureDateLabel(mengetahuiStep?.signedAt);
+  const showPoSlot = Boolean(includePo || poName?.trim());
+  const signColWidth = showPoSlot ? "33.33%" : "50%";
+
+  const rowsHtml =
+    cases.length > 0
+      ? cases
+          .map((tc, idx) => {
+            const stepsHtml =
+              tc.steps.length > 0
+                ? `<ol class="step-list">${tc.steps
+                    .map(
+                      (st) =>
+                        `<li><div>${escHtml(st.action || "-")}</div>${
+                          st.expectedResult
+                            ? `<div class="expected"><span class="expected-lbl">Expected:</span> ${escHtml(st.expectedResult)}</div>`
+                            : ""
+                        }</li>`
+                    )
+                    .join("")}</ol>`
+                : `<span class="muted">-</span>`;
+
+            const metaLines = [
+              tc.priority ? `<div><span class="meta-k">Priority:</span> ${escHtml(tc.priority)}</div>` : "",
+              tc.type ? `<div><span class="meta-k">Type:</span> ${escHtml(tc.type)}</div>` : "",
+              tc.status ? `<div><span class="meta-k">Status:</span> ${escHtml(tc.status)}</div>` : "",
+              tc.automationStatus ? `<div><span class="meta-k">Auto:</span> ${escHtml(tc.automationStatus)}</div>` : "",
+            ]
+              .filter(Boolean)
+              .join("");
+
+            return `<tr>
+              <td class="center">${idx + 1}</td>
+              <td class="mono">${escHtml(tc.externalId || "-")}</td>
+              <td class="title-cell">${escHtml(tc.title || "-")}</td>
+              <td class="pre-cell">${tc.preconditions ? escHtml(tc.preconditions) : `<span class="muted">-</span>`}</td>
+              <td>${stepsHtml}</td>
+              <td class="meta-cell">${metaLines || `<span class="muted">-</span>`}</td>
+            </tr>`;
+          })
+          .join("")
+      : `<tr><td colspan="6" class="empty-row">Tidak ada test case pada scope ini.</td></tr>`;
+
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Test Cases — ${escHtml(suiteName)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm 11mm 13mm 11mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 9px;
+      line-height: 1.38;
+      color: #111827;
+      margin: 0;
+    }
+    .doc-header {
+      border: 1px solid #cbd5e1;
+      border-top: 3px solid #1e3a5f;
+      border-radius: 4px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+    }
+    .doc-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .doc-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e3a5f;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+    .doc-badge {
+      font-size: 8.5px;
+      font-weight: 700;
+      color: #1e3a5f;
+      background: #e2e8f0;
+      padding: 2px 7px;
+      border-radius: 3px;
+    }
+    .meta-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 8.5px;
+      color: #334155;
+    }
+    .meta-item strong { color: #0f172a; }
+    table.tc-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    table.tc-table thead { display: table-header-group; }
+    table.tc-table th {
+      background: #1e3a5f;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 8.5px;
+      text-align: left;
+      padding: 5px 6px;
+      border: 1px solid #1e3a5f;
+    }
+    table.tc-table th.center, table.tc-table td.center { text-align: center; }
+    table.tc-table td {
+      border: 1px solid #cbd5e1;
+      padding: 5px 6px;
+      vertical-align: top;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    table.tc-table tbody tr:nth-child(even) td { background: #f8fafc; }
+    table.tc-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
+    .mono { font-family: "Courier New", monospace; font-weight: 700; color: #1e3a5f; font-size: 8.5px; }
+    .title-cell { font-weight: 600; color: #0f172a; }
+    .pre-cell { white-space: pre-wrap; color: #334155; }
+    .meta-cell { font-size: 8px; line-height: 1.45; }
+    .meta-k { color: #64748b; font-weight: 600; }
+    .muted { color: #94a3b8; }
+    .empty-row { text-align: center; color: #64748b; padding: 18px; }
+    ol.step-list {
+      margin: 0;
+      padding-left: 14px;
+    }
+    ol.step-list li {
+      margin-bottom: 3px;
+    }
+    ol.step-list li:last-child { margin-bottom: 0; }
+    .expected {
+      margin-top: 1px;
+      color: #0f766e;
+      font-size: 8.3px;
+    }
+    .expected-lbl {
+      font-weight: 700;
+    }
+    .sign-section {
+      margin-top: 16px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .sign-section-title {
+      font-size: 9px;
+      font-weight: 700;
+      color: #1e3a5f;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      margin-bottom: 6px;
+    }
+    table.sign-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    table.sign-table td {
+      border: 1px solid #cbd5e1;
+      padding: 8px 12px;
+      text-align: center;
+      vertical-align: top;
+      background: #ffffff;
+    }
+    .sign-role {
+      font-size: 9px;
+      font-weight: 700;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    .sign-name {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #0f172a;
+      border-top: 1px solid #94a3b8;
+      display: inline-block;
+      min-width: 170px;
+      padding-top: 3px;
+      margin-top: 4px;
+    }
+    .sign-sub {
+      font-size: 8px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="doc-header">
+    <div class="doc-title-row">
+      <div class="doc-title">Test Case Specification — ${escHtml(suiteName)}</div>
+      <div class="doc-badge">Total: ${cases.length} Test Case</div>
+    </div>
+    <div class="meta-grid">
+      <div class="meta-item"><strong>Project:</strong> ${escHtml(projectName)}</div>
+      <div class="meta-item"><strong>Test Suite:</strong> ${escHtml(suiteName)}</div>
+      <div class="meta-item"><strong>Tanggal Export:</strong> ${escHtml(exportedAtLabel)}</div>
+      ${selectionNote ? `<div class="meta-item"><strong>Scope:</strong> ${escHtml(selectionNote)}</div>` : ""}
+    </div>
+  </div>
+
+  <table class="tc-table">
+    <thead>
+      <tr>
+        <th class="center" style="width:32px;">No</th>
+        <th style="width:76px;">ID</th>
+        <th style="width:165px;">Title</th>
+        <th style="width:135px;">Preconditions</th>
+        <th>Test Steps &amp; Expected Result</th>
+        <th style="width:105px;">Attributes</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml}
+    </tbody>
+  </table>
+
+  <div class="sign-section">
+    <div class="sign-section-title">Lembar Pengesahan</div>
+    <table class="sign-table">
+      <tr>
+        <td style="width:${signColWidth}">
+          <div class="sign-role">Pembuat (Tester)</div>
+          ${renderSigImg(steps, "pembuat", 56, 50)}
+          <div class="sign-name">${escHtml(signedName(steps, "pembuat", "________________________"))}</div>
+          <div class="sign-sub">${pembuatDate ? `Ditandatangani: ${escHtml(pembuatDate)}` : "Menunggu tanda tangan"}</div>
+        </td>
+        <td style="width:${signColWidth}">
+          <div class="sign-role">Mengetahui / Menyetujui (Lead QA)</div>
+          ${renderSigImg(steps, "mengetahui", 56, 50)}
+          <div class="sign-name">${escHtml(signedName(steps, "mengetahui", "________________________"))}</div>
+          <div class="sign-sub">${mengetahuiDate ? `Ditandatangani: ${escHtml(mengetahuiDate)}` : "Menunggu tanda tangan"}</div>
+        </td>
+        ${
+          showPoSlot
+            ? `<td style="width:${signColWidth}">
+          <div class="sign-role">Menyetujui (Project Owner)</div>
+          <div style="height:56px;">&nbsp;</div>
+          <div class="sign-name">${escHtml(poName?.trim() || "________________________")}</div>
+          <div class="sign-sub">Tanda tangan manual / e-sign</div>
+        </td>`
+            : ""
+        }
+      </tr>
+    </table>
+  </div>
 </body>
 </html>`;
 }

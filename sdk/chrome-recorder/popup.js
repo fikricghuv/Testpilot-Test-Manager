@@ -6,6 +6,7 @@ async function init() {
   document.getElementById("projectId").value = saved.projectId || "";
   document.getElementById("testcaseId").value = saved.testcaseId || "";
   document.getElementById("token").value = saved.token || "";
+  document.getElementById("incognito").checked = Boolean(saved.incognito);
 }
 
 document.getElementById("startBtn").addEventListener("click", async () => {
@@ -14,6 +15,7 @@ document.getElementById("startBtn").addEventListener("click", async () => {
   const projectId = document.getElementById("projectId").value.trim();
   const testcaseId = document.getElementById("testcaseId").value.trim();
   const token = document.getElementById("token").value.trim();
+  const incognito = document.getElementById("incognito").checked;
 
   if (!apiBaseUrl || !projectId || !testcaseId || !token) {
     statusEl.textContent = "Lengkapi semua field terlebih dahulu.";
@@ -21,7 +23,7 @@ document.getElementById("startBtn").addEventListener("click", async () => {
   }
 
   await chrome.storage.local.set({
-    [CONFIG_KEY]: { apiBaseUrl, projectId, testcaseId, token }
+    [CONFIG_KEY]: { apiBaseUrl, projectId, testcaseId, token, incognito }
   });
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -30,8 +32,8 @@ document.getElementById("startBtn").addEventListener("click", async () => {
   chrome.runtime.sendMessage(
     {
       type: "START_RECORDING",
-      useCurrentTab: true,
-      payload: { apiBaseUrl, projectId, testcaseId, token, targetUrl }
+      useCurrentTab: !incognito,
+      payload: { apiBaseUrl, projectId, testcaseId, token, targetUrl, incognito }
     },
     (res) => {
       if (chrome.runtime.lastError || !res?.ok) {
