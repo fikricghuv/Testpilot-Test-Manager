@@ -5,6 +5,7 @@ import { useParams } from "@/lib/routeParams";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
+  IconArrowRight,
   IconCheck,
   IconClipboardCheck,
   IconPlayerPlay,
@@ -411,109 +412,254 @@ export default function ProjectDashboardPage() {
       }
     >
       {/* Horizontal Release Stage Stepper */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {PROJECT_WORKFLOW_STAGE_ORDER.map((stage, idx) => {
-              const currentIdx = PROJECT_WORKFLOW_STAGE_ORDER.indexOf(workflowStage);
-              const isDone = idx < currentIdx;
-              const isActive = idx === currentIdx;
-              return (
-                <div key={stage} className="flex items-center gap-1.5">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                      isActive
-                        ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold"
-                        : isDone
-                        ? "border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--foreground)]"
-                        : "border-transparent text-[var(--muted-soft)]"
-                    }`}
-                  >
-                    {isDone ? (
-                      <IconCheck size={11} stroke={2.5} className="text-[var(--success-foreground)]" />
-                    ) : (
-                      <span className="font-mono text-[10px] opacity-70">{idx + 1}.</span>
-                    )}
-                    {PROJECT_WORKFLOW_STAGE_META[stage].label}
-                  </span>
-                  {idx < PROJECT_WORKFLOW_STAGE_ORDER.length - 1 && (
-                    <span className="text-[10px] text-[var(--border-strong)]">/</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          {workflowStageNote && (
-            <span className="text-[11px] text-[var(--muted)] truncate max-w-xs" title={workflowStageNote}>
-              {workflowStageNote}
-            </span>
-          )}
-        </div>
-      </div>
+      {(() => {
+        const mainStages = PROJECT_WORKFLOW_STAGE_ORDER.filter((s) => s !== "on_hold");
+        const isOnHold = workflowStage === "on_hold";
+        const currentIdx = isOnHold ? -1 : mainStages.indexOf(workflowStage);
+        const stepProgress = isOnHold
+          ? 0
+          : Math.round(((Math.max(0, currentIdx) + 1) / mainStages.length) * 100);
 
-      {/* QA Assessment & Governance Gate Bar */}
-      {qaAssessmentLoaded && (
-        <div
-          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
-          data-testid="qa-assessment-status-banner"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 space-y-0.5">
+        return (
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <IconClipboardCheck size={15} stroke={1.75} className="text-[var(--muted)]" />
-                <h2 className="text-[13px] font-semibold text-[var(--foreground)]">
-                  QA Assessment (Handover Dev → QA)
-                </h2>
-                {!qaAssessment ? (
-                  <StatusChip tone="warning">Belum Diisi</StatusChip>
-                ) : qaAssessmentWf?.status === "completed" ? (
-                  <StatusChip tone="success">Signed-off</StatusChip>
-                ) : qaAssessmentWf?.status === "pending" ? (
-                  <StatusChip tone="info">Menunggu Tanda Tangan</StatusChip>
-                ) : qaAssessmentWf?.status === "rejected" ? (
-                  <StatusChip tone="error">Perlu Revisi</StatusChip>
-                ) : (
-                  <StatusChip tone="neutral">Draft</StatusChip>
+                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
+                  Release Pipeline
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium tabular-nums ${
+                    isOnHold
+                      ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                      : "border-[var(--brand-primary)]/30 bg-[var(--brand-soft)] text-[var(--brand-primary)]"
+                  }`}
+                >
+                  {isOnHold
+                    ? "Paused · On Hold"
+                    : `Step ${currentIdx + 1}/${mainStages.length} · ${PROJECT_WORKFLOW_STAGE_META[workflowStage]?.label}`}
+                </span>
+                {workflowStageNote && (
+                  <span className="max-w-xs truncate text-[11px] text-[var(--muted)]" title={workflowStageNote}>
+                    — {workflowStageNote}
+                  </span>
                 )}
               </div>
-              {!qaAssessment ? (
-                <p className="text-[12px] text-[var(--ink-600)]">
-                  Lengkapi observasi awal (PIC QA, Risk, Severity, Impact Area) lalu generate PDF untuk tim Dev sebagai penanda pengujian dimulai.
-                </p>
-              ) : (
-                <p className="text-[12px] text-[var(--ink-600)]">
-                  PIC QA: <strong className="text-[var(--foreground)]">{qaAssessment.picQa || "—"}</strong> &middot;{" "}
-                  Risk: <strong className="text-[var(--foreground)]">{qaAssessment.finalRiskLevel || "—"}</strong> &middot;{" "}
-                  Impact:{" "}
-                  <strong className="text-[var(--foreground)]">
-                    {qaAssessment.impactAreas.length > 0 ? qaAssessment.impactAreas.join(", ") : "—"}
-                  </strong>
-                </p>
-              )}
+              <div className="flex items-center gap-2.5">
+                {!isOnHold && (
+                  <span className="text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                    <AnimatedNumber value={stepProgress} duration={360} />%
+                  </span>
+                )}
+                {canUpdateStage && (
+                  <button
+                    type="button"
+                    disabled={updatingStage}
+                    onClick={() => void handleQuickStageChange(isOnHold ? "auto" : "on_hold")}
+                    className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] disabled:opacity-50 ${
+                      isOnHold
+                        ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                        : "border-[var(--border)] bg-[var(--background)] text-[var(--muted)] hover:border-[var(--border-strong)] hover:text-[var(--foreground)]"
+                    }`}
+                  >
+                    {isOnHold ? "Resume Pipeline" : "On Hold"}
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Link
-                href={`/projects/${projectId}/document-checklist`}
-                className="inline-flex min-h-[44px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] transition-[border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] active:scale-[0.98]"
-              >
-                Doc Checklist
-              </Link>
-              <Link
-                href={`/projects/${projectId}/release-readiness`}
-                className="inline-flex min-h-[44px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] transition-[border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] active:scale-[0.98]"
-              >
-                Release Readiness
-              </Link>
-              <Link
-                href={`/projects/${projectId}/qa-assessment`}
-                className="inline-flex min-h-[44px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
-              >
-                {qaAssessment ? "Buka / Cetak PDF" : "Isi QA Assessment"}
-              </Link>
+
+            <div className={`overflow-x-auto pb-0.5 transition-opacity duration-200 ease-[var(--ease-out)] ${isOnHold ? "opacity-55" : "opacity-100"}`}>
+              <div className="grid min-w-[740px] grid-cols-9">
+                {mainStages.map((stage, idx) => {
+                  const isDone = !isOnHold && idx < currentIdx;
+                  const isActive = !isOnHold && idx === currentIdx;
+                  const isLast = idx === mainStages.length - 1;
+                  const label = PROJECT_WORKFLOW_STAGE_META[stage].label;
+
+                  return (
+                    <button
+                      key={stage}
+                      type="button"
+                      disabled={!canUpdateStage || updatingStage}
+                      onClick={() => void handleQuickStageChange(stage)}
+                      title={`Set stage to ${label}`}
+                      className="group relative flex flex-col items-center px-1 text-center disabled:cursor-default"
+                    >
+                      {/* Connector lines (base track + GPU-accelerated scaleX fill) */}
+                      {idx > 0 && (
+                        <span aria-hidden="true" className="absolute left-0 right-1/2 top-[11px] h-[2px] overflow-hidden bg-[var(--border)]">
+                          <span
+                            className={`block h-full w-full origin-left bg-[var(--brand-primary)] transition-transform duration-300 ease-[var(--ease-out-quad)] ${
+                              isDone || isActive ? "scale-x-100" : "scale-x-0"
+                            }`}
+                          />
+                        </span>
+                      )}
+                      {!isLast && (
+                        <span aria-hidden="true" className="absolute left-1/2 right-0 top-[11px] h-[2px] overflow-hidden bg-[var(--border)]">
+                          <span
+                            className={`block h-full w-full origin-left bg-[var(--brand-primary)] transition-transform duration-300 ease-[var(--ease-out-quad)] ${
+                              isDone ? "scale-x-100" : "scale-x-0"
+                            }`}
+                          />
+                        </span>
+                      )}
+
+                      {/* Step node */}
+                      <span className="relative z-10 flex h-6 w-6 items-center justify-center">
+                        {isActive && (
+                          <span
+                            aria-hidden="true"
+                            className="animate-pipeline-pulse absolute inset-0 rounded-full bg-[var(--brand-primary)]"
+                          />
+                        )}
+                        <span
+                          className={`relative flex h-6 w-6 items-center justify-center rounded-full border text-[10.5px] font-semibold tabular-nums transition-[transform,background-color,border-color,color,box-shadow] duration-[var(--motion-fast)] ease-[var(--ease-out-quad)] group-hover:-translate-y-[1px] group-active:scale-[0.94] ${
+                            isActive
+                              ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white ring-4 ring-[var(--brand-soft)]"
+                              : isDone
+                              ? "border-[var(--brand-primary)] bg-[var(--surface)] text-[var(--brand-primary)] group-hover:bg-[var(--brand-soft)]"
+                              : "border-[var(--border-strong)] bg-[var(--surface)] text-[var(--muted)] group-hover:border-[var(--foreground)]/40 group-hover:text-[var(--foreground)]"
+                          }`}
+                        >
+                          {isDone ? <IconCheck size={12} stroke={2.5} /> : idx + 1}
+                        </span>
+                      </span>
+
+                      {/* Step label */}
+                      <span
+                        className={`mt-1.5 w-full truncate text-[11px] leading-tight transition-colors duration-[var(--motion-fast)] ${
+                          isActive
+                            ? "font-semibold text-[var(--foreground)]"
+                            : isDone
+                            ? "font-medium text-[var(--foreground)]/80"
+                            : "text-[var(--muted)] group-hover:text-[var(--foreground)]"
+                        }`}
+                      >
+                        {label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
+
+      {/* QA Assessment & Governance Gate Bar */}
+      {qaAssessmentLoaded && (() => {
+        const wfStatus = qaAssessmentWf?.status;
+        const signedCount = qaAssessmentWf?.steps?.filter((s) => s.status === "signed").length ?? 0;
+        const totalSigners = qaAssessmentWf?.steps?.length ?? 0;
+
+        const riskColor =
+          qaAssessment?.finalRiskLevel === "High"
+            ? "text-[var(--error-foreground)]"
+            : qaAssessment?.finalRiskLevel === "Medium"
+            ? "text-[var(--warning-foreground)]"
+            : "text-[var(--foreground)]";
+
+        return (
+          <div
+            className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+            data-testid="qa-assessment-status-banner"
+          >
+            <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <IconClipboardCheck size={15} stroke={1.75} className="shrink-0 text-[var(--muted)]" />
+                  <h2 className="text-[13px] font-semibold text-[var(--foreground)]">
+                    QA Assessment (Handover Dev → QA)
+                  </h2>
+                  {!qaAssessment ? (
+                    <StatusChip tone="warning">Belum Diisi</StatusChip>
+                  ) : wfStatus === "completed" ? (
+                    <StatusChip tone="success">Signed-off</StatusChip>
+                  ) : wfStatus === "pending" ? (
+                    <StatusChip tone="info">Menunggu Tanda Tangan</StatusChip>
+                  ) : wfStatus === "rejected" ? (
+                    <StatusChip tone="error">Perlu Revisi</StatusChip>
+                  ) : (
+                    <StatusChip tone="neutral">Draft</StatusChip>
+                  )}
+                  {totalSigners > 0 && (
+                    <span className="text-[11px] font-medium text-[var(--muted)] tabular-nums">
+                      {signedCount}/{totalSigners} signed
+                    </span>
+                  )}
+                </div>
+                {!qaAssessment && (
+                  <p className="text-[12px] text-[var(--muted)]">
+                    Lengkapi observasi awal (PIC QA, Risk, Severity, Impact Area) lalu generate PDF untuk tim Dev sebagai penanda pengujian dimulai.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Link
+                  href={`/projects/${projectId}/document-checklist`}
+                  className="inline-flex min-h-[36px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] active:scale-[0.98]"
+                >
+                  Doc Checklist
+                </Link>
+                <Link
+                  href={`/projects/${projectId}/release-readiness`}
+                  className="inline-flex min-h-[36px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] active:scale-[0.98]"
+                >
+                  Release Readiness
+                </Link>
+                <Link
+                  href={`/projects/${projectId}/qa-assessment`}
+                  className="inline-flex min-h-[36px] sm:min-h-8 items-center justify-center gap-1.5 rounded-[6px] bg-[var(--denim)] px-3 py-1 text-xs font-medium text-white shadow-sm transition-[background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--denim-400)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+                >
+                  {qaAssessment ? "Buka / Cetak PDF" : "Isi QA Assessment"}
+                  <IconArrowRight size={13} stroke={2} />
+                </Link>
+              </div>
+            </div>
+
+            {qaAssessment && (
+              <div className="grid grid-cols-2 divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] bg-[var(--surface-secondary)]/35 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                <div className="px-4 py-2.5">
+                  <div className="text-[10.5px] font-medium uppercase tracking-[0.05em] text-[var(--muted)]">
+                    QA Lead / Reviewer
+                  </div>
+                  <div className="mt-0.5 truncate text-[12.5px] font-medium text-[var(--foreground)]">
+                    {qaAssessment.qaLeadReviewer || "—"}
+                  </div>
+                </div>
+                <div className="px-4 py-2.5">
+                  <div className="text-[10.5px] font-medium uppercase tracking-[0.05em] text-[var(--muted)]">
+                    PIC QA
+                  </div>
+                  <div className="mt-0.5 truncate text-[12.5px] font-medium text-[var(--foreground)]">
+                    {qaAssessment.picQa || "—"}
+                  </div>
+                </div>
+                <div className="px-4 py-2.5">
+                  <div className="text-[10.5px] font-medium uppercase tracking-[0.05em] text-[var(--muted)]">
+                    Risk Level
+                  </div>
+                  <div className={`mt-0.5 truncate text-[12.5px] font-semibold ${riskColor}`}>
+                    {qaAssessment.finalRiskLevel || "—"}
+                  </div>
+                </div>
+                <div className="px-4 py-2.5">
+                  <div className="text-[10.5px] font-medium uppercase tracking-[0.05em] text-[var(--muted)]">
+                    Impact Area
+                  </div>
+                  <div
+                    className="mt-0.5 truncate text-[12.5px] font-medium text-[var(--foreground)]"
+                    title={qaAssessment.impactAreas.join(", ")}
+                  >
+                    {qaAssessment.impactAreas.length > 0 ? qaAssessment.impactAreas.join(", ") : "—"}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {showGuideBanner && (
         <div

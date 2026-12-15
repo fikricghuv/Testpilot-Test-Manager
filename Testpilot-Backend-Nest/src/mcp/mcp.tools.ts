@@ -1,5 +1,6 @@
 import { BUG_SEVERITIES, LegacyService } from "../legacy/legacy.service";
 import { McpError, RpcCode, type McpTool, type McpToolContext } from "./mcp.types";
+import { buildExtendedMcpTools } from "./mcp.tools.extended";
 
 /** Per-item cap for tools that loop over a single-record legacy call once per array entry — kept
  * smaller than LegacyService.MAX_BULK_TESTCASES (which backs one atomic SQL statement) since each
@@ -25,7 +26,7 @@ const RUN_STATUSES = ["Planning", "In Progress", "Completed"] as const;
  * enforces project + scope before any handler runs, so handlers never re-check auth.
  */
 
-function requireString(args: Record<string, unknown>, key: string): string {
+export function requireString(args: Record<string, unknown>, key: string): string {
   const value = args[key];
   if (typeof value !== "string" || value.trim() === "") {
     throw new McpError(RpcCode.ToolExecutionError, `"${key}" is required and must be a non-empty string`);
@@ -68,7 +69,7 @@ function canonicalizeSeverity(body: Record<string, unknown>): Record<string, unk
  * for executions, whose owning project comes from a join (executions -> cycle_items -> cycles),
  * not a direct column — see requireExecutionOwner.
  */
-async function requireProjectOwnedRow(
+export async function requireProjectOwnedRow(
   ctx: McpToolContext,
   table: "testcases" | "suites" | "bugs" | "cycles" | "plans",
   id: string,
@@ -1577,6 +1578,7 @@ export function buildMcpTools(): McpTool[] {
         requireString(args, "parentFolderId");
         return ctx.legacy.moveKnowledgeFolder(ctx.projectId, ctx.userId, folderId, args);
       }
-    }
+    },
+    ...buildExtendedMcpTools()
   ];
 }

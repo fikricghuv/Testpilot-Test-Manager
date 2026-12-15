@@ -219,7 +219,11 @@ function SidebarContent() {
   }, [isOnTestCasesRepo]);
   const { workspace, currentUser, projects } = useAppData();
   const isPlatformAdmin = Boolean(currentUser?.isPlatformAdmin);
-  const activeProject = projectId ? projects.find((p) => p.id === projectId) : undefined;
+  const activeProject = projectId
+    ? projects.find(
+        (p) => p.id === projectId || p.key?.toLowerCase() === projectId.toLowerCase()
+      )
+    : undefined;
   const showPerformanceMenu = activeProject?.enablePerformance !== false;
   const showAiEvalMenu = activeProject?.enableAiEval !== false;
   const showDataValidationMenu = activeProject?.enableDataValidation !== false;

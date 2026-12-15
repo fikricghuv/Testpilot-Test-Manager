@@ -5,23 +5,27 @@ import Link from "next/link";
 import { useParams } from "@/lib/routeParams";
 import {
   IconCheck,
+  IconEye,
   IconKey,
   IconLoader2,
   IconRadar2,
+  IconSend,
   IconSparkles,
   IconWand,
 } from "@tabler/icons-react";
 import {
+  createAsistenQaTask,
   createTestCasesFromExplore,
   getAutomationAgentJob,
   getAutomationAuthConfig,
+  getUserErrorMessage,
   listAutomationAgentJobs,
   saveAutomationAuthConfig,
   startAutomationExplore,
   type AutomationAuthConfigSummary,
   type TestAgentJobRecord,
 } from "@/lib/api";
-import { Button, Card, Field, FieldLabel, Input, StatusChip } from "@/components/ui";
+import { Button, Card, ErrorBanner, Field, FieldLabel, Input, StatusChip } from "@/components/ui";
 import { Breadcrumbs, ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 
@@ -35,6 +39,8 @@ export default function PlaywrightAgentsPage() {
   const [activeJob, setActiveJob] = useState<TestAgentJobRecord | null>(null);
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [creatingCases, setCreatingCases] = useState(false);
+  const [sendingToTask, setSendingToTask] = useState(false);
+  const [createdTaskId, setCreatedTaskId] = useState<string | null>(null);
   const [jobs, setJobs] = useState<TestAgentJobRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -57,6 +63,15 @@ export default function PlaywrightAgentsPage() {
       setLoginUrl(authRes.loginUrl ?? "");
       setUsername(authRes.username ?? "");
       setJobs(jobsRes.list);
+      const latestExplore = jobsRes.list.find(
+        (j) => j.mode === "explore" && j.stage === "completed"
+      );
+      if (latestExplore) {
+        setActiveJob((prev) => prev ?? latestExplore);
+        setSelectedIndices((prev) =>
+          prev.length > 0 ? prev : latestExplore.discoveredScenarios.map((_, i) => i)
+        );
+      }
     } catch {
       // Ignore initial load error
     }
@@ -106,7 +121,51 @@ export default function PlaywrightAgentsPage() {
       setActiveJob(res.job);
     } catch (err) {
       setExploring(false);
-      setError(err instanceof Error ? err.message : "Failed to start Explorer agent.");
+      setError(getUserErrorMessage(err, "Failed to start Explorer agent."));
+    }
+  }
+
+  function handleViewJobScenarios(job: TestAgentJobRecord) {
+    setActiveJob(job);
+    setSelectedIndices(job.discoveredScenarios.map((_, i) => i));
+    setError(null);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  async function handleSendToTaskWindow() {
+    if (!activeJob || selectedIndices.length === 0) return;
+    const picked = selectedIndices
+      .map((i) => activeJob.discoveredScenarios[i])
+      .filter((s): s is NonNullable<typeof s> => Boolean(s));
+    if (picked.length === 0) return;
+
+    setSendingToTask(true);
+    setError(null);
+    setSuccess(null);
+    setCreatedTaskId(null);
+    try {
+      const scenariosSummary = picked
+        .map((sc, idx) => {
+          const steps = sc.steps.length > 0 ? `\nSteps: ${sc.steps.join(" -> ")}` : "";
+          const desc = sc.description ? `\nDescription: ${sc.description}` : "";
+          return `${idx + 1}. [${sc.priority}] ${sc.title}${desc}${steps}`;
+        })
+        .join("\n\n");
+
+      const res = await createAsistenQaTask(projectId, {
+        story: `Playwright 3-Agent DOM Discovery for ${activeJob.targetUrl || "target page"} (${picked.length} scenario${picked.length === 1 ? "" : "s"})`,
+        context: `Discovered scenarios from live DOM exploration of ${activeJob.targetUrl || "the application"}:\n\n${scenariosSummary}`,
+        count: picked.length,
+        taskType: "test_cases",
+      });
+      setCreatedTaskId(res.task.id);
+      setSuccess(`Sent ${picked.length} discovered scenario(s) to Asisten QA Task Window.`);
+    } catch (err) {
+      setError(getUserErrorMessage(err, "Failed to send scenarios to Task Window."));
+    } finally {
+      setSendingToTask(false);
     }
   }
 
@@ -122,7 +181,7 @@ export default function PlaywrightAgentsPage() {
       );
       void loadInitial();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create test cases.");
+      setError(getUserErrorMessage(err, "Failed to create test cases."));
     } finally {
       setCreatingCases(false);
     }
@@ -144,7 +203,7 @@ export default function PlaywrightAgentsPage() {
       setStorageStateJson("");
       setSuccess("Encrypted project authentication profile saved.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save auth profile.");
+      setError(getUserErrorMessage(err, "Failed to save auth profile."));
     } finally {
       setSavingAuth(false);
     }
@@ -169,15 +228,19 @@ export default function PlaywrightAgentsPage() {
       }
     >
       <div className="space-y-6">
-        {error && (
-          <p className="rounded-lg border border-[var(--error)]/40 bg-[var(--error-soft)] px-3 py-2 text-sm text-[var(--error-foreground)]">
-            {error}
-          </p>
-        )}
+        <ErrorBanner message={error} onDismiss={() => setError(null)} />
         {success && (
-          <p className="rounded-lg border border-[var(--success)]/40 bg-[var(--surface)] px-3 py-2 text-sm text-[var(--success-foreground)]">
-            {success}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--success)]/40 bg-[var(--surface)] px-3 py-2 text-sm text-[var(--success-foreground)]">
+            <span>{success}</span>
+            {createdTaskId && (
+              <Link
+                href={`/projects/${projectId}/agents/tasks/${createdTaskId}`}
+                className="font-medium underline hover:no-underline"
+              >
+                Open in Task Window →
+              </Link>
+            )}
+          </div>
         )}
 
         {/* Explorer Agent */}
@@ -218,22 +281,48 @@ export default function PlaywrightAgentsPage() {
             )}
           </div>
 
+          {activeJob?.mode === "explore" &&
+            activeJob.stage === "completed" &&
+            activeJob.discoveredScenarios.length === 0 && (
+              <div className="space-y-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/50 px-3.5 py-3 text-xs text-[var(--muted)]">
+                <div className="font-medium text-[var(--foreground)]">
+                  Discovered Scenarios (0)
+                </div>
+                <p>
+                  {activeJob.logs[activeJob.logs.length - 1]?.message ||
+                    "Explorer completed, but no scenarios were returned by the AI model for this page."}
+                </p>
+              </div>
+            )}
+
           {activeJob?.discoveredScenarios && activeJob.discoveredScenarios.length > 0 && (
             <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted)]">
                   Discovered Scenarios ({activeJob.discoveredScenarios.length})
                 </span>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={handleCreateCases}
-                  disabled={creatingCases || selectedIndices.length === 0}
-                >
-                  {creatingCases ? <IconLoader2 size={14} className="animate-spin" /> : <IconWand size={14} />}
-                  Create {selectedIndices.length} Test Case(s) &amp; Generate Scripts
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={handleSendToTaskWindow}
+                    disabled={sendingToTask || creatingCases || selectedIndices.length === 0}
+                  >
+                    {sendingToTask ? <IconLoader2 size={14} className="animate-spin" /> : <IconSend size={14} />}
+                    Send {selectedIndices.length} to Task Window
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleCreateCases}
+                    disabled={creatingCases || sendingToTask || selectedIndices.length === 0}
+                  >
+                    {creatingCases ? <IconLoader2 size={14} className="animate-spin" /> : <IconWand size={14} />}
+                    Create {selectedIndices.length} Test Case(s) &amp; Generate Scripts
+                  </Button>
+                </div>
               </div>
               <div className="space-y-2">
                 {activeJob.discoveredScenarios.map((sc, idx) => {
@@ -335,6 +424,19 @@ export default function PlaywrightAgentsPage() {
                   </div>
                   <div className="flex items-center gap-3 text-[var(--muted)]">
                     {j.attempt > 0 && <span>Attempt {j.attempt}/{j.maxAttempts}</span>}
+                    {j.mode === "explore" && j.stage === "completed" && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleViewJobScenarios(j)}
+                      >
+                        <IconEye size={13} />
+                        {j.discoveredScenarios.length > 0
+                          ? `View Scenarios (${j.discoveredScenarios.length})`
+                          : "View Result (0)"}
+                      </Button>
+                    )}
                     {j.testcaseId && (
                       <Link href={`/projects/${projectId}/testcases/${j.testcaseId}`} className="text-[var(--brand-primary)] underline">
                         Open Test Case

@@ -1,5 +1,13 @@
+import type { CustomFieldsService } from "../custom-fields/custom-fields.service";
+import type { CustomTagsService } from "../custom-tags/custom-tags.service";
+import type { DataValidationService } from "../data-validation/data-validation.service";
 import type { DatabaseService } from "../database/database.service";
+import type { DocumentWorkflowService } from "../legacy/document-workflow.service";
 import type { LegacyService } from "../legacy/legacy.service";
+import type { ReportsService } from "../legacy/reports.service";
+import type { WeeklyReportService } from "../legacy/weekly-report.service";
+import type { PerformanceTestsService } from "../performance-tests/performance-tests.service";
+import type { ScriptRunnerService } from "../script-runner/script-runner.service";
 
 /**
  * TestPilot MCP — protocol types.
@@ -135,6 +143,14 @@ export interface McpToolContext {
   scopes: TokenScope[];
   legacy: LegacyService;
   db: DatabaseService;
+  documentWorkflow?: DocumentWorkflowService;
+  reports?: ReportsService;
+  weeklyReport?: WeeklyReportService;
+  scriptRunner?: ScriptRunnerService;
+  customFields?: CustomFieldsService;
+  customTags?: CustomTagsService;
+  dataValidation?: DataValidationService;
+  performanceTests?: PerformanceTestsService;
 }
 
 export interface McpTool {

@@ -1,7 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, Optional } from "@nestjs/common";
+import { CustomFieldsService } from "../custom-fields/custom-fields.service";
+import { CustomTagsService } from "../custom-tags/custom-tags.service";
+import { DataValidationService } from "../data-validation/data-validation.service";
 import { DatabaseService } from "../database/database.service";
+import { DocumentWorkflowService } from "../legacy/document-workflow.service";
 import { LegacyService } from "../legacy/legacy.service";
+import { ReportsService } from "../legacy/reports.service";
+import { WeeklyReportService } from "../legacy/weekly-report.service";
+import { PerformanceTestsService } from "../performance-tests/performance-tests.service";
+import { ScriptRunnerService } from "../script-runner/script-runner.service";
 import type { ApiTokenContext } from "../common/request.types";
 import { buildMcpTools } from "./mcp.tools";
 import {
@@ -61,7 +69,15 @@ export class McpService {
 
   constructor(
     private readonly legacy: LegacyService,
-    private readonly db: DatabaseService
+    private readonly db: DatabaseService,
+    @Optional() private readonly documentWorkflow?: DocumentWorkflowService,
+    @Optional() private readonly reports?: ReportsService,
+    @Optional() private readonly weeklyReport?: WeeklyReportService,
+    @Optional() private readonly scriptRunner?: ScriptRunnerService,
+    @Optional() private readonly customFields?: CustomFieldsService,
+    @Optional() private readonly customTags?: CustomTagsService,
+    @Optional() private readonly dataValidation?: DataValidationService,
+    @Optional() private readonly performanceTests?: PerformanceTestsService
   ) {}
 
   /** Actor id for the well-known "testpilot-mcp" agent (V65), used to attribute token-authed writes. */
@@ -208,7 +224,15 @@ export class McpService {
       userId: principal.userId ?? null,
       scopes,
       legacy: this.legacy,
-      db: this.db
+      db: this.db,
+      documentWorkflow: this.documentWorkflow,
+      reports: this.reports,
+      weeklyReport: this.weeklyReport,
+      scriptRunner: this.scriptRunner,
+      customFields: this.customFields,
+      customTags: this.customTags,
+      dataValidation: this.dataValidation,
+      performanceTests: this.performanceTests
     };
 
     try {
