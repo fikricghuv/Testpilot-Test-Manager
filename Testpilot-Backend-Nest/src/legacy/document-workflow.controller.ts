@@ -126,6 +126,11 @@ export class DocumentWorkflowController {
     return res.send(file.buffer);
   }
 
+  @Get("/api/workspace/signatures/pending")
+  listMyPendingSignatures(@Req() req: AuthenticatedRequest) {
+    return this.documentWorkflow.listMyPendingSignatures(req.userId);
+  }
+
   @Get("/api/projects/:projectId/signatures/:docType/:docId")
   getDocumentSignatureWorkflow(
     @Req() req: AuthenticatedRequest,

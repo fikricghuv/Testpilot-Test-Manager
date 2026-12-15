@@ -86,10 +86,10 @@ export function RunProgressBar({
   const pct = (n: number) => `${total ? (n / total) * 100 : 0}%`;
   return (
     <div className="flex h-[5px] gap-0.5 overflow-hidden rounded-full bg-[var(--surface-secondary)]">
-      {passed > 0 && <div className="h-full" style={{ width: pct(passed), background: "var(--status-pass-dot)" }} />}
-      {failed > 0 && <div className="h-full" style={{ width: pct(failed), background: "var(--status-fail-dot)" }} />}
-      {blocked > 0 && <div className="h-full" style={{ width: pct(blocked), background: "var(--status-blocked-dot)" }} />}
-      {skipped > 0 && <div className="h-full" style={{ width: pct(skipped), background: "var(--status-skipped-dot)" }} />}
+      {passed > 0 && <div className="h-full origin-left transition-[width] duration-[var(--motion-base)] ease-[var(--ease-out)]" style={{ width: pct(passed), background: "var(--status-pass-dot)" }} />}
+      {failed > 0 && <div className="h-full origin-left transition-[width] duration-[var(--motion-base)] ease-[var(--ease-out)]" style={{ width: pct(failed), background: "var(--status-fail-dot)" }} />}
+      {blocked > 0 && <div className="h-full origin-left transition-[width] duration-[var(--motion-base)] ease-[var(--ease-out)]" style={{ width: pct(blocked), background: "var(--status-blocked-dot)" }} />}
+      {skipped > 0 && <div className="h-full origin-left transition-[width] duration-[var(--motion-base)] ease-[var(--ease-out)]" style={{ width: pct(skipped), background: "var(--status-skipped-dot)" }} />}
     </div>
   );
 }

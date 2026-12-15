@@ -232,6 +232,7 @@ export default function ReleaseReadinessPage() {
 
   return (
     <StandardPageLayout
+      className="animate-enter"
       header={
         <PageHeader
           title="QA Readiness Release"
@@ -294,7 +295,7 @@ export default function ReleaseReadinessPage() {
         <div className="w-full max-w-[220px]">
           <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-tertiary)]">
             <div
-              className="h-full rounded-full bg-[var(--success)] transition-[width]"
+              className="h-full origin-left rounded-full bg-[var(--success)] transition-[width] duration-[var(--motion-base)] ease-[var(--ease-out)]"
               style={{ width: `${progressStats.pct}%` }}
             />
           </div>
@@ -308,7 +309,7 @@ export default function ReleaseReadinessPage() {
       )}
 
       {savedNotice && (
-        <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+        <div className="animate-enter flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
           <IconCheck size={16} />
           {savedNotice}
         </div>
@@ -349,10 +350,10 @@ export default function ReleaseReadinessPage() {
               {RELEASE_TYPES.map((rt) => (
                 <label
                   key={rt}
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${
+                  className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-[13px] transition-[border-color,background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.98] ${
                     data.releaseType === rt
                       ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] font-medium text-[var(--foreground)]"
-                      : "border-[var(--border)] bg-[var(--background)] text-[var(--muted)]"
+                      : "border-[var(--border)] bg-[var(--background)] text-[var(--muted)] hover:border-[var(--border-strong)]"
                   }`}
                 >
                   <input
@@ -481,7 +482,7 @@ export default function ReleaseReadinessPage() {
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
               {data.mainChecklist.map((row, idx) => (
-                <tr key={row.no} className="hover:bg-[var(--surface-secondary)]/30">
+                <tr key={row.no} className="transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/30">
                   <td className="px-3 py-2 text-center font-mono text-xs text-[var(--muted-soft)]">{row.no}</td>
                   <td className="px-3 py-2 font-medium text-[var(--foreground)]">{row.area}</td>
                   <td className="px-3 py-2 text-[var(--foreground)]">{row.checklist}</td>
@@ -515,7 +516,7 @@ export default function ReleaseReadinessPage() {
                                 ),
                               }))
                             }
-                            className={`cursor-pointer rounded border px-2 py-0.5 text-[11.5px] font-semibold transition-colors ${
+                            className={`cursor-pointer rounded border px-2 py-0.5 text-[11.5px] font-semibold transition-[border-color,background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
                               active
                                 ? opt.value === "P"
                                   ? "border-[var(--success-foreground,#15803D)] bg-[var(--success-soft,#DCFCE7)] text-[var(--success-foreground,#15803D)]"
@@ -589,7 +590,7 @@ export default function ReleaseReadinessPage() {
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
               {data.adhocChecklist.map((row, idx) => (
-                <tr key={row.no}>
+                <tr key={row.no} className="transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/30">
                   <td className="px-3 py-2 text-center font-mono text-xs text-[var(--muted-soft)]">{row.no}</td>
                   <td className="px-3 py-2 text-[var(--foreground)]">{row.checklist}</td>
                   <td className="px-3 py-2">
@@ -608,10 +609,10 @@ export default function ReleaseReadinessPage() {
                                 ),
                               }))
                             }
-                            className={`cursor-pointer rounded border px-2 py-0.5 text-[11.5px] font-semibold ${
+                            className={`cursor-pointer rounded border px-2 py-0.5 text-[11.5px] font-semibold transition-[border-color,background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
                               active
                                 ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] text-[var(--accent-light)]"
-                                : "border-[var(--border)] bg-[var(--background)] text-[var(--muted)]"
+                                : "border-[var(--border)] bg-[var(--background)] text-[var(--muted)] hover:border-[var(--brand-primary)]"
                             }`}
                           >
                             {st}
@@ -736,10 +737,10 @@ export default function ReleaseReadinessPage() {
             ).map((opt) => (
               <label
                 key={opt.val}
-                className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-colors ${
+                className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.99] ${
                   data.releaseDecision === opt.val
                     ? "border-[var(--brand-primary)] bg-[var(--brand-soft)]/50"
-                    : "border-[var(--border)] bg-[var(--background)]"
+                    : "border-[var(--border)] bg-[var(--background)] hover:border-[var(--border-strong)]"
                 }`}
               >
                 <input
@@ -757,7 +758,7 @@ export default function ReleaseReadinessPage() {
             ))}
           </div>
           {data.releaseDecision === "CONDITIONAL_GO" && (
-            <div className="mt-3">
+            <div className="animate-enter mt-3">
               <FieldLabel className="mb-1 text-xs">Risk Acceptance Note</FieldLabel>
               <Input
                 value={data.conditionalRiskNote}

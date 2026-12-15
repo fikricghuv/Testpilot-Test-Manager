@@ -5,14 +5,10 @@ import { useParams } from "@/lib/routeParams";
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
-  IconFileText,
-  IconFolders,
+  IconCheck,
   IconClipboardCheck,
   IconPlayerPlay,
   IconBug,
-  IconRosetteDiscountCheck,
-  IconGauge,
-  IconCircleHalf2,
   IconTrendingUp,
   IconTrendingDown,
   IconActivity,
@@ -116,50 +112,45 @@ function activityDotColor(item: ActivityLogItem): string {
   return "var(--muted-soft)";
 }
 
-/* ───── stat card ───── */
-
-function StatCard({
-  href,
-  icon,
-  iconBg,
-  iconColor,
-  badge,
-  value,
-  label,
-  bar,
-}: {
-  href: string;
-  icon: ReactNode;
-  iconBg: string;
-  iconColor: string;
-  badge?: ReactNode;
-  value: ReactNode;
-  label: string;
-  bar?: ReactNode;
-}) {
+function ThinBar({ children, mounted = true }: { children: ReactNode; mounted?: boolean }) {
   return (
-    <Link href={href} className="group">
-      <Card className="flex flex-col p-4 transition-colors hover:border-[var(--border-strong)]">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="inline-flex w-fit rounded-[8px] p-2" style={{ background: iconBg }}>
-            <span style={{ color: iconColor }}>{icon}</span>
-          </div>
-          {badge}
-        </div>
-        <p className="text-[28px] font-semibold leading-none tracking-[-0.02em] text-[var(--foreground)]">{value}</p>
-        <p className="mt-1.5 text-[13px] text-[var(--muted)]">{label}</p>
-        {bar}
-      </Card>
-    </Link>
+    <div className="mt-2 h-[3px] overflow-hidden rounded-full bg-[var(--surface-secondary)]">
+      <div
+        className="flex h-full w-full origin-left gap-[1px]"
+        style={{
+          transform: mounted ? "scaleX(1)" : "scaleX(0)",
+          transition: "transform 500ms var(--ease-out)",
+        }}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 
-function ThinBar({ children }: { children: ReactNode }) {
-  return (
-    <div className="mt-2 flex h-[3px] gap-[1px] overflow-hidden rounded-full bg-[var(--surface-secondary)]">
-      {children}
-    </div>
+function AnimatedNumber({ value, duration = 450 }: { value: number; duration?: number }) {
+  const [display, setDisplay] = useState<number>(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0
   );
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplay(value);
+      return;
+    }
+    let rafId = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(value * eased));
+      if (progress < 1) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [value, duration]);
+
+  return <>{display}</>;
 }
 
 /* ═══════════════════ MAIN PAGE ═══════════════════ */
@@ -188,6 +179,15 @@ export default function ProjectDashboardPage() {
   const [loading, setLoading] = useState(!cached);
   // The runs and activity panels fill in after the summary has already put the page on screen.
   const [panelsLoading, setPanelsLoading] = useState(!cached);
+  const [barsMounted, setBarsMounted] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+
+  useEffect(() => {
+    if (loading || !summary || barsMounted) return;
+    const id = requestAnimationFrame(() => setBarsMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, [loading, summary, barsMounted]);
 
   useEffect(() => {
     // Reset for the new projectId — otherwise navigating from one project's dashboard straight
@@ -384,7 +384,7 @@ export default function ProjectDashboardPage() {
               </Link>
               <Link
                 href={`/projects/${projectId}/plans?create=1`}
-                className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-[var(--denim)] px-4 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-[var(--denim-400)]"
+                className="inline-flex h-9 items-center gap-2 rounded-[6px] bg-[var(--denim)] px-4 text-[13px] font-medium text-white shadow-sm transition-[background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--denim-400)] active:scale-[0.98]"
               >
                 <IconPlus size={15} stroke={2} />
                 New test plan
@@ -394,48 +394,101 @@ export default function ProjectDashboardPage() {
         />
       }
     >
-      {/* QA Assessment Intake Gate Status */}
-      {qaAssessmentLoaded && (
-        <Card className="p-3.5" data-testid="qa-assessment-status-banner">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-secondary)] text-[var(--foreground)]">
-                <IconClipboardCheck size={16} stroke={1.75} />
-              </div>
-              <div className="space-y-0.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-[13px] font-semibold text-[var(--foreground)]">
-                    QA Assessment (Handover Dev → QA)
-                  </h2>
-                  {!qaAssessment ? (
-                    <StatusChip tone="warning">Belum Diisi</StatusChip>
-                  ) : qaAssessmentWf?.status === "completed" ? (
-                    <StatusChip tone="success">Signed-off</StatusChip>
-                  ) : qaAssessmentWf?.status === "pending" ? (
-                    <StatusChip tone="info">Menunggu Tanda Tangan</StatusChip>
-                  ) : qaAssessmentWf?.status === "rejected" ? (
-                    <StatusChip tone="error">Perlu Revisi</StatusChip>
-                  ) : (
-                    <StatusChip tone="neutral">Draft</StatusChip>
+      {/* Horizontal Release Stage Stepper */}
+      <div className="animate-enter rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PROJECT_WORKFLOW_STAGE_ORDER.map((stage, idx) => {
+              const currentIdx = PROJECT_WORKFLOW_STAGE_ORDER.indexOf(workflowStage);
+              const isDone = idx < currentIdx;
+              const isActive = idx === currentIdx;
+              return (
+                <div key={stage} className="flex items-center gap-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                      isActive
+                        ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] text-[var(--brand-primary)] font-semibold"
+                        : isDone
+                        ? "border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--foreground)]"
+                        : "border-transparent text-[var(--muted-soft)]"
+                    }`}
+                  >
+                    {isDone ? (
+                      <IconCheck size={11} stroke={2.5} className="text-[var(--success-foreground)]" />
+                    ) : (
+                      <span className="font-mono text-[10px] opacity-70">{idx + 1}.</span>
+                    )}
+                    {PROJECT_WORKFLOW_STAGE_META[stage].label}
+                  </span>
+                  {idx < PROJECT_WORKFLOW_STAGE_ORDER.length - 1 && (
+                    <span className="text-[10px] text-[var(--border-strong)]">/</span>
                   )}
                 </div>
+              );
+            })}
+          </div>
+          {workflowStageNote && (
+            <span className="text-[11px] text-[var(--muted)] truncate max-w-xs" title={workflowStageNote}>
+              {workflowStageNote}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* QA Assessment & Governance Gate Bar */}
+      {qaAssessmentLoaded && (
+        <div
+          className="animate-enter rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
+          style={{ animationDelay: "40ms" }}
+          data-testid="qa-assessment-status-banner"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <IconClipboardCheck size={15} stroke={1.75} className="text-[var(--muted)]" />
+                <h2 className="text-[13px] font-semibold text-[var(--foreground)]">
+                  QA Assessment (Handover Dev → QA)
+                </h2>
                 {!qaAssessment ? (
-                  <p className="text-[12px] text-[var(--ink-600)]">
-                    Lengkapi observasi awal (PIC QA, Risk, Severity, Impact Area) lalu generate PDF untuk tim Dev sebagai penanda pengujian dimulai.
-                  </p>
+                  <StatusChip tone="warning">Belum Diisi</StatusChip>
+                ) : qaAssessmentWf?.status === "completed" ? (
+                  <StatusChip tone="success">Signed-off</StatusChip>
+                ) : qaAssessmentWf?.status === "pending" ? (
+                  <StatusChip tone="info">Menunggu Tanda Tangan</StatusChip>
+                ) : qaAssessmentWf?.status === "rejected" ? (
+                  <StatusChip tone="error">Perlu Revisi</StatusChip>
                 ) : (
-                  <p className="text-[12px] text-[var(--ink-600)]">
-                    PIC QA: <strong className="text-[var(--foreground)]">{qaAssessment.picQa || "—"}</strong> &middot;{" "}
-                    Risk: <strong className="text-[var(--foreground)]">{qaAssessment.finalRiskLevel || "—"}</strong> &middot;{" "}
-                    Impact:{" "}
-                    <strong className="text-[var(--foreground)]">
-                      {qaAssessment.impactAreas.length > 0 ? qaAssessment.impactAreas.join(", ") : "—"}
-                    </strong>
-                  </p>
+                  <StatusChip tone="neutral">Draft</StatusChip>
                 )}
               </div>
+              {!qaAssessment ? (
+                <p className="text-[12px] text-[var(--ink-600)]">
+                  Lengkapi observasi awal (PIC QA, Risk, Severity, Impact Area) lalu generate PDF untuk tim Dev sebagai penanda pengujian dimulai.
+                </p>
+              ) : (
+                <p className="text-[12px] text-[var(--ink-600)]">
+                  PIC QA: <strong className="text-[var(--foreground)]">{qaAssessment.picQa || "—"}</strong> &middot;{" "}
+                  Risk: <strong className="text-[var(--foreground)]">{qaAssessment.finalRiskLevel || "—"}</strong> &middot;{" "}
+                  Impact:{" "}
+                  <strong className="text-[var(--foreground)]">
+                    {qaAssessment.impactAreas.length > 0 ? qaAssessment.impactAreas.join(", ") : "—"}
+                  </strong>
+                </p>
+              )}
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Link
+                href={`/projects/${projectId}/document-checklist`}
+                className="inline-flex min-h-[44px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] transition-[border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] active:scale-[0.98]"
+              >
+                Doc Checklist
+              </Link>
+              <Link
+                href={`/projects/${projectId}/release-readiness`}
+                className="inline-flex min-h-[44px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)] px-2.5 py-1.5 text-xs font-medium text-[var(--foreground)] transition-[border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] active:scale-[0.98]"
+              >
+                Release Readiness
+              </Link>
               <Link
                 href={`/projects/${projectId}/qa-assessment`}
                 className="inline-flex min-h-[44px] sm:min-h-8 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
@@ -444,24 +497,25 @@ export default function ProjectDashboardPage() {
               </Link>
             </div>
           </div>
-        </Card>
+        </div>
       )}
 
       {showGuideBanner && (
-        <Card className="p-4" data-testid="empty-project-guide-banner">
+        <div
+          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5"
+          data-testid="empty-project-guide-banner"
+        >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface-secondary)] text-[var(--foreground)]">
-                <IconBook size={16} stroke={1.75} />
-              </div>
-              <div className="space-y-0.5">
-                <h2 className="text-[14px] font-semibold text-[var(--foreground)]">
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2">
+                <IconBook size={15} stroke={1.75} className="text-[var(--muted)]" />
+                <h2 className="text-[13px] font-semibold text-[var(--foreground)]">
                   Baru memulai project ini?
                 </h2>
-                <p className="text-[13px] leading-relaxed text-[var(--ink-600)]">
-                  Siapkan Test Environment terlebih dahulu, lalu ikuti panduan langkah demi langkah untuk alur Manual Scenario, Automation Playwright, atau Performance k6.
-                </p>
               </div>
+              <p className="text-[12px] leading-relaxed text-[var(--ink-600)]">
+                Siapkan Test Environment terlebih dahulu, lalu ikuti panduan langkah demi langkah untuk alur Manual Scenario, Automation Playwright, atau Performance k6.
+              </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Button
@@ -481,190 +535,173 @@ export default function ProjectDashboardPage() {
               </Button>
             </div>
           </div>
-        </Card>
+        </div>
       )}
 
-      {/* Primary stats */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-        <StatCard
-          href={`/projects/${projectId}/testcases`}
-          icon={<IconFileText size={18} stroke={1.75} />}
-          iconBg="var(--brand-soft)"
-          iconColor="var(--brand-primary)"
-          badge={
-            summary.testCases.addedThisWeek > 0 ? (
-              <StatusChip tone="success">+{summary.testCases.addedThisWeek} this week</StatusChip>
-            ) : undefined
-          }
-          value={summary.testCases.total}
-          label="Test cases"
-        />
+      {/* Unified QA Health Strip */}
+      <section
+        className="animate-enter overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+        style={{ animationDelay: "80ms" }}
+      >
+        <div className="grid grid-cols-2 divide-y divide-[var(--border-subtle)] lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+          <Link
+            href={`/projects/${projectId}/testcases`}
+            className="flex flex-col justify-between p-4 transition-colors hover:bg-[var(--surface-secondary)]/50"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[var(--muted)]">Test cases</span>
+              {summary.testCases.addedThisWeek > 0 && (
+                <StatusChip tone="success">+{summary.testCases.addedThisWeek} wk</StatusChip>
+              )}
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
+              <AnimatedNumber value={summary.testCases.total} />
+            </p>
+          </Link>
 
-        <StatCard
-          href={`/projects/${projectId}/reports`}
-          icon={<IconRosetteDiscountCheck size={18} stroke={1.75} />}
-          iconBg="var(--success-soft)"
-          iconColor="var(--success-foreground)"
-          badge={
-            summary.passRate.deltaThisWeek !== null ? (
-              <StatusChip tone={summary.passRate.deltaThisWeek >= 0 ? "success" : "error"}>
-                <span className="inline-flex items-center gap-1">
-                  {summary.passRate.deltaThisWeek >= 0 ? (
-                    <IconTrendingUp size={11} stroke={1.75} />
-                  ) : (
-                    <IconTrendingDown size={11} stroke={1.75} />
-                  )}
-                  {summary.passRate.deltaThisWeek >= 0 ? "+" : ""}
-                  {summary.passRate.deltaThisWeek}% this week
-                </span>
-              </StatusChip>
-            ) : undefined
-          }
-          value={
-            summary.passRate.value !== null ? (
-              <>
-                {summary.passRate.value}
-                <span className="text-[16px] font-medium text-[var(--muted)]">%</span>
-              </>
-            ) : (
-              "—"
-            )
-          }
-          // "All runs" because the project card's figure is the latest run's — two numbers that are
-          // both right but differ (0% vs 3% on one project) read as a bug under one label.
-          label="Pass rate · all runs"
-          bar={
-            summary.passRate.value !== null ? (
-              <ThinBar>
-                <div className="h-full rounded-full" style={{ width: `${summary.passRate.value}%`, background: "var(--success)" }} />
+          <Link
+            href={`/projects/${projectId}/reports`}
+            className="flex flex-col justify-between p-4 transition-colors hover:bg-[var(--surface-secondary)]/50"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[var(--muted)]">Pass rate · all runs</span>
+              {summary.passRate.deltaThisWeek !== null && (
+                <StatusChip tone={summary.passRate.deltaThisWeek >= 0 ? "success" : "error"}>
+                  <span className="inline-flex items-center gap-0.5">
+                    {summary.passRate.deltaThisWeek >= 0 ? (
+                      <IconTrendingUp size={11} stroke={1.75} />
+                    ) : (
+                      <IconTrendingDown size={11} stroke={1.75} />
+                    )}
+                    {summary.passRate.deltaThisWeek >= 0 ? "+" : ""}
+                    {summary.passRate.deltaThisWeek}%
+                  </span>
+                </StatusChip>
+              )}
+            </div>
+            <div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
+                {summary.passRate.value !== null ? (
+                  <>
+                    <AnimatedNumber value={summary.passRate.value} />
+                    <span className="text-[15px] font-medium text-[var(--muted)]">%</span>
+                  </>
+                ) : (
+                  "—"
+                )}
+              </p>
+              {summary.passRate.value !== null && (
+                <ThinBar mounted={barsMounted}>
+                  <div className="h-full rounded-full" style={{ width: `${summary.passRate.value}%`, background: "var(--success)" }} />
+                </ThinBar>
+              )}
+            </div>
+          </Link>
+
+          <Link
+            href={`/projects/${projectId}/cycles`}
+            className="flex flex-col justify-between p-4 transition-colors hover:bg-[var(--surface-secondary)]/50"
+          >
+            <span className="text-[11px] font-medium text-[var(--muted)]">Execution progress</span>
+            <div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
+                <AnimatedNumber value={summary.executionProgress.value} />
+                <span className="text-[15px] font-medium text-[var(--muted)]">%</span>
+              </p>
+              <ThinBar mounted={barsMounted}>
+                <div className="h-full rounded-full" style={{ width: `${summary.executionProgress.value}%`, background: "var(--info)" }} />
               </ThinBar>
-            ) : undefined
-          }
-        />
+            </div>
+          </Link>
 
-        {/*
-          * A distinct metric from Pass rate above: this is how much of the project's execution
-          * history has a result at all (Passed+Failed+Blocked+Skipped / total), while Pass rate is
-          * how much of what was actually run came back green. Basecamp report: the two used to be
-          * conflated on the Test Run and Test Plan pages, so they get their own tile here too.
-          */}
-        <StatCard
-          href={`/projects/${projectId}/cycles`}
-          icon={<IconGauge size={18} stroke={1.75} />}
-          iconBg="var(--info-soft)"
-          iconColor="var(--info-foreground)"
-          value={
-            <>
-              {summary.executionProgress.value}
-              <span className="text-[16px] font-medium text-[var(--muted)]">%</span>
-            </>
-          }
-          label="Execution progress"
-          bar={
-            <ThinBar>
-              <div className="h-full rounded-full" style={{ width: `${summary.executionProgress.value}%`, background: "var(--info)" }} />
-            </ThinBar>
-          }
-        />
+          <Link
+            href={`/projects/${projectId}/bugs`}
+            className="flex flex-col justify-between p-4 transition-colors hover:bg-[var(--surface-secondary)]/50"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[var(--muted)]">Open bugs</span>
+              {topSeverityRow && (
+                <StatusChip
+                  tone={
+                    topSeverityRow.label === "Critical" ? "error" : topSeverityRow.label === "High" ? "warning" : "neutral"
+                  }
+                >
+                  {topSeverityRow.count} {topSeverityRow.label.toLowerCase()}
+                </StatusChip>
+              )}
+            </div>
+            <div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
+                <AnimatedNumber value={openBugsTotal} />
+              </p>
+              {openBugsTotal > 0 && (
+                <ThinBar mounted={barsMounted}>
+                  {BREAKDOWN_ROWS.filter((r) => r.count > 0).map((r) => (
+                    <div
+                      key={r.label}
+                      className="h-full"
+                      title={`${r.count} ${r.label}`}
+                      style={{ width: `${severityPct(r.count)}%`, background: r.bar }}
+                    />
+                  ))}
+                </ThinBar>
+              )}
+            </div>
+          </Link>
 
-        <StatCard
-          href={`/projects/${projectId}/bugs`}
-          icon={<IconBug size={18} stroke={1.75} />}
-          iconBg="var(--error-soft)"
-          iconColor="var(--error-foreground)"
-          badge={
-            topSeverityRow ? (
-              <StatusChip
-                tone={
-                  topSeverityRow.label === "Critical" ? "error" : topSeverityRow.label === "High" ? "warning" : "neutral"
-                }
-              >
-                {topSeverityRow.count} {topSeverityRow.label.toLowerCase()}
-              </StatusChip>
-            ) : undefined
-          }
-          value={openBugsTotal}
-          label="Open bugs"
-          bar={
-            openBugsTotal > 0 ? (
-              <ThinBar>
-                {BREAKDOWN_ROWS.filter((r) => r.count > 0).map((r) => (
-                  <div
-                    key={r.label}
-                    className="h-full"
-                    title={`${r.count} ${r.label}`}
-                    style={{ width: `${severityPct(r.count)}%`, background: r.bar }}
-                  />
-                ))}
-              </ThinBar>
-            ) : undefined
-          }
-        />
+          <Link
+            href={`/projects/${projectId}/requirements`}
+            className="col-span-2 flex flex-col justify-between p-4 transition-colors hover:bg-[var(--surface-secondary)]/50 lg:col-span-1"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[var(--muted)]">Test coverage</span>
+              {summary.coverage.totalRequirements > 0 && (
+                <StatusChip tone="neutral">{summary.coverage.totalRequirements} reqs</StatusChip>
+              )}
+            </div>
+            <div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
+                {summary.coverage.pct !== null ? (
+                  <>
+                    <AnimatedNumber value={summary.coverage.pct} />
+                    <span className="text-[15px] font-medium text-[var(--muted)]">%</span>
+                  </>
+                ) : (
+                  "—"
+                )}
+              </p>
+              {summary.coverage.pct !== null && (
+                <ThinBar mounted={barsMounted}>
+                  <div className="h-full rounded-full" style={{ width: `${summary.coverage.pct}%`, background: "var(--info)" }} />
+                </ThinBar>
+              )}
+            </div>
+          </Link>
+        </div>
 
-        <StatCard
-          href={`/projects/${projectId}/requirements`}
-          icon={<IconCircleHalf2 size={18} stroke={1.75} />}
-          iconBg="var(--info-soft)"
-          iconColor="var(--info-foreground)"
-          badge={
-            summary.coverage.totalRequirements > 0 ? (
-              <StatusChip tone="neutral">of {summary.coverage.totalRequirements} reqs</StatusChip>
-            ) : undefined
-          }
-          value={
-            summary.coverage.pct !== null ? (
-              <>
-                {summary.coverage.pct}
-                <span className="text-[16px] font-medium text-[var(--muted)]">%</span>
-              </>
-            ) : (
-              "—"
-            )
-          }
-          label={summary.coverage.totalRequirements > 0 ? "Test coverage" : "Test coverage — no requirements linked"}
-          bar={
-            summary.coverage.pct !== null ? (
-              <ThinBar>
-                <div className="h-full rounded-full" style={{ width: `${summary.coverage.pct}%`, background: "var(--info)" }} />
-              </ThinBar>
-            ) : undefined
-          }
-        />
-      </div>
-
-      {/* Secondary stats */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard
-          href={`/projects/${projectId}/plans`}
-          icon={<IconClipboardCheck size={18} stroke={1.75} />}
-          iconBg="var(--brand-soft)"
-          iconColor="var(--brand-primary)"
-          value={summary.plans}
-          label="Test plans"
-        />
-
-        <StatCard
-          href={`/projects/${projectId}/testcases`}
-          icon={<IconFolders size={18} stroke={1.75} />}
-          iconBg="var(--success-soft)"
-          iconColor="var(--success-foreground)"
-          value={summary.suites}
-          label="Suites"
-        />
-
-        <StatCard
-          href={`/projects/${projectId}/cycles`}
-          icon={<IconPlayerPlay size={18} stroke={1.75} />}
-          iconBg="var(--warning-soft)"
-          iconColor="var(--warning-foreground)"
-          badge={summary.activeRuns > 0 ? <StatusChip tone="warning">running</StatusChip> : undefined}
-          value={summary.activeRuns}
-          label="Active runs"
-        />
-      </div>
+        {/* Secondary Slim Strip */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[var(--border-subtle)] bg-[var(--surface-secondary)]/60 px-4 py-2.5 text-xs">
+          <Link href={`/projects/${projectId}/plans`} className="inline-flex items-center gap-1.5 text-[var(--muted)] hover:text-[var(--foreground)]">
+            <span>Test plans:</span>
+            <strong className="font-semibold text-[var(--foreground)] tabular-nums">{summary.plans}</strong>
+          </Link>
+          <Link href={`/projects/${projectId}/testcases`} className="inline-flex items-center gap-1.5 text-[var(--muted)] hover:text-[var(--foreground)]">
+            <span>Suites:</span>
+            <strong className="font-semibold text-[var(--foreground)] tabular-nums">{summary.suites}</strong>
+          </Link>
+          <Link href={`/projects/${projectId}/cycles`} className="inline-flex items-center gap-1.5 text-[var(--muted)] hover:text-[var(--foreground)]">
+            <span>Active runs:</span>
+            <strong className="font-semibold text-[var(--foreground)] tabular-nums">{summary.activeRuns}</strong>
+            {summary.activeRuns > 0 && <StatusChip tone="warning">running</StatusChip>}
+          </Link>
+        </div>
+      </section>
 
       {/* Two-column: runs+bugs | activity */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_356px]">
+      <div
+        className="animate-enter grid grid-cols-1 gap-4 lg:grid-cols-[1fr_356px]"
+        style={{ animationDelay: "120ms" }}
+      >
         {/* Left column */}
         <div className="flex flex-col gap-4">
           {/* Recent runs panel */}
@@ -699,7 +736,7 @@ export default function ProjectDashboardPage() {
                         <span className="font-mono text-[11px] text-[var(--muted-soft)]">{formatRelative(run.createdAt)}</span>
                       </div>
                     </div>
-                    <ThinBar>
+                    <ThinBar mounted={barsMounted}>
                       {run.passed > 0 && (
                         <div className="h-full" style={{ width: `${(run.passed / run.totalCases) * 100}%`, background: "var(--status-pass-dot)" }} />
                       )}
@@ -746,7 +783,15 @@ export default function ProjectDashboardPage() {
                       {row.label}
                     </span>
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-secondary)]">
-                      <div className="h-full rounded-full" style={{ width: `${severityPct(row.count)}%`, background: row.bar }} />
+                      <div
+                        className="h-full origin-left rounded-full"
+                        style={{
+                          width: `${severityPct(row.count)}%`,
+                          background: row.bar,
+                          transform: barsMounted ? "scaleX(1)" : "scaleX(0)",
+                          transition: "transform 500ms var(--ease-out)",
+                        }}
+                      />
                     </div>
                     <span className="w-[18px] shrink-0 text-right text-[12px] font-semibold text-[var(--foreground)]">{row.count}</span>
                   </div>

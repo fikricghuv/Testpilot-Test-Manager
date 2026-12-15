@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Modal, StatusChip } from "@/components/ui";
 import type { FlakyTestRow, ReportsInsights } from "@/lib/api";
 import { HealthGauge } from "./charts";
-import { statusTone, LoadingBlock } from "./shared";
+import { AnimatedNumber, statusTone, LoadingBlock, useBarMounted } from "./shared";
 
 // A test can have hundreds of runs; the strip shows only the most recent ones so a row stays one line tall.
 const RUN_STRIP_MAX = 30;
@@ -32,7 +32,7 @@ function FlakyRow({ f }: { f: FlakyTestRow }) {
   const passed = f.runs.filter((r) => r.status === "Passed").length;
   const [open, setOpen] = useState(false);
   return (
-    <li className="flex flex-col gap-3 px-4 py-3.5 md:flex-row md:items-center md:gap-6">
+    <li className="flex flex-col gap-3 px-4 py-3.5 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/40 md:flex-row md:items-center md:gap-6">
       <div className="min-w-0 md:w-[38%]">
         <div className="flex items-center gap-2">
           <span className="shrink-0 rounded bg-[var(--surface-secondary)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--muted)]">{f.externalId}</span>
@@ -47,7 +47,7 @@ function FlakyRow({ f }: { f: FlakyTestRow }) {
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="mr-1 cursor-pointer text-[10.5px] font-medium text-[var(--brand)] underline-offset-2 hover:underline"
+              className="mr-1 cursor-pointer text-[10.5px] font-medium text-[var(--brand)] underline-offset-2 transition-[opacity,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:underline active:scale-[0.97]"
             >
               +{hidden} earlier
             </button>
@@ -94,6 +94,7 @@ function FlakyRow({ f }: { f: FlakyTestRow }) {
 }
 
 function CoverageHeatmap({ rows }: { rows: ReportsInsights["coverageBySuite"] }) {
+  const barMounted = useBarMounted();
   const tone = (pct: number) => (pct >= 70 ? "var(--success)" : pct >= 30 ? "var(--warning)" : "var(--error)");
   const bg = (pct: number) => (pct >= 70 ? "var(--success-soft)" : pct >= 30 ? "var(--warning-soft)" : "var(--error-soft)");
   const label = (pct: number) => (pct >= 70 ? "Good" : pct >= 30 ? "Low" : "Critical");
@@ -103,9 +104,9 @@ function CoverageHeatmap({ rows }: { rows: ReportsInsights["coverageBySuite"] })
         <div key={r.suiteName} className="flex items-center gap-3.5">
           <span className="w-28 shrink-0 truncate text-right text-[12px] text-[var(--muted)]">{r.suiteName}</span>
           <div className="h-4 flex-1 overflow-hidden rounded bg-[var(--surface-secondary)]">
-            <div className="h-full rounded" style={{ width: `${r.pct}%`, background: tone(r.pct), opacity: 0.75 }} />
+            <div className="h-full origin-left rounded transition-[width] duration-[var(--motion-base)] ease-[var(--ease-out)]" style={{ width: barMounted ? `${r.pct}%` : "0%", background: tone(r.pct), opacity: 0.75 }} />
           </div>
-          <span className="w-9 shrink-0 text-right font-mono text-[11px]" style={{ color: tone(r.pct) }}>{r.pct}%</span>
+          <span className="w-9 shrink-0 text-right font-mono text-[11px] tabular-nums" style={{ color: tone(r.pct) }}><AnimatedNumber value={r.pct} />%</span>
           <span
             className="w-[58px] shrink-0 rounded-full px-2 py-0.5 text-center text-[10px] font-semibold"
             style={{ background: bg(r.pct), color: tone(r.pct) }}
@@ -125,7 +126,7 @@ export function AIInsightsTab({ insights, loading }: { insights: ReportsInsights
   if (!insights) return <LoadingBlock label="No data available." />;
 
   return (
-    <div className="fade-in">
+    <div className="animate-enter">
       <div className="mb-1 flex items-center gap-2">
         <span className="text-[15px] font-semibold text-[var(--foreground)]">AI Insights</span>
         <span className="rounded-full bg-[var(--ai-soft)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--ai-primary)]">AI</span>
@@ -152,7 +153,7 @@ export function AIInsightsTab({ insights, loading }: { insights: ReportsInsights
               </div>
               <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--status-fail-text)]">Flaky tests</span>
             </div>
-            <div className="text-[22px] font-bold leading-none text-[var(--status-fail-text)]">{insights.flakyTests.length}</div>
+            <div className="text-[22px] font-bold leading-none tabular-nums text-[var(--status-fail-text)]"><AnimatedNumber value={insights.flakyTests.length} /></div>
             <div className="mt-1 text-[11px] leading-snug text-[var(--muted-soft)]">
               {insights.flakyTests[0] ? `${insights.flakyTests[0].externalId} alternated results across runs` : "None detected"}
             </div>
@@ -164,7 +165,7 @@ export function AIInsightsTab({ insights, loading }: { insights: ReportsInsights
               </div>
               <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--status-blocked-text)]">Coverage gaps</span>
             </div>
-            <div className="text-[22px] font-bold leading-none text-[var(--status-blocked-text)]">{insights.coverageGaps.length}</div>
+            <div className="text-[22px] font-bold leading-none tabular-nums text-[var(--status-blocked-text)]"><AnimatedNumber value={insights.coverageGaps.length} /></div>
             <div className="mt-1 text-[11px] leading-snug text-[var(--muted-soft)]">
               {insights.coverageGaps.length > 0 ? insights.coverageGaps.map((c) => c.suiteName).join(" & ") + " below 70%" : "All suites well covered"}
             </div>
@@ -176,7 +177,7 @@ export function AIInsightsTab({ insights, loading }: { insights: ReportsInsights
               </div>
               <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--info-foreground)]">Untested P1s</span>
             </div>
-            <div className="text-[22px] font-bold leading-none text-[var(--info-foreground)]">{insights.untestedP1Count}</div>
+            <div className="text-[22px] font-bold leading-none tabular-nums text-[var(--info-foreground)]"><AnimatedNumber value={insights.untestedP1Count} /></div>
             <div className="mt-1 text-[11px] leading-snug text-[var(--muted-soft)]">High-priority cases never executed</div>
           </div>
         </div>

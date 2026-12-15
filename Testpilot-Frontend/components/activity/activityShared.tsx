@@ -1,3 +1,7 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   IconBolt,
   IconBooks,
@@ -12,6 +16,7 @@ import {
   IconMessage,
   IconPaperclip,
   IconPlayerPlay,
+  IconSignature,
   IconSparkles,
   IconStack2,
   IconUsers,
@@ -21,7 +26,6 @@ import { Card, CardBody, StatusChip, type StatusChipProps } from "@/components/u
 import { cx } from "@/components/ui/cx";
 import { OwnerAvatar } from "@/components/testplans/PlanCard";
 import { formatDateTime, formatRelative as formatRelativeShared } from "@/lib/date";
-import { type ReactNode } from "react";
 
 // A workspace-scoped activity row also carries which project it belongs to (null for
 // pure workspace-level events like invites/membership changes with no project context).
@@ -74,6 +78,15 @@ const ACTION_META: Record<string, [string, StatusChipProps["tone"]]> = {
   execution_evidence_uploaded: ["Evidence added", "info"],
   triggered_run: ["Run started", "info"],
   reviewed: ["Reviewed", "success"],
+  signature_requested: ["Requested sign", "info"],
+  signed: ["Signed", "success"],
+  signature_rejected: ["Rejected", "warning"],
+  exported_pdf: ["Exported PDF", "info"],
+  weekly_report_created: ["Created", "success"],
+  weekly_report_updated: ["Updated", "info"],
+  weekly_report_deleted: ["Deleted", "error"],
+  weekly_pod_updated: ["POD updated", "info"],
+  weekly_dept_head_updated: ["Dept Head updated", "info"],
   zyra_chat_ai_failed: ["AI error", "error"],
   project_member_added: ["Added", "success"],
   project_member_role_changed: ["Role changed", "info"],
@@ -155,6 +168,12 @@ const ENTITY_META: Record<string, [string, typeof IconFileText]> = {
   document_checklist: ["Doc Checklist", IconClipboardCheck],
   performance_test: ["Performance Test", IconBolt],
   ai_eval: ["AI Eval", IconSparkles],
+  signature_workflow: ["Signature", IconSignature],
+  qa_assessment: ["QA Assessment", IconClipboardCheck],
+  release_readiness: ["Release Readiness", IconClipboardCheck],
+  weekly_report_entry: ["Weekly Report", IconClipboardList],
+  weekly_pod_summary: ["Weekly POD", IconClipboardList],
+  weekly_dept_head: ["Dept Head Report", IconClipboardList],
 };
 
 export function entityMeta(entityType: string): [string, typeof IconFileText] {
@@ -307,16 +326,63 @@ export function normalizeAgentDisplayName(name: string | null | undefined, fallb
   return trimmed;
 }
 
-export function ActivityRow({ item }: { item: AnyActivityLogItem }) {
+function entityHref(item: AnyActivityLogItem, projectIdOverride?: string): string | null {
+  if (
+    item.entityType === "weekly_report_entry" ||
+    item.entityType === "weekly_pod_summary" ||
+    item.entityType === "weekly_dept_head"
+  ) {
+    return "/weekly-report";
+  }
+  const pid = item.projectId || projectIdOverride;
+  if (!pid) return null;
+  if (item.entityType === "document_checklist") return `/projects/${pid}/document-checklist`;
+  if (item.entityType === "qa_assessment") return `/projects/${pid}/qa-assessment`;
+  if (item.entityType === "release_readiness") return `/projects/${pid}/release-readiness`;
+  if (!item.entityId) return null;
+  switch (item.entityType) {
+    case "testcase":
+      return `/projects/${pid}/testcases/${item.entityId}`;
+    case "suite":
+      return `/projects/${pid}/testcases?suiteId=${item.entityId}`;
+    case "plan":
+      return `/projects/${pid}/plans/${item.entityId}`;
+    case "cycle":
+      return `/projects/${pid}/cycles/${item.entityId}`;
+    case "bug":
+      return `/projects/${pid}/bugs/${item.entityId}`;
+    case "knowledge_document":
+      return `/projects/${pid}/knowledge-base/documents/${item.entityId}`;
+    case "performance_test":
+      return `/projects/${pid}/performance/${item.entityId}`;
+    default:
+      return null;
+  }
+}
+
+export function ActivityRow({
+  item,
+  projectId,
+  isLast = false,
+}: {
+  item: AnyActivityLogItem;
+  projectId?: string;
+  isLast?: boolean;
+}) {
   const [badgeLabel, tone] = actionMeta(item.action);
   const [entityLabel, EntityIcon] = entityMeta(item.entityType);
   const actorDisplay = item.actorKind === "agent" ? normalizeAgentDisplayName(item.actorName) : item.actorName || item.actorEmail || "System";
   const description = describeActivity(item);
+  const href = entityHref(item, projectId);
+  const displayEntityName = item.entityName === "Zyra chat" ? "Asisten QA chat" : item.entityName;
 
   return (
-    <div className="grid grid-cols-[32px_1fr_auto] items-start gap-3 py-3">
-      <ActorAvatar item={item} />
-      <div className="min-w-0">
+    <div className="grid grid-cols-[32px_1fr_auto] items-stretch gap-3 rounded-md px-1.5 -mx-1.5 py-3 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/35">
+      <div className="flex flex-col items-center">
+        <ActorAvatar item={item} />
+        {!isLast && <span className="mt-1.5 w-px flex-1 bg-[var(--border)]" />}
+      </div>
+      <div className="min-w-0 pb-0.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             className="text-[13px] font-medium"
@@ -329,11 +395,19 @@ export function ActivityRow({ item }: { item: AnyActivityLogItem }) {
             <EntityIcon size={13} stroke={1.75} />
             {entityLabel}
           </span>
-          {item.entityName && (
-            <span className="text-[13px] font-medium text-[var(--foreground)]">
-              {item.entityName === "Zyra chat" ? "Asisten QA chat" : item.entityName}
-            </span>
-          )}
+          {displayEntityName &&
+            (href ? (
+              <Link
+                href={href}
+                className="text-[13px] font-medium text-[var(--foreground)] underline-offset-2 transition-colors hover:text-[var(--accent-light)] hover:underline"
+              >
+                {displayEntityName}
+              </Link>
+            ) : (
+              <span className="text-[13px] font-medium text-[var(--foreground)]">
+                {displayEntityName}
+              </span>
+            ))}
           {item.projectName && (
             <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] text-[var(--muted)]">
               <IconFolder size={11} stroke={1.75} />
@@ -343,7 +417,7 @@ export function ActivityRow({ item }: { item: AnyActivityLogItem }) {
         </div>
         {description && <p className="mt-1 text-[12px] text-[var(--muted-soft)]">{description}</p>}
       </div>
-      <div className="shrink-0 text-right" title={formatAbsolute(item.createdAt)}>
+      <div className="shrink-0 text-right tabular-nums" title={formatAbsolute(item.createdAt)}>
         <div className="text-[12px] text-[var(--muted)]">{formatRelative(item.createdAt)}</div>
         <div className="mt-0.5 font-mono text-[11px] text-[var(--muted-soft)]">{formatAbsolute(item.createdAt)}</div>
       </div>
@@ -364,13 +438,48 @@ const WEEKLY_ROWS: { key: keyof ActivitySummary["weekly"]; label: string; dot: s
   { key: "deleted", label: "Deleted", dot: "bg-[var(--error)]" },
 ];
 
+function AnimatedCount({ value, duration = 420 }: { value: number; duration?: number }) {
+  const [display, setDisplay] = useState<number>(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0
+  );
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplay(value);
+      return;
+    }
+    let rafId = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(value * eased));
+      if (progress < 1) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [value, duration]);
+
+  return <>{display}</>;
+}
+
 export function ActivitySummaryPanel({ summary }: { summary: ActivitySummary | null }) {
+  const [barsMounted, setBarsMounted] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+
+  useEffect(() => {
+    if (!summary || summary.weekly.total === 0 || barsMounted) return;
+    const id = requestAnimationFrame(() => setBarsMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, [summary, barsMounted]);
+
   if (!summary || summary.weekly.total === 0) return null;
   const topMemberCount = summary.activeMembers[0]?.count || 1;
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card className="animate-enter">
         <CardBody className="p-4">
           <SummaryCardHeader>This week</SummaryCardHeader>
           <div className="flex flex-col">
@@ -386,19 +495,23 @@ export function ActivitySummaryPanel({ summary }: { summary: ActivitySummary | n
                   <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", row.dot)} aria-hidden />
                   <span className="text-[12px] text-[var(--muted)]">{row.label}</span>
                 </div>
-                <span className="text-[13px] font-semibold text-[var(--foreground)]">{summary.weekly[row.key]}</span>
+                <span className="text-[13px] font-semibold text-[var(--foreground)] tabular-nums">
+                  <AnimatedCount value={summary.weekly[row.key]} />
+                </span>
               </div>
             ))}
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
             <span className="text-[11px] text-[var(--muted)]">Total events</span>
-            <span className="text-[13px] font-bold text-[var(--foreground)]">{summary.weekly.total}</span>
+            <span className="text-[13px] font-bold text-[var(--foreground)] tabular-nums">
+              <AnimatedCount value={summary.weekly.total} />
+            </span>
           </div>
         </CardBody>
       </Card>
 
       {summary.activeMembers.length > 0 && (
-        <Card>
+        <Card className="animate-enter" style={{ animationDelay: "50ms" }}>
           <CardBody className="p-4">
             <SummaryCardHeader>Active members</SummaryCardHeader>
             <div className="flex flex-col gap-3">
@@ -416,14 +529,19 @@ export function ActivitySummaryPanel({ summary }: { summary: ActivitySummary | n
                       >
                         {label}
                       </div>
-                      <div className="text-[11px] text-[var(--muted)]">
+                      <div className="text-[11px] text-[var(--muted)] tabular-nums">
                         {m.count} action{m.count === 1 ? "" : "s"}
                       </div>
                     </div>
                     <div className="h-[3px] w-12 shrink-0 overflow-hidden rounded-full bg-[var(--surface-secondary)]">
                       <div
-                        className="h-full rounded-full"
-                        style={{ width: `${pct}%`, background: isAgent ? "var(--ai-primary)" : "var(--brand-primary)" }}
+                        className="h-full origin-left rounded-full"
+                        style={{
+                          width: `${pct}%`,
+                          background: isAgent ? "var(--ai-primary)" : "var(--brand-primary)",
+                          transform: barsMounted ? "scaleX(1)" : "scaleX(0)",
+                          transition: "transform 500ms var(--ease-out)",
+                        }}
                       />
                     </div>
                   </div>
@@ -435,7 +553,7 @@ export function ActivitySummaryPanel({ summary }: { summary: ActivitySummary | n
       )}
 
       {summary.byEntityType.length > 0 && (
-        <Card>
+        <Card className="animate-enter" style={{ animationDelay: "100ms" }}>
           <CardBody className="p-4">
             <SummaryCardHeader>By entity type</SummaryCardHeader>
             <div className="flex flex-col gap-2.5">
@@ -447,7 +565,7 @@ export function ActivitySummaryPanel({ summary }: { summary: ActivitySummary | n
                       <Icon size={13} stroke={1.75} className="text-[var(--muted)]" />
                       <span className="text-[12px] text-[var(--muted)]">{label}</span>
                     </div>
-                    <span className="text-[12px] font-medium text-[var(--foreground)]">{e.count}</span>
+                    <span className="text-[12px] font-medium text-[var(--foreground)] tabular-nums">{e.count}</span>
                   </div>
                 );
               })}

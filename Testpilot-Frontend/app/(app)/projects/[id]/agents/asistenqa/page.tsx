@@ -418,7 +418,7 @@ function ZyraChatOptionList({
             onClick={() => onChoose(choice)}
             disabled={!open}
             aria-pressed={chosen}
-            className={`flex w-full items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors ${chosen
+            className={`flex w-full items-start gap-3 rounded-lg border px-3 py-2.5 text-left transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.99] ${chosen
                 ? "border-[var(--brand-primary)] bg-[var(--brand-primary)]/10"
                 : "border-[var(--border)] bg-[var(--surface)]"
               } ${open ? "hover:border-[var(--brand-primary)] hover:bg-[var(--brand-primary)]/5" : "cursor-default opacity-70"}`}
@@ -611,7 +611,7 @@ function MessageBubble({
         {appliedRows.length > 0 && (
           <Link
             href={`/projects/${projectId}/testcases`}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 text-[11px] font-medium text-[var(--muted)] hover:border-[var(--brand-border)] hover:text-[var(--foreground)]"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 text-[11px] font-medium text-[var(--muted)] transition-[border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-border)] hover:text-[var(--foreground)] active:scale-[0.98]"
           >
             <IconClipboardCheck size={13} stroke={1.9} />
             {t("msg.viewTestCases")}
@@ -620,7 +620,7 @@ function MessageBubble({
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
+          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
         >
           <IconCopy size={13} stroke={1.9} />
           {copied ? t("copied") : t("copy")}
@@ -628,7 +628,7 @@ function MessageBubble({
         {sentToTask ? (
           <Link
             href={`/projects/${projectId}/agents/tasks`}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[var(--brand-border)] bg-[var(--brand-soft)] px-2.5 text-[11px] font-medium text-[var(--accent-light)] transition-[background-color,border-color,transform] duration-150 active:scale-[0.98]"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[var(--brand-border)] bg-[var(--brand-soft)] px-2.5 text-[11px] font-medium text-[var(--accent-light)] transition-[background-color,border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.98]"
           >
             <IconClipboardCheck size={13} stroke={1.9} />
             Open Task Board
@@ -638,7 +638,7 @@ function MessageBubble({
             type="button"
             onClick={() => void handleSendToTaskBoard()}
             disabled={sendingToTask}
-            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98] disabled:opacity-50"
+            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98] disabled:opacity-50"
           >
             <IconClipboardCheck size={13} stroke={1.9} />
             {sendingToTask ? "Sending…" : isRequirementTurn ? "Send Requirement Task" : "Send to Task Board"}
@@ -1944,7 +1944,7 @@ export default function ZyraChatPage() {
       {/* Full-bleed, full-height IDE-style workspace — same pattern as the Test Cases / Plan
         Details screens. `tc-fullbleed` makes the wrapping .testpilot-page drop its centered
         1280px cap + padding, so this fills the whole content region below the 3.5rem TopBar. */}
-      <main className="tc-fullbleed flex flex-col pb-4 pr-4 pt-4" style={{ height: "calc(100vh - 4rem)" }}>
+      <main className="animate-enter tc-fullbleed flex flex-col pb-4 pr-4 pt-4" style={{ height: "calc(100vh - 4rem)" }}>
         <div className="flex min-h-0 flex-1 flex-col">
           {/* This page takes over the shared TopBar: breadcrumb (start slot) + actions (end slot). */}
           {topBarStartEl &&
@@ -1966,11 +1966,11 @@ export default function ZyraChatPage() {
                     {agent.agent.active ? t("top.aiConnected") : t("top.noAiKey")}
                   </StatusChip>
                 )}
-                <Link href={`/projects/${projectId}/agents/tasks`} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]">
+                <Link href={`/projects/${projectId}/agents/tasks`} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]">
                   <IconClipboardCheck size={15} stroke={1.9} />
                   {t("top.taskBoard")}
                 </Link>
-                <Link href={`/projects/${projectId}/agents/asistenqa/settings`} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]">
+                <Link href={`/projects/${projectId}/agents/asistenqa/settings`} className="inline-flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]">
                   <IconSettings size={15} stroke={1.9} />
                   {t("top.settings")}
                 </Link>
@@ -2041,7 +2041,7 @@ export default function ZyraChatPage() {
                             void openSession(session.id);
                           }
                         }}
-                        className={`group flex w-full cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2.5 text-left transition-colors ${isActive
+                        className={`group flex w-full cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-2.5 text-left transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] ${isActive
                             ? "border-[var(--brand-border)] bg-[var(--surface-secondary)]"
                             : "border-transparent hover:bg-[var(--surface-secondary)]"
                           }`}
@@ -2054,7 +2054,7 @@ export default function ZyraChatPage() {
                             {formatTime(session.updatedAt, t.locale)}
                           </span>
                         </div>
-                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:opacity-100 group-focus-within:opacity-100">
                           <button
                             type="button"
                             title={t("rename.title")}
@@ -2062,7 +2062,7 @@ export default function ZyraChatPage() {
                               e.stopPropagation();
                               setRenameTarget(session);
                             }}
-                            className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--accent-light)]"
+                            className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface)] hover:text-[var(--accent-light)] active:scale-[0.97]"
                           >
                             <IconPencil size={12} stroke={1.75} />
                           </button>
@@ -2073,7 +2073,7 @@ export default function ZyraChatPage() {
                               e.stopPropagation();
                               setDeleteTarget(session);
                             }}
-                            className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--error-foreground)]"
+                            className="flex h-6 w-6 items-center justify-center rounded-[6px] text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface)] hover:text-[var(--error-foreground)] active:scale-[0.97]"
                           >
                             <IconTrash size={12} stroke={1.75} />
                           </button>
@@ -2107,7 +2107,7 @@ export default function ZyraChatPage() {
                 <div className="relative min-h-0 flex-1">
                   <div ref={messagesContainerRef} onScroll={handleMessagesScroll} className="h-full overflow-y-auto px-5 py-5 space-y-5">
                     {!messages.length && (
-                      <div className="flex h-full flex-col items-center justify-center gap-6 py-8">
+                      <div className="animate-enter flex h-full flex-col items-center justify-center gap-6 py-8">
                         {!agent?.agent.active ? (
                           <NoKeyBanner projectId={projectId} />
                         ) : (

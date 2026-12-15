@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatedNumber, useBarMounted, useCountUp } from "./shared";
 
 /* ═══════════════════ Shared chart primitives for Reports & Insights ═══════════════════ */
 
@@ -88,6 +89,7 @@ export function DonutChart({
 }
 
 export function HorizontalBarChart({ data }: { data: { label: string; value: number; color: string }[] }) {
+  const barMounted = useBarMounted();
   const max = Math.max(...data.map((d) => d.value), 1);
   return (
     <div className="space-y-2.5">
@@ -96,11 +98,13 @@ export function HorizontalBarChart({ data }: { data: { label: string; value: num
           <span className="w-24 shrink-0 truncate text-right text-[12px] text-[var(--muted)]">{d.label}</span>
           <div className="h-5 flex-1 overflow-hidden rounded-full bg-[var(--surface-secondary)]">
             <div
-              className="h-full rounded-full transition-[width] duration-300 ease-[var(--ease-out-quad)]"
-              style={{ width: `${(d.value / max) * 100}%`, background: d.color, minWidth: d.value > 0 ? "8px" : "0px" }}
+              className="h-full origin-left rounded-full transition-[width] duration-500 ease-[var(--ease-out-quad)]"
+              style={{ width: barMounted ? `${(d.value / max) * 100}%` : "0%", background: d.color, minWidth: barMounted && d.value > 0 ? "8px" : "0px" }}
             />
           </div>
-          <span className="w-8 shrink-0 text-right font-mono text-[12px] font-medium text-[var(--muted)]">{d.value}</span>
+          <span className="w-8 shrink-0 text-right font-mono text-[12px] font-medium tabular-nums text-[var(--muted)]">
+            <AnimatedNumber value={d.value} />
+          </span>
         </div>
       ))}
     </div>
@@ -140,6 +144,7 @@ export function StackedBarChart<T extends { groupId: string; groupName: string; 
   rows: T[];
   statusKeys?: string[];
 }) {
+  const barMounted = useBarMounted();
   if (rows.length === 0) return <p className="py-8 text-center text-[13px] text-[var(--muted-soft)]">No data available</p>;
   const maxTotal = Math.max(...rows.map((r) => r.total), 1);
 
@@ -156,14 +161,16 @@ export function StackedBarChart<T extends { groupId: string; groupName: string; 
               return (
                 <div
                   key={status}
-                  className="h-full transition-[width] duration-300 ease-[var(--ease-out-quad)]"
-                  style={{ width: `${pct}%`, background: STATUS_COLORS[status], minWidth: "4px" }}
+                  className="h-full origin-left transition-[width] duration-500 ease-[var(--ease-out-quad)]"
+                  style={{ width: barMounted ? `${pct}%` : "0%", background: STATUS_COLORS[status], minWidth: barMounted ? "4px" : "0px" }}
                   title={`${status}: ${val}`}
                 />
               );
             })}
           </div>
-          <span className="w-8 shrink-0 text-right font-mono text-[12px] font-medium text-[var(--muted)]">{row.total}</span>
+          <span className="w-8 shrink-0 text-right font-mono text-[12px] font-medium tabular-nums text-[var(--muted)]">
+            <AnimatedNumber value={row.total} />
+          </span>
         </div>
       ))}
     </div>
@@ -271,6 +278,7 @@ export function VerticalBarChart({
   fitLabels?: boolean;
 }) {
   const [hovered, setHovered] = useState<number | null>(null);
+  const barMounted = useBarMounted();
   if (data.length === 0) return <p className="py-8 text-center text-[13px] text-[var(--muted-soft)]">No data available</p>;
   const max = Math.max(...data.map((d) => d.value), 1);
   const slot = width / data.length;
@@ -282,7 +290,8 @@ export function VerticalBarChart({
     <div className="relative">
       <svg viewBox={`0 0 ${width} ${height + 18}`} className="w-full">
         {data.map((d, i) => {
-          const bh = Math.max((d.value / max) * height, d.value > 0 ? 2 : 0);
+          const targetBh = Math.max((d.value / max) * height, d.value > 0 ? 2 : 0);
+          const bh = barMounted ? targetBh : 0;
           const x = i * slot + (slot - bw) / 2;
           return (
             <g
@@ -292,7 +301,16 @@ export function VerticalBarChart({
             >
               {/* Fills the whole slot so hovering anywhere over a bar's column, label included, counts. */}
               {fitLabels && <rect x={i * slot} y={0} width={slot} height={height + 18} fill="transparent" />}
-              <rect x={x} y={height - bh} width={bw} height={bh} rx="3" fill={color} opacity={0.8} />
+              <rect
+                x={x}
+                y={height - bh}
+                width={bw}
+                height={bh}
+                rx="3"
+                fill={color}
+                opacity={0.8}
+                className="transition-[height,y] duration-500 ease-[var(--ease-out-quad)]"
+              />
               <text
                 x={x + bw / 2}
                 y={height + 13}
@@ -337,15 +355,16 @@ function arcPath(cx: number, cy: number, r: number, ir: number, startAngle: numb
 
 export function HealthGauge({ score }: { score: number }) {
   const clamped = Math.max(0, Math.min(100, score));
+  const animated = Math.round(useCountUp(clamped, 550));
   const color = clamped >= 70 ? "var(--success)" : clamped >= 40 ? "var(--warning)" : "var(--error)";
   const track = arcPath(100, 110, 75, 59, 210, 510);
-  const value = arcPath(100, 110, 75, 59, 210, 210 + (clamped / 100) * 300);
+  const value = animated > 0 ? arcPath(100, 110, 75, 59, 210, 210 + (animated / 100) * 300) : "";
   return (
     <svg viewBox="0 0 200 160" className="block h-full w-full">
       <path d={track} fill="var(--surface-secondary)" />
-      <path d={value} fill={color} />
-      <text x="100" y="100" textAnchor="middle" dominantBaseline="middle" className="fill-[var(--foreground)] font-bold" style={{ fontSize: "28px" }}>
-        {clamped}
+      {value && <path d={value} fill={color} />}
+      <text x="100" y="100" textAnchor="middle" dominantBaseline="middle" className="fill-[var(--foreground)] font-bold tabular-nums" style={{ fontSize: "28px" }}>
+        {animated}
       </text>
       <text x="100" y="120" textAnchor="middle" dominantBaseline="middle" className="fill-[var(--muted-soft)]" style={{ fontSize: "11px" }}>
         / 100

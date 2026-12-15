@@ -83,10 +83,18 @@ type ProjectSettingsPayload = {
     name?: string;
     url?: string;
   }>;
+  qaGovernance?: {
+    defaultPod?: string;
+    defaultScope?: "new_project" | "cr_trd" | "adhoc_hotfix" | "external_app";
+    defaultLeadQaUserId?: string;
+    defaultPoName?: string;
+    securityTeamEmail?: string;
+    securityTargetUrls?: string;
+  };
   [key: string]: unknown;
 };
 
-type SettingsTab = "general" | "testRuns" | "members" | "apiTokens" | "customFields" | "integrations" | "customTags";
+type SettingsTab = "general" | "qaGovernance" | "testRuns" | "members" | "apiTokens" | "customFields" | "integrations" | "customTags";
 type ProjectMember = { userId: string; email: string; name: string; role: string; joinedAt: string };
 type WorkspaceMember = { userId: string; email: string; name: string; role: string; joinedAt: string };
 
@@ -152,6 +160,25 @@ export default function ProjectSettingsPage() {
   const [testRunEnvironments, setTestRunEnvironments] = useState<TestEnvironmentSetting[]>(() =>
     normalizeTestRunEnvironments(parseProjectSettings(project.settings).testRunEnvironments)
   );
+  const [govDefaultPod, setGovDefaultPod] = useState<string>(() =>
+    String(parseProjectSettings(project.settings).qaGovernance?.defaultPod || "")
+  );
+  const [govDefaultScope, setGovDefaultScope] = useState<"new_project" | "cr_trd" | "adhoc_hotfix" | "external_app">(() => {
+    const s = parseProjectSettings(project.settings).qaGovernance?.defaultScope;
+    return s === "cr_trd" || s === "adhoc_hotfix" || s === "external_app" ? s : "new_project";
+  });
+  const [govDefaultLeadQaUserId, setGovDefaultLeadQaUserId] = useState<string>(() =>
+    String(parseProjectSettings(project.settings).qaGovernance?.defaultLeadQaUserId || "")
+  );
+  const [govDefaultPoName, setGovDefaultPoName] = useState<string>(() =>
+    String(parseProjectSettings(project.settings).qaGovernance?.defaultPoName || "")
+  );
+  const [govSecurityEmail, setGovSecurityEmail] = useState<string>(() =>
+    String(parseProjectSettings(project.settings).qaGovernance?.securityTeamEmail || "")
+  );
+  const [govSecurityUrls, setGovSecurityUrls] = useState<string>(() =>
+    String(parseProjectSettings(project.settings).qaGovernance?.securityTargetUrls || "")
+  );
   const [newEnvironmentName, setNewEnvironmentName] = useState("");
   const [newEnvironmentUrl, setNewEnvironmentUrl] = useState("");
   const [newEnvironmentNameError, setNewEnvironmentNameError] = useState("");
@@ -215,6 +242,7 @@ export default function ProjectSettingsPage() {
   const visibleTabs = useMemo<Array<{ key: SettingsTab; label: string }>>(
     () => [
       { key: "general", label: "General" },
+      { key: "qaGovernance", label: "QA & Governance" },
       { key: "testRuns", label: "Test Environments" },
       { key: "members", label: "Team Members" },
       { key: "apiTokens", label: "API & MCP" },
@@ -353,6 +381,14 @@ export default function ProjectSettingsPage() {
           name: item.name.trim(),
           url: item.url.trim(),
         })),
+        qaGovernance: {
+          defaultPod: govDefaultPod || undefined,
+          defaultScope: govDefaultScope,
+          defaultLeadQaUserId: govDefaultLeadQaUserId || undefined,
+          defaultPoName: govDefaultPoName.trim() || undefined,
+          securityTeamEmail: govSecurityEmail.trim() || undefined,
+          securityTargetUrls: govSecurityUrls.trim() || undefined,
+        },
       };
       await updateProject(projectId, {
         name,
@@ -374,6 +410,18 @@ export default function ProjectSettingsPage() {
       setEnablePerformance(typeof refreshedSettings.enablePerformance === "boolean" ? refreshedSettings.enablePerformance : true);
       setEnableAiEval(typeof refreshedSettings.enableAiEval === "boolean" ? refreshedSettings.enableAiEval : true);
       setEnableDataValidation(typeof refreshedSettings.enableDataValidation === "boolean" ? refreshedSettings.enableDataValidation : true);
+      setGovDefaultPod(String(refreshedSettings.qaGovernance?.defaultPod || ""));
+      setGovDefaultScope(
+        refreshedSettings.qaGovernance?.defaultScope === "cr_trd" ||
+          refreshedSettings.qaGovernance?.defaultScope === "adhoc_hotfix" ||
+          refreshedSettings.qaGovernance?.defaultScope === "external_app"
+          ? refreshedSettings.qaGovernance.defaultScope
+          : "new_project"
+      );
+      setGovDefaultLeadQaUserId(String(refreshedSettings.qaGovernance?.defaultLeadQaUserId || ""));
+      setGovDefaultPoName(String(refreshedSettings.qaGovernance?.defaultPoName || ""));
+      setGovSecurityEmail(String(refreshedSettings.qaGovernance?.securityTeamEmail || ""));
+      setGovSecurityUrls(String(refreshedSettings.qaGovernance?.securityTargetUrls || ""));
       setMessageIsError(false);
       setMessage("Project settings saved.");
     } catch (error) {
@@ -522,7 +570,7 @@ export default function ProjectSettingsPage() {
   const messageBanner = message ? (
     <p
       role={messageIsError ? "alert" : "status"}
-      className={`rounded-lg border px-3 py-2 text-sm ${
+      className={`animate-enter rounded-lg border px-3 py-2 text-sm ${
         messageIsError
           ? "border-[var(--error-border)] bg-[var(--error-soft)] text-[var(--error-foreground)]"
           : "border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success-foreground)]"
@@ -533,7 +581,7 @@ export default function ProjectSettingsPage() {
   ) : null;
 
   return (
-    <main className="tc-fullbleed flex flex-col pb-4 pr-4 pt-4" style={{ height: "calc(100vh - 4rem)" }}>
+    <main className="animate-enter tc-fullbleed flex flex-col pb-4 pr-4 pt-4" style={{ height: "calc(100vh - 4rem)" }}>
       <div className="flex min-h-0 flex-1 flex-col">
         {topBarStartEl &&
           createPortal(
@@ -568,7 +616,7 @@ export default function ProjectSettingsPage() {
                   key={tab.key}
                   type="button"
                   onClick={() => handleTabChange(tab.key)}
-                  className={`cursor-pointer rounded-[6px] px-2.5 py-2 text-left text-[13px] transition-colors ${
+                  className={`cursor-pointer rounded-[6px] px-2.5 py-2 text-left text-[13px] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.985] ${
                     activeTab === tab.key
                       ? "bg-[var(--brand-soft)] font-medium text-[var(--accent-light)]"
                       : "text-[var(--ink-600)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
@@ -582,8 +630,8 @@ export default function ProjectSettingsPage() {
 
           {/* ── Tab content ── */}
           <div className="min-w-0 flex-1 overflow-y-auto p-6">
-            <div className="max-w-3xl space-y-5">
-      {(activeTab === "general" || activeTab === "testRuns") && (
+            <div key={activeTab} className="animate-enter max-w-3xl space-y-5">
+      {(activeTab === "general" || activeTab === "qaGovernance" || activeTab === "testRuns") && (
         // noValidate: without it, the environment URL input's native type="url" constraint
         // intercepts Save's submit before handleSubmit ever runs, so the styled inline validation
         // above never gets a chance to show (same class of bug as the login/signup email fields).
@@ -780,6 +828,109 @@ export default function ProjectSettingsPage() {
                   {deletingProject ? "Deleting project…" : "Delete project"}
                 </Button>
               </div>
+            </>
+          )}
+
+          {activeTab === "qaGovernance" && (
+            <>
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-5">
+                <div className="border-b border-[var(--border)] pb-3">
+                  <h2 className="text-base font-semibold text-[var(--foreground)]">QA &amp; Governance Defaults</h2>
+                  <p className="mt-1 text-xs text-[var(--muted)]">
+                    Atur default POD, penandatangan, dan template Security Screening agar pengisian Weekly Report, Sign-off PDF, dan Outlook lebih cepat.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel>Default POD (Weekly Report)</FieldLabel>
+                    <Select
+                      value={govDefaultPod}
+                      onChange={(e) => setGovDefaultPod(e.target.value)}
+                      disabled={!canEditProjectSettings}
+                    >
+                      <option value="">-- Tidak ditentukan --</option>
+                      <option value="BRINESIA">BRINESIA</option>
+                      <option value="BRINSAPP">BRINSAPP</option>
+                      <option value="DATA">DATA</option>
+                      <option value="Core System">Core System</option>
+                    </Select>
+                  </Field>
+
+                  <Field>
+                    <FieldLabel>Default Scope Komite Deploy</FieldLabel>
+                    <Select
+                      value={govDefaultScope}
+                      onChange={(e) => setGovDefaultScope(e.target.value as "new_project" | "cr_trd" | "adhoc_hotfix" | "external_app")}
+                      disabled={!canEditProjectSettings}
+                    >
+                      <option value="new_project">New Project / Enhancement (41 Dokumen)</option>
+                      <option value="cr_trd">CR / TRD (40 Dokumen)</option>
+                      <option value="adhoc_hotfix">Adhoc / Hot Fix / Bug (5 Dokumen)</option>
+                      <option value="external_app">External Application (41 Dokumen)</option>
+                    </Select>
+                  </Field>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 border-t border-[var(--border)] pt-4 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel>Default Lead QA (Sign-off)</FieldLabel>
+                    <Select
+                      value={govDefaultLeadQaUserId}
+                      onChange={(e) => setGovDefaultLeadQaUserId(e.target.value)}
+                      disabled={!canEditProjectSettings}
+                    >
+                      <option value="">-- Pilih setiap pengajuan --</option>
+                      {projectMembers.map((m) => (
+                        <option key={m.userId} value={m.userId}>
+                          {m.name || m.email} ({roleLabel(m.role)})
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+
+                  <Field>
+                    <FieldLabel>Default Nama Project Owner (UAT PDF)</FieldLabel>
+                    <Input
+                      value={govDefaultPoName}
+                      onChange={(e) => setGovDefaultPoName(e.target.value)}
+                      placeholder="Contoh: Budi Santoso"
+                      disabled={!canEditProjectSettings}
+                    />
+                  </Field>
+                </div>
+
+                <div className="space-y-4 border-t border-[var(--border)] pt-4">
+                  <Field>
+                    <FieldLabel>Default Email Tim Security (Outlook)</FieldLabel>
+                    <Input
+                      type="email"
+                      value={govSecurityEmail}
+                      onChange={(e) => setGovSecurityEmail(e.target.value)}
+                      placeholder="Contoh: security@brins.co.id"
+                      disabled={!canEditProjectSettings}
+                    />
+                  </Field>
+
+                  <Field>
+                    <FieldLabel>Default Target Link Aplikasi untuk Security Testing (1 per baris)</FieldLabel>
+                    <Textarea
+                      rows={3}
+                      value={govSecurityUrls}
+                      onChange={(e) => setGovSecurityUrls(e.target.value)}
+                      placeholder={"https://dev-app-brisurf.brins.co.id/Informasi/infoClaimSubro\nhttps://dev-app-brisurf.brins.co.id/subrovalidation/pari"}
+                      disabled={!canEditProjectSettings}
+                    />
+                  </Field>
+                </div>
+
+                <div className="flex justify-end border-t border-[var(--border)] pt-3">
+                  <Button type="submit" disabled={saving || !canEditProjectSettings}>
+                    {saving ? "Saving…" : "Save QA & Governance"}
+                  </Button>
+                </div>
+              </div>
+              {messageBanner}
             </>
           )}
 
@@ -1477,7 +1628,7 @@ export default function ProjectSettingsPage() {
       />
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-[var(--radius-control)] bg-[var(--toast-surface)] px-4 py-2.5 text-sm text-[var(--toast-foreground)] shadow-lg">
+        <div className="animate-enter fixed bottom-5 right-5 z-50 rounded-[var(--radius-control)] bg-[var(--toast-surface)] px-4 py-2.5 text-sm text-[var(--toast-foreground)] shadow-lg">
           {toast}
         </div>
       )}

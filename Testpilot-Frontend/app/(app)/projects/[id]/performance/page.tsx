@@ -373,6 +373,7 @@ export default function PerformanceTestsPage() {
   if (!isPerformanceEnabled) {
     return (
       <ListWorkspaceLayout
+        className="animate-enter"
         header={
           <PageHeader
             breadcrumb={
@@ -412,6 +413,7 @@ export default function PerformanceTestsPage() {
 
   return (
     <ListWorkspaceLayout
+      className="animate-enter"
       header={
         <PageHeader
           breadcrumb={
@@ -497,7 +499,7 @@ export default function PerformanceTestsPage() {
                     <tr
                       key={test.id}
                       onClick={() => router.push(`/projects/${projectId}/performance/${test.id}`)}
-                      className="cursor-pointer transition-colors hover:bg-[var(--surface-secondary)]/50"
+                      className="cursor-pointer transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/50"
                     >
                       <td className="px-4 py-3">
                         <Link
@@ -652,7 +654,7 @@ export default function PerformanceTestsPage() {
               ) : null}
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--surface-secondary)]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium transition-[background-color,border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]">
               <IconUpload size={14} />
               Import .har
               <input type="file" accept=".har,application/json" className="hidden" onChange={handleHarUpload} />
@@ -670,7 +672,7 @@ export default function PerformanceTestsPage() {
                 </div>
 
                 {recSession.activeSelect ? (
-                  <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs dark:border-amber-700/60 dark:bg-amber-950/40">
+                  <div className="animate-enter flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs dark:border-amber-700/60 dark:bg-amber-950/40">
                     <span className="font-medium text-amber-900 dark:text-amber-200">
                       Select dropdown option:
                     </span>

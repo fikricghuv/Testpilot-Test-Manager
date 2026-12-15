@@ -194,6 +194,24 @@ export async function getDocumentSignatureWorkflow(
   );
 }
 
+export interface PendingSignatureItem {
+  stepId: string;
+  slotLabel: string;
+  roleLabel: string;
+  projectId: string;
+  projectName: string;
+  docType: string;
+  docId: string;
+  docTitle: string;
+  requestedAt: string | null;
+  requestedByName: string | null;
+  href: string;
+}
+
+export function listMyPendingSignatures(): Promise<PendingSignatureItem[]> {
+  return api<PendingSignatureItem[]>("/api/workspace/signatures/pending");
+}
+
 export async function requestDocumentSignature(
   projectId: string,
   docType: string,

@@ -432,6 +432,7 @@ export default function ProjectAiEvalPage() {
   if (!isAiEvalEnabled) {
     return (
       <ListWorkspaceLayout
+        className="animate-enter"
         header={
           <PageHeader
             breadcrumb={
@@ -472,6 +473,7 @@ export default function ProjectAiEvalPage() {
 
   return (
     <ListWorkspaceLayout
+      className="animate-enter"
       header={
         <PageHeader
           breadcrumb={
@@ -517,7 +519,7 @@ export default function ProjectAiEvalPage() {
       )}
 
       {createdBugNotice && (
-        <Card className="mb-4 flex items-center justify-between gap-3 border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+        <Card className="animate-enter mb-4 flex items-center justify-between gap-3 border-emerald-500/40 bg-emerald-500/10 p-3 text-xs text-emerald-300">
           <span>
             Bug created: <strong>{createdBugNotice.title}</strong>
           </span>
@@ -552,7 +554,7 @@ export default function ProjectAiEvalPage() {
             key={t.key}
             type="button"
             onClick={() => setTab(t.key)}
-            className={`border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
+            className={`border-b-2 px-3 py-2 text-xs font-medium transition-[border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.98] ${
               tab === t.key
                 ? "border-[var(--accent)] text-[var(--foreground)]"
                 : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -564,7 +566,7 @@ export default function ProjectAiEvalPage() {
       </div>
 
       {tab === "runs" && (
-        <div className="space-y-4">
+        <div key="tab-runs" className="animate-enter space-y-4">
           {runs.length === 0 ? (
             <EmptyStateBlock
               icon={<IconSparkles className="h-6 w-6" />}
@@ -611,7 +613,7 @@ export default function ProjectAiEvalPage() {
                           ? Math.round((passed / total) * 100)
                           : 0;
                     return (
-                      <tr key={r.runId} className="border-b border-[var(--border)]/60 last:border-0">
+                      <tr key={r.runId} className="border-b border-[var(--border)]/60 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/40 last:border-0">
                         <td className="px-4 py-3 font-mono">{r.runId}</td>
                         <td className="px-4 py-3 font-medium">{r.targetName}</td>
                         <td className="px-4 py-3">
@@ -648,7 +650,7 @@ export default function ProjectAiEvalPage() {
       )}
 
       {tab === "datasets" && (
-        <div className="space-y-3">
+        <div key="tab-datasets" className="animate-enter space-y-3">
           {datasets.length === 0 ? (
             <EmptyStateBlock
               icon={<IconSparkles className="h-6 w-6" />}
@@ -662,7 +664,7 @@ export default function ProjectAiEvalPage() {
             />
           ) : (
             datasets.map((d) => (
-              <Card key={d.datasetId} className="flex items-start justify-between gap-4 p-4">
+              <Card key={d.datasetId} className="flex items-start justify-between gap-4 p-4 hover:border-[var(--border-strong)]">
                 <div className="space-y-1 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-[var(--muted)]">{d.datasetId}</span>
@@ -729,7 +731,7 @@ export default function ProjectAiEvalPage() {
       )}
 
       {tab === "targets" && (
-        <div className="space-y-3">
+        <div key="tab-targets" className="animate-enter space-y-3">
           {targets.length === 0 ? (
             <EmptyStateBlock
               icon={<IconSparkles className="h-6 w-6" />}
@@ -743,7 +745,7 @@ export default function ProjectAiEvalPage() {
             />
           ) : (
             targets.map((t) => (
-              <Card key={t.targetId} className="flex items-center justify-between p-4 text-xs">
+              <Card key={t.targetId} className="flex items-center justify-between p-4 text-xs hover:border-[var(--border-strong)]">
                 <div className="space-y-1">
                   <div className="text-sm font-semibold text-[var(--foreground)]">{t.name}</div>
                   <div className="font-mono text-[var(--muted)]">{t.endpointUrl}</div>

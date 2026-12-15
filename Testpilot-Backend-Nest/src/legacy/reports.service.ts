@@ -830,8 +830,8 @@ export class ReportsService {
     const priorRate = priorSettled > 0 ? (Number(w!.passed_prior) / priorSettled) * 100 : null;
     const passRateDeltaThisWeek = recentRate !== null && priorRate !== null ? Math.round(recentRate - priorRate) : null;
 
-    const totalRequirements = requirements.all.total;
-    const coveredRequirements = requirements.all.covered;
+    const totalRequirements = requirements.all.total + (requirements.manual?.total ?? 0);
+    const coveredRequirements = requirements.all.covered + (requirements.manual?.covered ?? 0);
     const coveragePct = totalRequirements > 0 ? Math.round((coveredRequirements / totalRequirements) * 100) : null;
 
     return {
@@ -1332,6 +1332,117 @@ export class ReportsService {
         [organizationId]
       )
     );
+  }
+
+  async governanceReportForUser(userId: string | null | undefined, projectId: string) {
+    await this.legacy.requireProjectAccess(userId, projectId);
+
+    const [
+      qaAssRes,
+      rrRes,
+      wfRes,
+      plansRes,
+      suitesRes,
+      checklistRes,
+      bugsRes,
+      uncoveredReqRes,
+    ] = await Promise.all([
+      this.db.query<{ data: Record<string, unknown> | null }>(
+        `SELECT data FROM project_qa_assessments WHERE project_id = $1 LIMIT 1`,
+        [projectId]
+      ),
+      this.db.query<{ data: Record<string, unknown> | null }>(
+        `SELECT data FROM project_release_readiness WHERE project_id = $1 LIMIT 1`,
+        [projectId]
+      ),
+      this.db.query<{ doc_type: string; doc_id: string; status: string }>(
+        `SELECT doc_type, doc_id, status
+         FROM document_signature_workflows
+         WHERE project_id = $1 AND doc_type IN ('qa_assessment', 'release_readiness', 'qa_test_plan', 'test_suite_cases')`,
+        [projectId]
+      ),
+      this.db.query<{ cnt: string }>(
+        `SELECT COUNT(*)::text AS cnt FROM plans WHERE project_id = $1 AND deleted_at IS NULL`,
+        [projectId]
+      ),
+      this.db.query<{ cnt: string }>(
+        `SELECT COUNT(*)::text AS cnt FROM suites WHERE project_id = $1 AND deleted_at IS NULL`,
+        [projectId]
+      ),
+      this.db.query<{ total: string; mandatory_total: string; mandatory_ready: string }>(
+        `SELECT
+           COUNT(*)::text AS total,
+           COUNT(*) FILTER (WHERE is_mandatory = true)::text AS mandatory_total,
+           COUNT(*) FILTER (WHERE is_mandatory = true AND status = 'Ready')::text AS mandatory_ready
+         FROM project_document_checklists
+         WHERE project_id = $1 AND deleted_at IS NULL`,
+        [projectId]
+      ),
+      this.db.query<{ crit: string; high: string }>(
+        `SELECT
+           COUNT(*) FILTER (WHERE LOWER(COALESCE(severity, '')) = 'critical')::text AS crit,
+           COUNT(*) FILTER (WHERE LOWER(COALESCE(severity, '')) = 'high')::text AS high
+         FROM bugs
+         WHERE project_id = $1
+           AND deleted_at IS NULL
+           AND LOWER(COALESCE(status, 'open')) NOT IN ('closed', 'resolved', 'done', 'verified')`,
+        [projectId]
+      ),
+      this.db.query<{ cnt: string }>(
+        `SELECT COUNT(*)::text AS cnt
+         FROM manual_requirements mr
+         WHERE mr.project_id = $1
+           AND mr.deleted_at IS NULL
+           AND NOT EXISTS (
+             SELECT 1
+             FROM testcase_manual_requirements tmr
+             JOIN testcases t ON t.id = tmr.testcase_id AND t.deleted_at IS NULL
+             WHERE tmr.requirement_id = mr.id
+           )`,
+        [projectId]
+      ),
+    ]);
+
+    const workflows = wfRes.rows;
+    const qaAssWf = workflows.find((w) => w.doc_type === "qa_assessment");
+    const rrWf = workflows.find((w) => w.doc_type === "release_readiness");
+    const planWfs = workflows.filter((w) => w.doc_type === "qa_test_plan");
+    const suiteWfs = workflows.filter((w) => w.doc_type === "test_suite_cases");
+
+    const rrData = (rrRes.rows[0]?.data ?? {}) as Record<string, unknown>;
+    const decision = typeof rrData.decision === "string" && rrData.decision.trim() ? rrData.decision.trim() : null;
+
+    return {
+      qaAssessment: {
+        exists: Boolean(qaAssRes.rows[0]),
+        signatureStatus: qaAssWf?.status ?? "draft",
+      },
+      qaTestPlans: {
+        total: Number(plansRes.rows[0]?.cnt ?? 0),
+        approved: planWfs.filter((w) => w.status === "completed").length,
+        pending: planWfs.filter((w) => w.status === "pending").length,
+      },
+      testSuites: {
+        total: Number(suitesRes.rows[0]?.cnt ?? 0),
+        approved: suiteWfs.filter((w) => w.status === "completed").length,
+        pending: suiteWfs.filter((w) => w.status === "pending").length,
+      },
+      documentChecklist: {
+        total: Number(checklistRes.rows[0]?.total ?? 0),
+        mandatoryTotal: Number(checklistRes.rows[0]?.mandatory_total ?? 0),
+        mandatoryReady: Number(checklistRes.rows[0]?.mandatory_ready ?? 0),
+      },
+      releaseReadiness: {
+        exists: Boolean(rrRes.rows[0]),
+        decision,
+        signatureStatus: rrWf?.status ?? "draft",
+      },
+      releaseBlockers: {
+        openCriticalBugs: Number(bugsRes.rows[0]?.crit ?? 0),
+        openHighBugs: Number(bugsRes.rows[0]?.high ?? 0),
+        uncoveredRequirements: Number(uncoveredReqRes.rows[0]?.cnt ?? 0),
+      },
+    };
   }
 
   /*

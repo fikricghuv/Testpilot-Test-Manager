@@ -481,7 +481,7 @@ export default function PlansPage() {
                 onClick={() => handleViewModeChange("grid")}
                 aria-label="Grid view"
                 aria-pressed={viewMode === "grid"}
-                className="flex h-[28px] w-7 cursor-pointer items-center justify-center rounded-[4px] transition-colors"
+                className="flex h-[28px] w-7 cursor-pointer items-center justify-center rounded-[4px] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97]"
                 style={{ background: viewMode === "grid" ? "var(--surface)" : "transparent", color: viewMode === "grid" ? "var(--brand-primary)" : "var(--muted-soft)" }}
               >
                 <IconLayoutGrid size={15} stroke={1.75} />
@@ -491,7 +491,7 @@ export default function PlansPage() {
                 onClick={() => handleViewModeChange("list")}
                 aria-label="List view"
                 aria-pressed={viewMode === "list"}
-                className="flex h-[28px] w-7 cursor-pointer items-center justify-center rounded-[4px] transition-colors"
+                className="flex h-[28px] w-7 cursor-pointer items-center justify-center rounded-[4px] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97]"
                 style={{ background: viewMode === "list" ? "var(--surface)" : "transparent", color: viewMode === "list" ? "var(--brand-primary)" : "var(--muted-soft)" }}
               >
                 <IconList size={15} stroke={1.75} />
@@ -521,16 +521,21 @@ export default function PlansPage() {
                   : "mt-4 flex flex-col gap-3"
               }
             >
-              {pagination.pageItems.map((plan) => (
-                <PlanCard
+              {pagination.pageItems.map((plan, idx) => (
+                <div
                   key={plan.id}
-                  plan={plan}
-                  projectId={projectId}
-                  ownerName={plan.ownerId ? ownerNames[plan.ownerId] ?? null : null}
-                  canManage={canManagePlans}
-                  onDelete={handleDelete}
-                  variant={viewMode}
-                />
+                  className="animate-enter"
+                  style={{ animationDelay: `${Math.min(idx * 30, 150)}ms` }}
+                >
+                  <PlanCard
+                    plan={plan}
+                    projectId={projectId}
+                    ownerName={plan.ownerId ? ownerNames[plan.ownerId] ?? null : null}
+                    canManage={canManagePlans}
+                    onDelete={handleDelete}
+                    variant={viewMode}
+                  />
+                </div>
               ))}
             </div>
           )}

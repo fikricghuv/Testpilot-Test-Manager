@@ -14,8 +14,9 @@ import IntegrationsTab from "@/components/settings/IntegrationsTab";
 import AiProvidersTab from "@/components/settings/AiProvidersTab";
 import AdminsTab from "@/components/settings/AdminsTab";
 import BillingTab from "@/components/settings/BillingTab";
+import QaOperationsTab from "@/components/settings/QaOperationsTab";
 
-type SettingsTab = "general" | "members" | "integrations" | "ai" | "billing" | "admins";
+type SettingsTab = "general" | "qaOperations" | "members" | "integrations" | "ai" | "billing" | "admins";
 
 function WorkspaceSettingsContent() {
   const router = useRouter();
@@ -34,6 +35,7 @@ function WorkspaceSettingsContent() {
       ...(canManageWorkspace
         ? ([
             { key: "general", label: "General" },
+            { key: "qaOperations", label: "QA Operations" },
             { key: "members", label: "Members" },
             { key: "integrations", label: "Integrations" },
             { key: "ai", label: "AI Providers" },
@@ -182,6 +184,7 @@ function WorkspaceSettingsContent() {
           <div className="min-w-0 flex-1 overflow-y-auto p-6">
             <div className="max-w-3xl">
               {activeTab === "general" && <GeneralTab />}
+              {activeTab === "qaOperations" && <QaOperationsTab />}
               {activeTab === "members" && <MembersTab />}
               {activeTab === "integrations" && <IntegrationsTab />}
               {activeTab === "ai" && <AiProvidersTab />}

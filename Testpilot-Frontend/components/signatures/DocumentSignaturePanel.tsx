@@ -36,6 +36,7 @@ interface DocumentSignaturePanelProps {
   workflow: DocumentSignatureWorkflow | null;
   onWorkflowChange: (wf: DocumentSignatureWorkflow) => void;
   embedded?: boolean;
+  defaultSlotAssignments?: Record<string, string>;
 }
 
 export default function DocumentSignaturePanel({
@@ -47,6 +48,7 @@ export default function DocumentSignaturePanel({
   workflow,
   onWorkflowChange,
   embedded = false,
+  defaultSlotAssignments,
 }: DocumentSignaturePanelProps) {
   const { currentUser } = useAppData();
   const { projectMembers } = useProjectData();
@@ -66,13 +68,15 @@ export default function DocumentSignaturePanel({
         const existing = workflow?.steps.find((s) => s.slotKey === slot.slotKey)?.assignedUserId;
         if (existing) {
           next[slot.slotKey] = existing;
+        } else if (defaultSlotAssignments?.[slot.slotKey]) {
+          next[slot.slotKey] = defaultSlotAssignments[slot.slotKey];
         } else if (idx === 0 && currentUser?.userId) {
           next[slot.slotKey] = currentUser.userId;
         }
       }
     });
     return next;
-  }, [slots, workflow, currentUser, userOverrides]);
+  }, [slots, workflow, currentUser, userOverrides, defaultSlotAssignments]);
 
   const hasSignature = Boolean(currentUser?.signatureDataUrl);
   const activePendingStep = useMemo(

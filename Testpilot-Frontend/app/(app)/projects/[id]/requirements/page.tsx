@@ -718,7 +718,7 @@ export default function RequirementsPage() {
                     manualPanelRef.current?.openCreate();
                   }
                 }}
-                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--cta-primary)] px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--cta-hover)]"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[var(--cta-primary)] px-3.5 text-sm font-semibold text-white shadow-sm transition-[background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--cta-hover)] active:scale-[0.98]"
               >
                 + Add Requirement
               </button>
@@ -770,7 +770,13 @@ export default function RequirementsPage() {
                 <span className="text-sm font-semibold leading-none tabular-nums text-[var(--foreground)]">{coveragePct}%</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-tertiary)]">
-                <div className="h-full rounded-full bg-[var(--success)] transition-[width]" style={{ width: `${coveragePct}%` }} />
+                <div
+                  className="h-full origin-left rounded-full bg-[var(--success)]"
+                  style={{
+                    width: `${coveragePct}%`,
+                    transition: "width var(--motion-base) var(--ease-out)",
+                  }}
+                />
               </div>
             </div>
           </div>

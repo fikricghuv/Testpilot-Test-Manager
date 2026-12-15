@@ -15,7 +15,7 @@ export function TrendsTab({ trends, loading }: { trends: ReportsTrends | null; l
   const labels = trends.passRateTrend.map((p) => new Date(p.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
 
   return (
-    <div className="fade-in">
+    <div className="animate-enter">
       <div className="mb-4">
         <div className="mb-0.5 text-[15px] font-semibold text-[var(--foreground)]">Trends</div>
         <div className="text-[12px] text-[var(--muted-soft)]">Pass rate and execution velocity over time</div>

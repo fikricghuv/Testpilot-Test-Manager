@@ -369,7 +369,7 @@ function ProjectsToolbar({
           onClick={() => onViewModeChange("grid")}
           aria-label="Grid view"
           aria-pressed={viewMode === "grid"}
-          className="flex h-[26px] w-7 items-center justify-center rounded-[4px] transition-colors"
+          className="flex h-[26px] w-7 items-center justify-center rounded-[4px] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97]"
           style={{ background: viewMode === "grid" ? "var(--surface)" : "transparent", color: viewMode === "grid" ? "var(--brand-primary)" : "var(--muted-soft)" }}
         >
           <IconLayoutGrid size={15} stroke={1.75} />
@@ -379,7 +379,7 @@ function ProjectsToolbar({
           onClick={() => onViewModeChange("list")}
           aria-label="List view"
           aria-pressed={viewMode === "list"}
-          className="flex h-[26px] w-7 items-center justify-center rounded-[4px] transition-colors"
+          className="flex h-[26px] w-7 items-center justify-center rounded-[4px] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97]"
           style={{ background: viewMode === "list" ? "var(--surface)" : "transparent", color: viewMode === "list" ? "var(--brand-primary)" : "var(--muted-soft)" }}
         >
           <IconList size={15} stroke={1.75} />
@@ -799,13 +799,18 @@ function ProjectsPageContent() {
 
           {viewMode === "grid" ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredProjects.map((p) => {
+              {filteredProjects.map((p, idx) => {
                 const icon = resolveProjectIcon(p.id, p.name, p.icon);
                 return (
-                  <Link key={p.id} href={`/projects/${p.id}/dashboard`} className="group block cursor-pointer">
+                  <Link
+                    key={p.id}
+                    href={`/projects/${p.id}/dashboard`}
+                    className="animate-enter group block cursor-pointer"
+                    style={{ animationDelay: `${Math.min(idx * 25, 150)}ms` }}
+                  >
                     {/* Hover border/shadow live in globals.css (a.group:hover > .testpilot-card) — see
                         the comment there for why this isn't a Tailwind hover: utility. */}
-                    <Card className="flex h-full flex-col overflow-hidden p-0 transition">
+                    <Card className="flex h-full flex-col overflow-hidden p-0 transition-[border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] group-active:scale-[0.99]">
                       <div className="border-b border-[var(--border-subtle)] p-5">
                         <div className="mb-2.5 flex items-start gap-3">
                           <div
@@ -891,9 +896,14 @@ function ProjectsPageContent() {
                 // "last sibling under this specific parent". Computed from array position instead.
                 const isLastRow = idx === filteredProjects.length - 1;
                 return (
-                  <Link key={p.id} href={`/projects/${p.id}/dashboard`} className="group block cursor-pointer">
+                  <Link
+                    key={p.id}
+                    href={`/projects/${p.id}/dashboard`}
+                    className="animate-enter group block cursor-pointer"
+                    style={{ animationDelay: `${Math.min(idx * 20, 140)}ms` }}
+                  >
                     <div
-                      className={`grid items-center gap-0 px-5 py-3 transition-colors hover:bg-[var(--surface-secondary)] ${isLastRow ? "" : "border-b border-[var(--border-subtle)]"}`}
+                      className={`grid items-center gap-0 px-5 py-3 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] ${isLastRow ? "" : "border-b border-[var(--border-subtle)]"}`}
                       style={{ gridTemplateColumns: "1fr 120px 90px 100px 110px 160px 100px" }}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">

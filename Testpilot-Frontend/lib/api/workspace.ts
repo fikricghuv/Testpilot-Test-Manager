@@ -44,6 +44,7 @@ export interface WorkspaceInfo {
   country?: string | null;
   /** IANA zone that plan/run due dates ("due today", "overdue") are judged in. */
   timezone?: string;
+  settings?: Record<string, unknown> | string;
   createdAt: string;
 }
 
@@ -53,6 +54,7 @@ export interface WorkspaceMember {
   name: string;
   role: string;
   joinedAt: string;
+  hasSignature?: boolean;
 }
 
 export type WorkspaceRole = "owner" | "manager" | "qa_engineer";
@@ -62,7 +64,12 @@ export async function getWorkspace(): Promise<WorkspaceInfo> {
 }
 
 // Omit `country` / `timezone` to leave them untouched; pass "" to clear country.
-export async function updateWorkspace(data: { name: string; country?: string; timezone?: string }): Promise<WorkspaceInfo> {
+export async function updateWorkspace(data: {
+  name?: string;
+  country?: string;
+  timezone?: string;
+  settings?: Record<string, unknown>;
+}): Promise<WorkspaceInfo> {
   return api<WorkspaceInfo>("/api/workspace", {
     method: "PATCH",
     body: data,

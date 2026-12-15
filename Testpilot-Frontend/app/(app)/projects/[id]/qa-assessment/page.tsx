@@ -215,7 +215,7 @@ export default function QaAssessmentPage() {
         />
       }
     >
-      <div className="space-y-5">
+      <div className="animate-enter space-y-5">
         {error ? (
           <div
             role="alert"
@@ -356,7 +356,7 @@ export default function QaAssessmentPage() {
                           finalRiskLevel: prev.finalRiskLevel === opt ? "" : opt,
                         }))
                       }
-                      className={`min-h-[40px] sm:min-h-0 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
+                      className={`min-h-[40px] sm:min-h-0 rounded-md border px-3 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
                         selected
                           ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
                           : "border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--foreground)] hover:opacity-90"
@@ -385,7 +385,7 @@ export default function QaAssessmentPage() {
                           finalSeverity: prev.finalSeverity === opt ? "" : opt,
                         }))
                       }
-                      className={`min-h-[40px] sm:min-h-0 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
+                      className={`min-h-[40px] sm:min-h-0 rounded-md border px-3 py-1.5 text-xs font-medium transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
                         selected
                           ? "border-[var(--brand-primary)] bg-[var(--brand-primary)] text-white"
                           : "border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--foreground)] hover:opacity-90"

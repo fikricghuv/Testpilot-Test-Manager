@@ -355,6 +355,7 @@ export default function MembersTab() {
                   <th>Name</th>
                   <th>Email</th>
                   <th>Role</th>
+                  <th>TTD</th>
                   <th>Joined</th>
                   <th className="text-right">Actions</th>
                 </tr>
@@ -391,6 +392,17 @@ export default function MembersTab() {
                           <span className={roleBadgeClass(memberRole)}>{roleLabel(memberRole)}</span>
                         )}
                       </td>
+                      <td>
+                        {m.hasSignature ? (
+                          <span className="inline-flex rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            TTD Ready
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                            Belum Ada TTD
+                          </span>
+                        )}
+                      </td>
                       <td className="text-[var(--ink-400)]">
                         {m.joinedAt ? formatDate(m.joinedAt) : "—"}
                       </td>
@@ -413,7 +425,7 @@ export default function MembersTab() {
                 })}
                 {members.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-[var(--ink-400)]">
+                    <td colSpan={6} className="py-8 text-center text-[var(--ink-400)]">
                       No members yet.
                     </td>
                   </tr>

@@ -60,7 +60,7 @@ export function ExecutionReportTab({
   }, [rows]);
 
   return (
-    <div className="fade-in">
+    <div className="animate-enter">
       <div className="mb-4">
         <div className="mb-0.5 text-[15px] font-semibold text-[var(--foreground)]">Execution Report</div>
         <div className="text-[12px] text-[var(--muted-soft)]">{runs.length} run{runs.length === 1 ? "" : "s"} · {totals.total} total executions</div>
@@ -151,13 +151,13 @@ export function ExecutionReportTab({
         <div className="ml-auto flex items-center overflow-hidden rounded-[6px] border border-[var(--border)]">
           <button
             onClick={() => onViewChange("chart")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium ${view === "chart" ? "bg-[var(--brand-primary)] text-white" : "bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-secondary)]"}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${view === "chart" ? "bg-[var(--brand-primary)] text-white" : "bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-secondary)]"}`}
           >
             <IconChartBar size={14} stroke={1.75} /> Chart
           </button>
           <button
             onClick={() => onViewChange("table")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium ${view === "table" ? "bg-[var(--brand-primary)] text-white" : "bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-secondary)]"}`}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${view === "table" ? "bg-[var(--brand-primary)] text-white" : "bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-secondary)]"}`}
           >
             <IconTable size={14} stroke={1.75} /> Table
           </button>
@@ -176,7 +176,7 @@ export function ExecutionReportTab({
           </div>
 
           {view === "chart" ? (
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div key="exec-chart" className="animate-enter grid grid-cols-1 gap-4 lg:grid-cols-3">
               <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 lg:col-span-2">
                 <h3 className="mb-4 text-[13px] font-semibold text-[var(--foreground)]">
                   Execution status by {FILTER_OPTIONS.find((o) => o.value === filterBy)?.label.replace("By ", "").replace("Overall (by Test Run)", "test run")}
@@ -199,7 +199,7 @@ export function ExecutionReportTab({
               </div>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <div key="exec-table" className="animate-enter overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
@@ -222,7 +222,7 @@ export function ExecutionReportTab({
                           // includes those statuses and read lower than the rest of the product.
                           const passRate = computePassRate({ passed: row.Passed, failed: row.Failed, blocked: row.Blocked });
                           return (
-                            <tr key={row.groupId} className="hover:bg-[var(--surface-secondary)]">
+                            <tr key={row.groupId} className="transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]">
                               <td className="px-4 py-2.5 text-[13px] font-medium text-[var(--foreground)]">{row.groupName}</td>
                               {STATUS_KEYS.map((s) => (
                                 <td key={s} className="px-3 py-2.5 text-center text-[13px] text-[var(--muted)]">{row[s] || 0}</td>

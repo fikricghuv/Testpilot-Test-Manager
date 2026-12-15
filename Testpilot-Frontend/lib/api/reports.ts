@@ -159,6 +159,19 @@ export async function getReportsOverview(projectId: string): Promise<ReportsOver
   return api<ReportsOverview>(`/api/projects/${projectId}/reports/overview`);
 }
 
+export interface ProjectGovernanceReport {
+  qaAssessment: { exists: boolean; signatureStatus: string };
+  qaTestPlans: { total: number; approved: number; pending: number };
+  testSuites: { total: number; approved: number; pending: number };
+  documentChecklist: { total: number; mandatoryTotal: number; mandatoryReady: number };
+  releaseReadiness: { exists: boolean; decision: string | null; signatureStatus: string };
+  releaseBlockers: { openCriticalBugs: number; openHighBugs: number; uncoveredRequirements: number };
+}
+
+export async function getProjectGovernanceReport(projectId: string): Promise<ProjectGovernanceReport> {
+  return api<ProjectGovernanceReport>(`/api/projects/${projectId}/reports/governance`);
+}
+
 // ── Report: AI Insights ──
 export interface FlakyTestRow {
   testcaseId: string;

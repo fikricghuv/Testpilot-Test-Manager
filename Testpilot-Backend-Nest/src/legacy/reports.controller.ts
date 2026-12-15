@@ -124,6 +124,11 @@ export class ReportsController {
     return this.reports.reportsOverviewForUser(req.userId, projectId);
   }
 
+  @Get("/api/projects/:projectId/reports/governance")
+  governance(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
+    return this.reports.governanceReportForUser(req.userId, projectId);
+  }
+
   @Get("/api/projects/:projectId/reports/insights")
   reportsInsights(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
     return this.reports.reportsInsightsForUser(req.userId, projectId);

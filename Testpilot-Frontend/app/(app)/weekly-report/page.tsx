@@ -108,6 +108,31 @@ function RagBadge({ status }: { status: WeeklyRagStatus | string }) {
   );
 }
 
+function AnimatedNumber({ value, duration = 420 }: { value: number; duration?: number }) {
+  const [display, setDisplay] = useState<number>(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0
+  );
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplay(value);
+      return;
+    }
+    let rafId = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(value * eased));
+      if (progress < 1) rafId = requestAnimationFrame(tick);
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [value, duration]);
+
+  return <>{display}</>;
+}
+
 export default function WeeklyReportPage() {
   const { currentUser, projects } = useAppData();
 
@@ -505,7 +530,7 @@ export default function WeeklyReportPage() {
                 href={getWeeklyExportUrl("xlsx", weekStart, activeTab)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-secondary)]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-[background-color,border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
               >
                 <IconFileSpreadsheet size={15} stroke={1.75} />
                 Export Excel
@@ -514,7 +539,7 @@ export default function WeeklyReportPage() {
                 href={getWeeklyExportUrl("pdf", weekStart, activeTab)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-secondary)]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-xs font-medium text-[var(--foreground)] transition-[background-color,border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
               >
                 <IconFileText size={15} stroke={1.75} />
                 Export PDF
@@ -544,18 +569,18 @@ export default function WeeklyReportPage() {
         <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
           <div className="text-[11px] font-medium text-[var(--muted)]">Total Test Case Dijalankan</div>
           <div className="mt-1 text-lg font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
-            {totals.tc}
+            <AnimatedNumber value={totals.tc} />
           </div>
           <div className="mt-0.5 text-[11px] text-[var(--muted)]">{entries.length} item task tercatat</div>
         </div>
         <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
           <div className="text-[11px] font-medium text-[var(--muted)]">Defect (Crit / Maj / Min)</div>
           <div className="mt-1 text-lg font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
-            <span className={totals.crit > 0 ? "text-rose-600 dark:text-rose-400" : ""}>{totals.crit}</span>
+            <span className={totals.crit > 0 ? "text-rose-600 dark:text-rose-400" : ""}><AnimatedNumber value={totals.crit} /></span>
             {" / "}
-            <span className={totals.maj > 0 ? "text-amber-600 dark:text-amber-400" : ""}>{totals.maj}</span>
+            <span className={totals.maj > 0 ? "text-amber-600 dark:text-amber-400" : ""}><AnimatedNumber value={totals.maj} /></span>
             {" / "}
-            <span>{totals.min}</span>
+            <span><AnimatedNumber value={totals.min} /></span>
           </div>
           <div className="mt-0.5 text-[11px] text-[var(--muted)]">Akumulasi minggu terpilih</div>
         </div>
@@ -563,7 +588,7 @@ export default function WeeklyReportPage() {
           <div className="text-[11px] font-medium text-[var(--muted)]">Butuh Eskalasi</div>
           <div className="mt-1 text-lg font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
             <span className={totals.escalations > 0 ? "text-rose-600 dark:text-rose-400" : ""}>
-              {totals.escalations}
+              <AnimatedNumber value={totals.escalations} />
             </span>
           </div>
           <div className="mt-0.5 text-[11px] text-[var(--muted)]">
@@ -578,7 +603,7 @@ export default function WeeklyReportPage() {
           <button
             type="button"
             onClick={() => setActiveTab("entries")}
-            className={`h-full rounded-[6px] px-3 text-xs font-medium transition-colors ${
+            className={`h-full rounded-[6px] px-3 text-xs font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
               activeTab === "entries"
                 ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
                 : "text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -589,7 +614,7 @@ export default function WeeklyReportPage() {
           <button
             type="button"
             onClick={() => setActiveTab("pod")}
-            className={`h-full rounded-[6px] px-3 text-xs font-medium transition-colors ${
+            className={`h-full rounded-[6px] px-3 text-xs font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
               activeTab === "pod"
                 ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
                 : "text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -600,7 +625,7 @@ export default function WeeklyReportPage() {
           <button
             type="button"
             onClick={() => setActiveTab("dept_head")}
-            className={`h-full rounded-[6px] px-3 text-xs font-medium transition-colors ${
+            className={`h-full rounded-[6px] px-3 text-xs font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
               activeTab === "dept_head"
                 ? "bg-[var(--surface)] text-[var(--foreground)] shadow-xs"
                 : "text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -648,7 +673,9 @@ export default function WeeklyReportPage() {
 
       {loading ? (
         <PageLoader />
-      ) : activeTab === "entries" ? (
+      ) : (
+        <div key={activeTab} className="animate-enter">
+        {activeTab === "entries" ? (
         /* ── Tab 1: Laporan Mingguan QA Member ── */
         <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
           <table className="w-full min-w-[1100px] border-collapse text-left text-xs">
@@ -1007,6 +1034,8 @@ export default function WeeklyReportPage() {
           </form>
         </div>
       )}
+        </div>
+      )}
 
       {/* ── Modal: Add / Edit QA Member Entry ── */}
       <Modal
@@ -1080,7 +1109,19 @@ export default function WeeklyReportPage() {
                     const id = e.target.value;
                     setFProjectId(id);
                     const matched = projects.find((p) => p.id === id);
-                    if (matched) setFProjectName(matched.name);
+                    if (matched) {
+                      setFProjectName(matched.name);
+                      try {
+                        const raw = (matched as unknown as Record<string, unknown>).settings;
+                        const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
+                        const defPod = parsed?.qaGovernance?.defaultPod;
+                        if (typeof defPod === "string" && WEEKLY_PODS.includes(defPod as (typeof WEEKLY_PODS)[number])) {
+                          setFPod(defPod);
+                        }
+                      } catch {
+                        // ignore malformed settings
+                      }
+                    }
                   }}
                 >
                   <option value="">-- Input manual / tidak tertaut --</option>

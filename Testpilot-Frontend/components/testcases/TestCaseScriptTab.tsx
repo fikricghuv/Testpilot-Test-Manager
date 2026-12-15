@@ -1756,49 +1756,83 @@ export function TestCaseScriptTab({
           open={showInstallModal}
           onClose={() => setShowInstallModal(false)}
           title="RuangQA Chrome Extension Required"
+          className="max-w-2xl"
         >
           <div className="space-y-4 text-sm text-[var(--foreground)]">
-            <p className="text-[var(--muted)]">
-              Untuk merekam, debug, atau menjalankan Playwright dari halaman ini, kamu wajib memasang ekstensi{" "}
-              <strong className="text-[var(--foreground)]">RuangQA Web Recorder</strong> di Chrome.
+            <p className="text-[13px] leading-relaxed text-[var(--muted)]">
+              Untuk merekam, debug, atau menjalankan Playwright dari halaman ini, pasang ekstensi{" "}
+              <strong className="font-semibold text-[var(--foreground)]">RuangQA Web Recorder</strong> di Google Chrome terlebih dahulu.
             </p>
-            <ol className="list-decimal space-y-2 pl-5 text-xs leading-relaxed text-[var(--muted)]">
-              <li>
-                Klik <strong className="text-[var(--foreground)]">Download Extension (.zip)</strong> di bawah lalu ekstrak foldernya.
-              </li>
-              <li>
-                Buka <code className="rounded bg-[var(--surface-secondary)] px-1.5 py-0.5 font-mono">chrome://extensions/</code> di Chrome dan aktifkan{" "}
-                <strong className="text-[var(--foreground)]">Developer mode</strong>.
-              </li>
-              <li>
-                Klik <strong className="text-[var(--foreground)]">Load unpacked</strong>, pilih folder hasil ekstrak, lalu klik{" "}
-                <strong className="text-[var(--foreground)]">Re-check Connection</strong> (atau refresh halaman ini).
-              </li>
-              <li>
-                Opsional: untuk mode <strong className="text-[var(--foreground)]">Incognito (clean)</strong>, buka{" "}
-                <strong className="text-[var(--foreground)]">Details</strong> pada ekstensi lalu aktifkan{" "}
-                <strong className="text-[var(--foreground)]">Allow in Incognito</strong>.
-              </li>
-            </ol>
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-              <a
-                href="/downloads/testpilot-web-recorder.zip"
-                download="ruangqa-web-recorder.zip"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 text-xs font-medium text-white transition-opacity hover:opacity-90"
-              >
-                <IconDownload size={14} />
-                Download Extension (.zip)
-              </a>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => void recheckExtension()}
-                disabled={checkingExtension}
-              >
-                {checkingExtension ? <IconLoader2 size={14} className="animate-spin" /> : <IconRefresh size={14} />}
-                Re-check Connection
+
+            <div className="divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/40">
+              <div className="flex items-start gap-3 px-4 py-3">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--foreground)] tabular-nums">
+                  1
+                </span>
+                <div className="text-xs leading-relaxed text-[var(--muted)]">
+                  Klik <strong className="text-[var(--foreground)]">Download Extension (.zip)</strong> di bawah lalu ekstrak foldernya.
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 px-4 py-3">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--foreground)] tabular-nums">
+                  2
+                </span>
+                <div className="flex flex-1 flex-wrap items-center justify-between gap-2 text-xs leading-relaxed text-[var(--muted)]">
+                  <span>
+                    Buka{" "}
+                    <code className="rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--foreground)]">
+                      chrome://extensions/
+                    </code>{" "}
+                    di Chrome dan aktifkan <strong className="text-[var(--foreground)]">Developer mode</strong>.
+                  </span>
+                  <CopyButton value="chrome://extensions/" label="Copy URL" copiedLabel="Copied" variant="secondary" className="h-7 px-2 text-[11px]" />
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 px-4 py-3">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--foreground)] tabular-nums">
+                  3
+                </span>
+                <div className="text-xs leading-relaxed text-[var(--muted)]">
+                  Klik <strong className="text-[var(--foreground)]">Load unpacked</strong>, pilih folder hasil ekstrak, lalu tekan{" "}
+                  <strong className="text-[var(--foreground)]">Re-check Connection</strong>.
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[var(--muted)]">
+              <strong className="font-semibold text-[var(--foreground)]">Tips Incognito:</strong> Jika ingin menjalankan{" "}
+              <strong className="text-[var(--foreground)]">Incognito (clean)</strong>, buka{" "}
+              <strong className="text-[var(--foreground)]">Details</strong> pada ekstensi lalu aktifkan{" "}
+              <strong className="text-[var(--foreground)]">Allow in Incognito</strong>.
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setShowInstallModal(false)}>
+                Tutup
               </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void recheckExtension()}
+                  disabled={checkingExtension}
+                  className="h-9"
+                >
+                  {checkingExtension ? <IconLoader2 size={14} className="animate-spin" /> : <IconRefresh size={14} />}
+                  Re-check Connection
+                </Button>
+                <a
+                  href="/downloads/testpilot-web-recorder.zip"
+                  download="ruangqa-web-recorder.zip"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-control)] bg-[var(--cta-primary)] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[var(--cta-hover)]"
+                >
+                  <IconDownload size={14} />
+                  Download Extension (.zip)
+                </a>
+              </div>
             </div>
           </div>
         </Modal>

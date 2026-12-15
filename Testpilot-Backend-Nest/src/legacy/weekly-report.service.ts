@@ -1,8 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, forwardRef, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { DatabaseService } from "../database/database.service";
 import { renderPdfFromHtml } from "../common/playwright-rpc.util";
 import { escHtml } from "./document-pdf.templates";
 import { isUuid, type Body } from "./legacy.helpers";
+import { LegacyService } from "./legacy.service";
 import { WorkspaceProjectsService } from "./workspace-projects.service";
 
 export const WEEKLY_PODS = ["BRINESIA", "BRINSAPP", "DATA", "Core System"] as const;
@@ -81,7 +82,8 @@ function formatDateIndo(dateStr: string): string {
 export class WeeklyReportService {
   constructor(
     private readonly db: DatabaseService,
-    private readonly workspaceProjects: WorkspaceProjectsService
+    private readonly workspaceProjects: WorkspaceProjectsService,
+    @Optional() @Inject(forwardRef(() => LegacyService)) private readonly legacy?: LegacyService
   ) {}
 
   private requireUser(userId?: string | null): string {
@@ -221,7 +223,17 @@ export class WeeklyReportService {
       ]
     );
 
-    return this.mapEntryRow(res.rows[0]);
+    const created = this.mapEntryRow(res.rows[0]);
+    void this.legacy?.logWorkspaceActivity(
+      workspaceId,
+      uid,
+      "weekly_report_created",
+      "weekly_report_entry",
+      created.id,
+      `${created.pod} · ${created.projectName}`,
+      { weekStart, reportDate, qaName: created.qaName }
+    );
+    return created;
   }
 
   async updateEntry(userId: string | null | undefined, entryId: string, body: Body) {
@@ -300,7 +312,17 @@ export class WeeklyReportService {
       ]
     );
 
-    return this.mapEntryRow(res.rows[0]);
+    const updated = this.mapEntryRow(res.rows[0]);
+    void this.legacy?.logWorkspaceActivity(
+      workspaceId,
+      uid,
+      "weekly_report_updated",
+      "weekly_report_entry",
+      updated.id,
+      `${updated.pod} · ${updated.projectName}`,
+      { weekStart: updated.weekStart, reportDate: updated.reportDate, qaName: updated.qaName }
+    );
+    return updated;
   }
 
   async deleteEntry(userId: string | null | undefined, entryId: string) {
@@ -320,6 +342,7 @@ export class WeeklyReportService {
     }
 
     await this.db.query(`DELETE FROM weekly_qa_entries WHERE id = $1 AND workspace_id = $2`, [entryId, workspaceId]);
+    void this.legacy?.logWorkspaceActivity(workspaceId, uid, "weekly_report_deleted", "weekly_report_entry", entryId, null, {});
     return { deleted: true, id: entryId };
   }
 
@@ -493,6 +516,15 @@ export class WeeklyReportService {
     );
 
     const row = res.rows[0];
+    void this.legacy?.logWorkspaceActivity(
+      workspaceId,
+      uid,
+      "weekly_pod_updated",
+      "weekly_pod_summary",
+      String(row.id),
+      `${pod} (${weekStart})`,
+      { pod, weekStart, ragStatus }
+    );
     return {
       id: String(row.id),
       workspaceId: String(row.workspace_id),
@@ -668,6 +700,15 @@ export class WeeklyReportService {
     );
 
     const row = res.rows[0];
+    void this.legacy?.logWorkspaceActivity(
+      workspaceId,
+      uid,
+      "weekly_dept_head_updated",
+      "weekly_dept_head",
+      String(row.id),
+      `${pod} (${weekStart})`,
+      { pod, weekStart, ragStatus }
+    );
     return {
       id: String(row.id),
       workspaceId: String(row.workspace_id),
@@ -778,6 +819,15 @@ export class WeeklyReportService {
     );
 
     const row = res.rows[0];
+    void this.legacy?.logWorkspaceActivity(
+      workspaceId,
+      uid,
+      "weekly_dept_head_updated",
+      "weekly_dept_head",
+      String(row.id),
+      `Ringkasan Strategis (${weekStart})`,
+      { weekStart }
+    );
     return {
       id: String(row.id),
       workspaceId: String(row.workspace_id),

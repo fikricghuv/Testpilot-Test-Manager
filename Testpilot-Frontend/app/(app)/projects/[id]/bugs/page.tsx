@@ -91,7 +91,7 @@ function ViewToggle({
     <div className="flex items-center rounded-lg border border-[var(--border-subtle)] overflow-hidden">
       <button
         onClick={() => onChange("kanban")}
-        className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
+        className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
           mode === "kanban"
             ? "bg-[var(--brand-primary)] text-white"
             : "bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)]"
@@ -104,7 +104,7 @@ function ViewToggle({
       </button>
       <button
         onClick={() => onChange("list")}
-        className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors border-l border-[var(--border-subtle)] ${
+        className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] border-l border-[var(--border-subtle)] ${
           mode === "list"
             ? "bg-[var(--brand-primary)] text-white"
             : "bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)]"
@@ -182,7 +182,7 @@ function KanbanCard({
           */}
         <div
           role="presentation"
-          className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 shrink-0"
+          className="flex items-center gap-0.5 opacity-0 transition-opacity duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:opacity-100 group-focus-within:opacity-100 shrink-0"
           onClick={(e) => e.stopPropagation()}
         >
           <Button
@@ -391,7 +391,7 @@ function Pagination({
         <button
           onClick={() => onPageChange(page - 1)}
           disabled={page === 1}
-          className="p-1.5 rounded text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          className="p-1.5 rounded text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)] disabled:opacity-30 disabled:cursor-not-allowed transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97]"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -406,7 +406,7 @@ function Pagination({
             <button
               key={p}
               onClick={() => onPageChange(p)}
-              className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-[28px] sm:h-7 rounded text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
+              className={`min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-[28px] sm:h-7 rounded text-xs font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
                 p === page
                   ? "bg-[var(--brand-primary)] text-white"
                   : "text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)]"
@@ -419,7 +419,7 @@ function Pagination({
         <button
           onClick={() => onPageChange(page + 1)}
           disabled={page === totalPages}
-          className="p-1.5 rounded text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          className="p-1.5 rounded text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-raised)] disabled:opacity-30 disabled:cursor-not-allowed transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97]"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -801,6 +801,7 @@ export default function BugsPage() {
   return (
     <>
       <ListWorkspaceLayout
+          className="animate-enter"
           header={
             <PageHeader
               title="Bugs"
@@ -945,7 +946,7 @@ export default function BugsPage() {
                   </div>
                 </Card>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pb-2">
+                <div key="kanban-view" className="animate-enter grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pb-2">
                   {kanbanColumns.map((col) => (
                     <KanbanColumn
                       key={col.status}
@@ -979,7 +980,7 @@ export default function BugsPage() {
           {/* ───── List View ───── */}
           {viewMode === "list" && (
             <>
-              <Card className="overflow-hidden">
+              <Card key="list-view" className="animate-enter overflow-hidden">
                 {filtered.length === 0 ? (
                   <div className="text-center py-12 text-sm text-[var(--muted-soft)]">
                     {bugs.length === 0

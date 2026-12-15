@@ -179,6 +179,7 @@ export default function DataValidationPage() {
   if (!isDataValidationEnabled) {
     return (
       <ListWorkspaceLayout
+        className="animate-enter"
         header={
           <PageHeader
             breadcrumb={
@@ -219,6 +220,7 @@ export default function DataValidationPage() {
 
   return (
     <ListWorkspaceLayout
+      className="animate-enter"
       header={
         <PageHeader
           breadcrumb={
@@ -279,10 +281,10 @@ export default function DataValidationPage() {
                 key={m}
                 type="button"
                 onClick={() => setModeFilter(m)}
-                className={`min-h-[44px] sm:min-h-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
+                className={`min-h-[44px] sm:min-h-0 rounded-md px-3 py-1.5 text-xs font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
                   modeFilter === m
                     ? "bg-[var(--brand-primary)] text-white"
-                    : "bg-[var(--surface-secondary)] text-[var(--foreground)]"
+                    : "bg-[var(--surface-secondary)] text-[var(--foreground)] hover:bg-[var(--surface-raised)]"
                 }`}
               >
                 {m === "all" ? "All Modes" : m === "table" ? "Table / List" : "KPI Cards"}
@@ -345,7 +347,7 @@ export default function DataValidationPage() {
                       onClick={() =>
                         router.push(`/projects/${projectId}/data-validation/${suite.id}`)
                       }
-                      className="cursor-pointer transition-colors hover:bg-[var(--surface-secondary)]/50"
+                      className="cursor-pointer transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/50"
                     >
                       <td className="px-4 py-3">
                         <Link

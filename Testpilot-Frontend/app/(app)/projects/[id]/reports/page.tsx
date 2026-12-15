@@ -10,6 +10,7 @@ import {
   getRequirementMatrix,
   getRepositorySummary,
   getReportsOverview,
+  getProjectGovernanceReport,
   getReportsInsights,
   getReportsTrends,
   getReportsExportUrl,
@@ -24,6 +25,7 @@ import {
   type RequirementMatrixRow,
   type RepositorySummary,
   type ReportsOverview,
+  type ProjectGovernanceReport,
   type ReportsInsights,
   type ReportsTrends,
   type PerformanceProjectReport,
@@ -52,6 +54,7 @@ import { AiEvalReportTab } from "@/components/reports/AiEvalReportTab";
 import { AIInsightsTab } from "@/components/reports/AIInsightsTab";
 import { TrendsTab } from "@/components/reports/TrendsTab";
 import { PerformanceReportTab } from "@/components/reports/PerformanceReportTab";
+import { AnimatedNumber } from "@/components/reports/shared";
 import { getPageCache, setPageCache } from "@/lib/pageDataCache";
 
 // Two of these four caches are eager, unconditional-on-mount fetches — what the header stat chips
@@ -139,6 +142,7 @@ export default function ReportsPage() {
   const cachedOverview = getPageCache<ReportsOverviewData>(overviewCacheKey);
   const [overview, setOverview] = useState<ReportsOverview | null>(cachedOverview?.overview ?? null);
   const [overviewLoading, setOverviewLoading] = useState(!cachedOverview);
+  const [governance, setGovernance] = useState<ProjectGovernanceReport | null>(null);
   const [insights, setInsights] = useState<ReportsInsights | null>(cachedOverview?.insights ?? null);
   const [insightsLoading, setInsightsLoading] = useState(!cachedOverview);
 
@@ -272,6 +276,13 @@ export default function ReportsPage() {
       })
       .finally(() => {
         if (!cancelled) setOverviewLoading(false);
+      });
+    getProjectGovernanceReport(projectId)
+      .then((res) => {
+        if (!cancelled) setGovernance(res);
+      })
+      .catch(() => {
+        if (!cancelled) setGovernance(null);
       });
     getReportsInsights(projectId)
       .then((res) => {
@@ -471,7 +482,7 @@ export default function ReportsPage() {
   }
 
   return (
-    <main className="tc-fullbleed flex flex-col pb-4 pr-4 pt-4" style={{ height: "calc(100vh - 4rem)" }}>
+    <main className="animate-enter tc-fullbleed flex flex-col pb-4 pr-4 pt-4" style={{ height: "calc(100vh - 4rem)" }}>
       <div className="flex min-h-0 flex-1 flex-col">
         {topBarStartEl &&
           createPortal(
@@ -493,17 +504,17 @@ export default function ReportsPage() {
                 aria-haspopup="menu"
                 aria-expanded={exportMenuOpen}
                 onClick={() => setExportMenuOpen((v) => !v)}
-                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-transparent px-3.5 text-[12px] font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-secondary)]"
+                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-transparent px-3.5 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
               >
                 <IconDownload size={13} stroke={1.75} />
                 Export
-                <IconChevronDown size={12} stroke={1.75} className="text-[var(--muted-soft)]" />
+                <IconChevronDown size={12} stroke={1.75} className={`text-[var(--muted-soft)] transition-transform duration-[var(--motion-fast)] ease-[var(--ease-out)] ${exportMenuOpen ? "rotate-180" : ""}`} />
               </button>
               {exportMenuOpen && (
                 <div
                   role="menu"
                   data-testid="reports-export-menu"
-                  className="absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]"
+                  className="animate-enter absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]"
                 >
                   <p className="px-4 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">
                     {REPORT_VIEW_LABELS[activeView]}
@@ -514,7 +525,7 @@ export default function ReportsPage() {
                     rel="noreferrer"
                     data-testid="reports-export-csv"
                     onClick={() => setExportMenuOpen(false)}
-                    className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-[var(--foreground)] hover:bg-[var(--surface-secondary)]"
+                    className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-[var(--foreground)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]"
                   >
                     <IconDownload size={14} stroke={1.75} className="text-[var(--muted-soft)]" />
                     Export as CSV
@@ -525,7 +536,7 @@ export default function ReportsPage() {
                     rel="noreferrer"
                     data-testid="reports-export-xlsx"
                     onClick={() => setExportMenuOpen(false)}
-                    className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-[var(--foreground)] hover:bg-[var(--surface-secondary)]"
+                    className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-sm text-[var(--foreground)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]"
                   >
                     <IconDownload size={14} stroke={1.75} className="text-[var(--muted-soft)]" />
                     Export as Excel
@@ -546,24 +557,26 @@ export default function ReportsPage() {
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
             <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-center">
-              <div className="text-[16px] font-semibold leading-tight tracking-tight" style={{ color: headerStats.passRate === null ? "var(--muted-soft)" : "var(--status-pass-text)" }}>
-                {headerStats.passRate === null ? "—" : `${headerStats.passRate}%`}
+              <div className="text-[16px] font-semibold leading-tight tracking-tight tabular-nums" style={{ color: headerStats.passRate === null ? "var(--muted-soft)" : "var(--status-pass-text)" }}>
+                {headerStats.passRate === null ? "—" : <><AnimatedNumber value={headerStats.passRate} />%</>}
               </div>
               <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Pass rate</div>
             </div>
             <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-center">
-              <div className="text-[16px] font-semibold leading-tight tracking-tight text-[var(--foreground)]">{runs.length}</div>
+              <div className="text-[16px] font-semibold leading-tight tracking-tight tabular-nums text-[var(--foreground)]">
+                <AnimatedNumber value={runs.length} />
+              </div>
               <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Runs</div>
             </div>
             <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-center">
-              <div className="text-[16px] font-semibold leading-tight tracking-tight" style={{ color: openBugCount > 0 ? "var(--status-fail-text)" : "var(--foreground)" }}>
-                {openBugCount}
+              <div className="text-[16px] font-semibold leading-tight tracking-tight tabular-nums" style={{ color: openBugCount > 0 ? "var(--status-fail-text)" : "var(--foreground)" }}>
+                <AnimatedNumber value={openBugCount} />
               </div>
               <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Open bugs</div>
             </div>
             <div className="rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-center">
-              <div className="text-[16px] font-semibold leading-tight tracking-tight" style={{ color: headerStats.coverage === null ? "var(--muted-soft)" : "var(--info-foreground)" }}>
-                {headerStats.coverage === null ? "—" : `${headerStats.coverage}%`}
+              <div className="text-[16px] font-semibold leading-tight tracking-tight tabular-nums" style={{ color: headerStats.coverage === null ? "var(--muted-soft)" : "var(--info-foreground)" }}>
+                {headerStats.coverage === null ? "—" : <><AnimatedNumber value={headerStats.coverage} />%</>}
               </div>
               <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Coverage</div>
             </div>
@@ -580,10 +593,12 @@ export default function ReportsPage() {
           />
 
           <div className="min-w-0 flex-1 overflow-y-auto p-5">
+            <div key={activeView} className="animate-enter">
             {activeView === "overview" && (
               <OverviewTab
                 projectId={projectId}
                 overview={overview}
+                governance={governance}
                 loading={overviewLoading}
                 performanceReport={perfReport}
                 onOpenPerformance={() => setActiveView("performance")}
@@ -642,6 +657,7 @@ export default function ReportsPage() {
             )}
             {activeView === "insights" && <AIInsightsTab insights={insights} loading={insightsLoading} />}
             {activeView === "trends" && <TrendsTab trends={trends} loading={trendsLoading} />}
+            </div>
           </div>
         </div>
       </div>

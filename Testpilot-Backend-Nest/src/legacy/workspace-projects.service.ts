@@ -90,7 +90,7 @@ export class WorkspaceProjectsService {
     const uid = this.requireUser(userId);
 
     const active = await this.db.query(
-      `SELECT o.id, o.name, o.slug, o.plan, o.country, o.timezone, om.role, o.created_at
+      `SELECT o.id, o.name, o.slug, o.plan, o.country, o.timezone, o.settings, om.role, o.created_at
        FROM users u
        JOIN organizations o ON o.id = u.active_organization_id
        JOIN organization_members om ON om.organization_id = o.id AND om.user_id = u.id
@@ -102,7 +102,7 @@ export class WorkspaceProjectsService {
     // active_organization_id is unset or stale (e.g. user was removed from
     // that org) — fall back to the earliest membership and self-heal.
     const res = await this.db.query(
-      `SELECT o.id, o.name, o.slug, o.plan, o.country, o.timezone, om.role, o.created_at
+      `SELECT o.id, o.name, o.slug, o.plan, o.country, o.timezone, o.settings, om.role, o.created_at
        FROM organizations o
        JOIN organization_members om ON om.organization_id = o.id
        WHERE om.user_id = $1
@@ -156,7 +156,10 @@ export class WorkspaceProjectsService {
     if (callerRole === "qa_engineer")
       throw new ForbiddenException({ error: "Only workspace owners and managers can rename the workspace" });
 
-    const name = validateWorkspaceName(String(body.name || ""), "name");
+    const name =
+      body.name !== undefined
+        ? validateWorkspaceName(String(body.name || ""), "name")
+        : String(workspace.name || "Workspace");
 
     // `country` is optional here so a plain rename doesn't clear it; passing "" clears it explicitly.
     const country = body.country === undefined ? undefined : normalizeCountryCode(body.country);
@@ -165,9 +168,21 @@ export class WorkspaceProjectsService {
       throw new BadRequestException({ error: "timezone must be a valid IANA timezone, e.g. Asia/Kolkata", field: "timezone" });
     }
     const timezone = body.timezone === undefined ? null : String(body.timezone).trim();
+    const settingsJson =
+      body.settings !== undefined
+        ? typeof body.settings === "string"
+          ? body.settings
+          : JSON.stringify(body.settings ?? {})
+        : null;
     await this.db.query(
-      `UPDATE organizations SET name = $1, country = CASE WHEN $3 THEN $2 ELSE country END, timezone = COALESCE($5, timezone), updated_at = now() WHERE id = $4`,
-      [name, country, country !== undefined, workspace.id, timezone]
+      `UPDATE organizations
+       SET name = $1,
+           country = CASE WHEN $3 THEN $2 ELSE country END,
+           timezone = COALESCE($5, timezone),
+           settings = COALESCE($6::jsonb, settings),
+           updated_at = now()
+       WHERE id = $4`,
+      [name, country, country !== undefined, workspace.id, timezone, settingsJson]
     );
     return this.workspace(uid);
   }
@@ -175,7 +190,8 @@ export class WorkspaceProjectsService {
   async workspaceMembers(userId: string | null | undefined) {
     const workspace = await this.workspace(userId);
     const res = await this.db.query(
-      `SELECT u.id AS user_id, u.email, COALESCE(u.name, '') AS name, om.role, om.created_at AS joined_at
+      `SELECT u.id AS user_id, u.email, COALESCE(u.name, '') AS name, om.role, om.created_at AS joined_at,
+              (u.signature_data_url IS NOT NULL AND u.signature_data_url <> '') AS has_signature
        FROM organization_members om JOIN users u ON u.id = om.user_id
        WHERE om.organization_id = $1 ORDER BY u.email`,
       [workspace.id]

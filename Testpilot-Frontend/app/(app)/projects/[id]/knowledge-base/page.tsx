@@ -1410,7 +1410,7 @@ function KnowledgeBasePageInner() {
     // Full-bleed, full-height IDE-style workspace, same convention as the Test Case
     // repository / Plan Details / Project Settings screens (`tc-fullbleed` makes the
     // wrapping .testpilot-page drop its centered 1280px cap + padding).
-    <main className="tc-fullbleed flex flex-col pb-4 pr-4 pt-4" style={{ height: "calc(100vh - 4rem)" }}>
+    <main className="animate-enter tc-fullbleed flex flex-col pb-4 pr-4 pt-4" style={{ height: "calc(100vh - 4rem)" }}>
       <div className="flex min-h-0 flex-1 flex-col">
         {topBarStartEl &&
           createPortal(
@@ -1429,7 +1429,7 @@ function KnowledgeBasePageInner() {
               <button
                 type="button"
                 onClick={() => setTrashOpen(true)}
-                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
+                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
               >
                 <IconTrash size={13} stroke={1.75} />
                 Trash
@@ -1437,7 +1437,7 @@ function KnowledgeBasePageInner() {
               {selectedFolderId && (
                 <a
                   href={getKnowledgeFolderExportUrl(projectId, selectedFolderId)}
-                  className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
+                  className="flex h-[30px] items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
                 >
                   <IconDownload size={13} stroke={1.75} />
                   Export
@@ -1547,16 +1547,16 @@ function KnowledgeBasePageInner() {
           // page (app/(app)/projects/[id]/testcases/page.tsx).
           <div
             role="alert"
-            className="fixed bottom-5 right-5 z-[60] flex max-w-sm items-start gap-3 rounded-lg border border-[var(--error)]/30 bg-[var(--error-soft)] px-4 py-2.5 text-sm text-[var(--error-foreground)] shadow-lg"
+            className="animate-enter fixed bottom-5 right-5 z-[60] flex max-w-sm items-start gap-3 rounded-lg border border-[var(--error)]/30 bg-[var(--error-soft)] px-4 py-2.5 text-sm text-[var(--error-foreground)] shadow-lg"
           >
             <span className="flex-1">{error}</span>
-            <button onClick={() => setError(null)} className="shrink-0"><IconX size={16} /></button>
+            <button onClick={() => setError(null)} className="shrink-0 transition-opacity duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:opacity-75"><IconX size={16} /></button>
           </div>
         )}
 
         <div className="flex min-h-0 flex-1 overflow-hidden rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]">
           {/* ── Folder tree panel ── */}
-          <aside className={`flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-150 ${treePanelOpen ? "w-[260px]" : "w-[38px]"}`}>
+          <aside className={`flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-[var(--motion-fast)] ease-[var(--ease-out)] ${treePanelOpen ? "w-[260px]" : "w-[38px]"}`}>
             <nav className="flex min-h-0 flex-1 flex-col">
               <div className={`flex h-10 shrink-0 items-center border-b border-[var(--border)] px-3 ${treePanelOpen ? "justify-between" : "justify-center"}`}>
                 {treePanelOpen && (
@@ -1576,7 +1576,7 @@ function KnowledgeBasePageInner() {
                       type="button"
                       title="New folder"
                       onClick={() => { setCreateFolderParent(selectedFolderId); setCreateFolderOpen(true); }}
-                      className="flex h-6 w-6 items-center justify-center rounded text-[var(--muted)] transition-colors hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)]"
+                      className="flex h-6 w-6 items-center justify-center rounded text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)] active:scale-[0.97]"
                     >
                       <IconPlus size={14} stroke={2.5} />
                     </button>
@@ -1585,7 +1585,7 @@ function KnowledgeBasePageInner() {
                     type="button"
                     title={treePanelOpen ? "Collapse folders" : "Show folders"}
                     onClick={toggleTreePanel}
-                    className="flex h-6 w-6 items-center justify-center rounded text-[var(--muted)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                    className="flex h-6 w-6 items-center justify-center rounded text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] active:scale-[0.97]"
                   >
                     {treePanelOpen ? (
                       <IconLayoutSidebarLeftCollapse size={14} stroke={1.75} />
@@ -1612,7 +1612,7 @@ function KnowledgeBasePageInner() {
                   <button
                     type="button"
                     onClick={() => { setCreateFolderParent(selectedFolderId); setCreateFolderOpen(true); }}
-                    className="mt-2 flex w-full items-center gap-1.5 rounded-[6px] border border-dashed border-[var(--border)] px-3 py-1.5 text-[12px] text-[var(--muted)] transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)]"
+                    className="mt-2 flex w-full items-center gap-1.5 rounded-[6px] border border-dashed border-[var(--border)] px-3 py-1.5 text-[12px] text-[var(--muted)] transition-[border-color,background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)] active:scale-[0.98]"
                   >
                     <IconPlus size={13} stroke={2} /> New folder
                   </button>
@@ -1753,7 +1753,7 @@ function KnowledgeBasePageInner() {
                       return (
                         <tr
                           key={`${item.type}-${item.id}`}
-                          className="border-b border-[var(--border-subtle)] last:border-0 hover:bg-[var(--surface-secondary)]/40"
+                          className="border-b border-[var(--border-subtle)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] last:border-0 hover:bg-[var(--surface-secondary)]/40"
                         >
                           <td className="px-4 py-2.5">
                             <button onClick={() => openItem(item)} className="flex items-center gap-2 text-left hover:underline">

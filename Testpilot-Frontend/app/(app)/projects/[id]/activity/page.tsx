@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useParams } from "@/lib/routeParams";
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { IconActivity, IconSearch } from "@tabler/icons-react";
+import { IconActivity, IconSearch, IconX } from "@tabler/icons-react";
 import {
   getActivitySummary,
   listActivity,
@@ -40,7 +40,10 @@ const TYPE_FILTERS = [
   { value: "performance_test", label: "Performance tests" },
   { value: "ai_eval", label: "AI Eval" },
   { value: "bug", label: "Bugs" },
+  { value: "signature_workflow", label: "Signatures (TTD)" },
+  { value: "qa_assessment", label: "QA Assessment" },
   { value: "document_checklist", label: "Document checklist" },
+  { value: "release_readiness", label: "Release readiness" },
   { value: "knowledge_folder,knowledge_document,knowledge_file", label: "Knowledge base" },
   { value: "custom_field_definition", label: "Custom fields" },
 ] as const;
@@ -187,6 +190,17 @@ export default function ActivityPage() {
   const hasMore = activities.length < total;
   const groups = useMemo(() => groupByDate(activities), [activities]);
   const projectName = (project.name as string) ?? "";
+  const hasActiveFilters = Boolean(typeFilter || actorFilter || dateFilter || searchInput.trim());
+
+  function resetFilters() {
+    setTypeFilter("");
+    setActorFilter("");
+    setDateFilter("");
+    setCustomStartDate("");
+    setCustomEndDate("");
+    setSearchInput("");
+    setSearch("");
+  }
 
   const breadcrumb = (
     <Breadcrumbs
@@ -264,17 +278,34 @@ export default function ActivityPage() {
                   </div>
                 )}
               </div>
-              <label className="flex h-9 w-full max-w-[240px] items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] text-[var(--muted)] transition-colors focus-within:border-[var(--denim-200)] sm:w-[240px]">
-                <IconSearch size={14} stroke={1.75} className="shrink-0" />
-                <input
-                  type="text"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Search activity…"
-                  className="min-w-0 flex-1 bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--ink-300)]"
-                />
-              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="flex h-9 w-full max-w-[240px] items-center gap-1.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] text-[var(--muted)] transition-colors focus-within:border-[var(--denim-200)] sm:w-[220px]">
+                  <IconSearch size={14} stroke={1.75} className="shrink-0" />
+                  <input
+                    type="text"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    placeholder="Search activity…"
+                    className="min-w-0 flex-1 bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--ink-300)]"
+                  />
+                </label>
+                {hasActiveFilters && (
+                  <Button type="button" variant="secondary" size="sm" onClick={resetFilters} className="h-9">
+                    <IconX size={14} />
+                    Reset
+                  </Button>
+                )}
+              </div>
             </div>
+
+            {!loading && activities.length > 0 && (
+              <div className="flex items-center justify-between text-xs text-[var(--muted)]">
+                <span className="tabular-nums">
+                  Showing <strong className="font-semibold text-[var(--foreground)]">{activities.length}</strong> of{" "}
+                  <strong className="font-semibold text-[var(--foreground)]">{total}</strong> activities
+                </span>
+              </div>
+            )}
 
             {/* Feed */}
             {loading ? (
@@ -302,15 +333,24 @@ export default function ActivityPage() {
                 icon={<IconActivity size={28} stroke={1.5} />}
               />
             ) : (
-              <div className="space-y-1">
-                {groups.map((group) => (
-                  <div key={group.label}>
-                    <h3 className="sticky top-0 z-10 border-b border-[var(--border)] bg-[var(--background)] py-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--muted)]">
+              <div className="space-y-5">
+                {groups.map((group, groupIdx) => (
+                  <div
+                    key={group.label}
+                    className="animate-enter overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+                    style={{ animationDelay: `${Math.min(groupIdx * 40, 160)}ms` }}
+                  >
+                    <h3 className="border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--muted-soft)]">
                       {group.label}
                     </h3>
-                    <div className="divide-y divide-[var(--border-subtle)]">
-                      {group.items.map((item) => (
-                        <ActivityRow key={item.id} item={item} />
+                    <div className="divide-y divide-[var(--border-subtle)] px-4">
+                      {group.items.map((item, idx) => (
+                        <ActivityRow
+                          key={item.id}
+                          item={item}
+                          projectId={projectId}
+                          isLast={idx === group.items.length - 1}
+                        />
                       ))}
                     </div>
                   </div>

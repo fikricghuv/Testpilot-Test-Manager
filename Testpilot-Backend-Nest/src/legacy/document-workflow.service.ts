@@ -659,6 +659,71 @@ export class DocumentWorkflowService {
     return this.loadDocumentSignatureWorkflow(projectId, docType, docId);
   }
 
+  async listMyPendingSignatures(userId: string | null | undefined) {
+    const uid = this.requireUser(userId);
+    const res = await this.db.query<{
+      step_id: string;
+      slot_label: string;
+      role_label: string;
+      project_id: string;
+      project_name: string;
+      doc_type: string;
+      doc_id: string;
+      doc_title: string;
+      requested_at: string | null;
+      requested_by_name: string | null;
+    }>(
+      `SELECT s.id AS step_id,
+              s.slot_label,
+              s.role_label,
+              w.project_id,
+              p.name AS project_name,
+              w.doc_type,
+              w.doc_id,
+              w.doc_title,
+              w.requested_at,
+              COALESCE(req.name, req.email) AS requested_by_name
+       FROM document_signature_steps s
+       JOIN document_signature_workflows w ON w.id = s.workflow_id
+       JOIN projects p ON p.id = w.project_id AND p.deleted_at IS NULL
+       LEFT JOIN users req ON req.id = w.requested_by
+       WHERE w.status = 'pending'
+         AND s.assigned_user_id = $1
+         AND s.status = 'pending'
+         AND NOT EXISTS (
+           SELECT 1
+           FROM document_signature_steps prev
+           WHERE prev.workflow_id = w.id
+             AND prev.step_order < s.step_order
+             AND prev.status <> 'signed'
+         )
+       ORDER BY w.requested_at DESC NULLS LAST
+       LIMIT 12`,
+      [uid]
+    );
+
+    return res.rows.map((r) => ({
+      stepId: r.step_id,
+      slotLabel: r.slot_label,
+      roleLabel: r.role_label,
+      projectId: r.project_id,
+      projectName: r.project_name,
+      docType: r.doc_type,
+      docId: r.doc_id,
+      docTitle: r.doc_title || r.doc_type,
+      requestedAt: r.requested_at,
+      requestedByName: r.requested_by_name,
+      href:
+        r.doc_type === "qa_test_plan"
+          ? `/projects/${r.project_id}/plans/${r.doc_id}`
+          : r.doc_type === "qa_assessment"
+          ? `/projects/${r.project_id}/qa-assessment`
+          : r.doc_type === "test_suite_cases"
+          ? `/projects/${r.project_id}/testcases?suiteId=${r.doc_id}`
+          : `/projects/${r.project_id}/release-readiness`,
+    }));
+  }
+
   async requestDocumentSignature(
     userId: string | null | undefined,
     projectId: string,

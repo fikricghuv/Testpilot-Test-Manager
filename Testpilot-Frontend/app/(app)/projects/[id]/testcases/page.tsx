@@ -11,6 +11,7 @@ import {
   IconChevronRight,
   IconDownload,
   IconFileText,
+  IconFilter,
   IconArchive,
   IconFolderOff,
   IconFolders,
@@ -591,6 +592,7 @@ export default function TestCasesPage() {
   const [renameSuiteError, setRenameSuiteError] = useState("");
 
   const [suiteSearch, setSuiteSearch] = useState("");
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [suiteStatusFilter, setSuiteStatusFilter] = useState("all");
   const [suitePriorityFilter, setSuitePriorityFilter] = useState("all");
   const [suiteTypeFilter, setSuiteTypeFilter] = useState("all");
@@ -617,6 +619,19 @@ export default function TestCasesPage() {
   const [isSuiteSignOffModalOpen, setIsSuiteSignOffModalOpen] = useState(false);
   const [includePoSignature, setIncludePoSignature] = useState(false);
   const [poSignatureName, setPoSignatureName] = useState("");
+  const qaGovernanceDefaults = useMemo(() => {
+    const parsed = parseProjectSettings(project.settings) as Record<string, unknown>;
+    const gov = parsed?.qaGovernance;
+    return gov && typeof gov === "object" ? (gov as Record<string, unknown>) : {};
+  }, [project.settings]);
+  const defaultLeadQaUserId = typeof qaGovernanceDefaults.defaultLeadQaUserId === "string" ? qaGovernanceDefaults.defaultLeadQaUserId : "";
+  const defaultPoName = typeof qaGovernanceDefaults.defaultPoName === "string" ? qaGovernanceDefaults.defaultPoName : "";
+
+  useEffect(() => {
+    if (defaultPoName && !poSignatureName) {
+      setPoSignatureName(defaultPoName);
+    }
+  }, [defaultPoName, poSignatureName]);
 
   const activeRealSuite = useMemo(
     () => (activeSuiteId && activeSuiteId !== UNASSIGNED_SUITE_ID ? suites.find((s) => s.id === activeSuiteId) ?? null : null),
@@ -2074,7 +2089,7 @@ export default function TestCasesPage() {
               <button
                 type="button"
                 onClick={() => { void openCreatePanel(); }}
-                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border-0 bg-[var(--cta-primary)] px-3.5 text-[12px] font-medium text-white shadow-sm transition-colors hover:bg-[var(--cta-hover)]"
+                className="flex h-[30px] items-center gap-1.5 rounded-[6px] border-0 bg-[var(--cta-primary)] px-3.5 text-[12px] font-medium text-white shadow-sm transition-[background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--cta-hover)] active:scale-[0.98]"
               >
                 <IconPlus size={14} stroke={2} />
                 Add test case
@@ -2128,7 +2143,7 @@ export default function TestCasesPage() {
         ) : (
           <div className="flex min-h-0 flex-1 overflow-hidden rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]">
             {/* ── Suite panel ── */}
-            <aside className={`flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-150 ${suitePanelOpen ? "w-[260px]" : "w-[38px]"}`}>
+            <aside className={`flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-[var(--motion-fast)] ease-[var(--ease-out)] ${suitePanelOpen ? "w-[260px]" : "w-[38px]"}`}>
               <nav className="flex min-h-0 flex-1 flex-col">
                 {/* Header: label + add-suite + collapse toggle */}
                 <div className={`flex h-10 shrink-0 items-center border-b border-[var(--border)] px-3 ${suitePanelOpen ? "justify-between" : "justify-center"}`}>
@@ -2531,6 +2546,40 @@ export default function TestCasesPage() {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setFiltersExpanded((v) => !v)}
+                      className={`inline-flex h-[30px] items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-medium transition-colors ${
+                        filtersExpanded ||
+                        suiteLayerFilter !== "all" ||
+                        suiteTypeFilter !== "all" ||
+                        suiteStatusFilter !== "all" ||
+                        suitePriorityFilter !== "all" ||
+                        suiteAutomationFilter !== "all" ||
+                        suiteTagFilter.length > 0 ||
+                        customFieldFilters.length > 0
+                          ? "border-[var(--brand-primary)] bg-[var(--brand-soft)] text-[var(--accent-light)]"
+                          : "border-[var(--border)] bg-[var(--background)] text-[var(--muted)] hover:text-[var(--foreground)]"
+                      }`}
+                    >
+                      <IconFilter size={13} stroke={1.8} />
+                      Filters
+                      {(() => {
+                        const count =
+                          (suiteLayerFilter !== "all" ? 1 : 0) +
+                          (suiteTypeFilter !== "all" ? 1 : 0) +
+                          (suiteStatusFilter !== "all" ? 1 : 0) +
+                          (suitePriorityFilter !== "all" ? 1 : 0) +
+                          (suiteAutomationFilter !== "all" ? 1 : 0) +
+                          (suiteTagFilter.length > 0 ? 1 : 0) +
+                          customFieldFilters.length;
+                        return count > 0 ? (
+                          <span className="rounded-full bg-[var(--brand-primary)] px-1.5 py-0.2 text-[10px] font-semibold text-white tabular-nums">
+                            {count}
+                          </span>
+                        ) : null;
+                      })()}
+                    </button>
                     {/* Columns control renders here (portaled from the table). */}
                     <div ref={setColumnsSlotEl} className="flex items-center empty:hidden" />
                     <div
@@ -2542,7 +2591,7 @@ export default function TestCasesPage() {
                         type="button"
                         onClick={() => handleViewModeChange("table")}
                         title="Table view"
-                        className={`inline-flex h-[24px] items-center gap-1 rounded-[4px] px-2 text-[11.5px] font-medium transition-colors ${
+                        className={`inline-flex h-[24px] items-center gap-1 rounded-[4px] px-2 text-[11.5px] font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
                           viewMode === "table"
                             ? "bg-[var(--brand-soft)] text-[var(--accent-light)]"
                             : "text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -2555,7 +2604,7 @@ export default function TestCasesPage() {
                         type="button"
                         onClick={() => handleViewModeChange("grid")}
                         title="Spreadsheet Grid view (inline edit & paste from Google Sheet)"
-                        className={`inline-flex h-[24px] items-center gap-1 rounded-[4px] px-2 text-[11.5px] font-medium transition-colors ${
+                        className={`inline-flex h-[24px] items-center gap-1 rounded-[4px] px-2 text-[11.5px] font-medium transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
                           viewMode === "grid"
                             ? "bg-[var(--brand-soft)] text-[var(--accent-light)]"
                             : "text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -2579,7 +2628,18 @@ export default function TestCasesPage() {
                   </div>
                 </div>
 
-                {/* Row 2: Filter dropdowns + active filter chips */}
+                {/* Row 2: Filter dropdowns + active filter chips (collapsible when no filter active) */}
+                {(filtersExpanded ||
+                  suiteLayerFilter !== "all" ||
+                  suiteTypeFilter !== "all" ||
+                  suiteStatusFilter !== "all" ||
+                  suitePriorityFilter !== "all" ||
+                  suiteAutomationFilter !== "all" ||
+                  suiteTagFilter.length > 0 ||
+                  customFieldFilters.length > 0 ||
+                  Boolean(activeJiraIssueKey) ||
+                  Boolean(activeLinearIssueKey) ||
+                  Boolean(activeNotionPageId)) && (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <select
@@ -2754,6 +2814,7 @@ export default function TestCasesPage() {
                     </div>
                   )}
                 </div>
+                )}
               </div>
 
                 {/* Bulk action bar (when rows selected) */}
@@ -2869,7 +2930,15 @@ export default function TestCasesPage() {
                       </div>
                     )}
                     {viewMode === "grid" ? (
-                      <RepositoryTestCaseGrid
+                      <div key="grid-view" className="animate-enter">
+                        <div className="flex shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-1.5 text-[11.5px] text-[var(--muted)]">
+                          <span>
+                            <strong className="font-semibold text-[var(--foreground)]">Spreadsheet Grid</strong> · Klik sel untuk edit langsung atau{" "}
+                            <kbd className="rounded border border-[var(--border)] bg-[var(--surface)] px-1 py-0.5 font-mono text-[10px]">Ctrl/Cmd+V</kbd>{" "}
+                            untuk paste dari Excel / Google Sheet
+                          </span>
+                        </div>
+                        <RepositoryTestCaseGrid
                         key={`grid-${projectId}`}
                         projectId={projectId}
                         cases={selectedSuiteCases}
@@ -2888,7 +2957,9 @@ export default function TestCasesPage() {
                           await loadSelectedSuiteCases();
                         }}
                       />
+                      </div>
                     ) : (
+                      <div key="table-view" className="animate-enter">
                       <RepositoryTestCaseTable
                         key={projectId}
                         projectId={projectId}
@@ -2905,6 +2976,7 @@ export default function TestCasesPage() {
                         sort={suiteCasesSort}
                         onToggleSort={toggleSuiteCasesSort}
                       />
+                      </div>
                     )}
 
                     {/* Pagination */}
@@ -2912,7 +2984,7 @@ export default function TestCasesPage() {
                       data-testid="testcases-pagination"
                       className="flex h-11 shrink-0 items-center justify-between border-t border-[var(--border)] bg-[var(--surface)] px-4 text-[12px]"
                     >
-                      <span className="text-[var(--muted)]">
+                      <span className="text-[var(--muted)] tabular-nums">
                         <span className="font-medium text-[var(--foreground)]">{suiteCasesTotal}</span>{" "}
                         {suiteCasesTotal === 1 ? "result" : "results"}
                         {totalPages > 1 && (
@@ -3953,6 +4025,7 @@ export default function TestCasesPage() {
                   { slotKey: "pembuat", slotLabel: "Pembuat (Tester)", roleLabel: "Tester" },
                   { slotKey: "mengetahui", slotLabel: "Mengetahui / Menyetujui (Lead QA)", roleLabel: "Lead QA" },
                 ]}
+                defaultSlotAssignments={defaultLeadQaUserId ? { mengetahui: defaultLeadQaUserId } : undefined}
                 workflow={suiteSignatureWorkflow}
                 onWorkflowChange={setSuiteSignatureWorkflow}
               />

@@ -5,7 +5,7 @@ import { IconAlertTriangle, IconExternalLink, IconSparkles } from "@tabler/icons
 import { isAttemptPassed } from "@/components/ai-eval/ProjectRunDetailModal";
 import type { ProjectEvalDatasetItem, ProjectEvalRun } from "@/lib/projectAiEvalApi";
 import { TrendLineChart } from "./charts";
-import { LoadingBlock } from "./shared";
+import { AnimatedNumber, LoadingBlock } from "./shared";
 
 function computeRunPassRate(run: ProjectEvalRun): number | null {
   if (typeof run.passRatePercent === "number") return Math.round(run.passRatePercent);
@@ -40,7 +40,7 @@ export function AiEvalReportTab({
 
   if (!latestRun) {
     return (
-      <div className="fade-in">
+      <div className="animate-enter">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="mb-0.5 text-[15px] font-semibold text-[var(--foreground)]">AI Eval</div>
@@ -48,7 +48,7 @@ export function AiEvalReportTab({
           </div>
           <Link
             href={`/projects/${projectId}/ai-eval`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-secondary)]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] transition-[background-color,border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
           >
             Open AI Eval
             <IconExternalLink size={13} stroke={1.75} />
@@ -63,7 +63,7 @@ export function AiEvalReportTab({
           </p>
           <Link
             href={`/projects/${projectId}/ai-eval`}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--cta-primary)] px-3.5 py-2 text-xs font-medium text-white hover:bg-[var(--cta-hover)]"
+            className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-[var(--cta-primary)] px-3.5 py-2 text-xs font-medium text-white transition-[background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--cta-hover)] active:scale-[0.98]"
           >
             Go to AI Eval
           </Link>
@@ -88,7 +88,7 @@ export function AiEvalReportTab({
   const latestFailedAttempts = latestRun.attempts.filter((a) => !isAttemptPassed(a));
 
   return (
-    <div className="fade-in space-y-4">
+    <div className="animate-enter space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="mb-0.5 text-[15px] font-semibold text-[var(--foreground)]">AI Eval</div>
@@ -109,14 +109,14 @@ export function AiEvalReportTab({
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Eval runs</div>
-          <div className="mt-1 font-mono text-[22px] font-bold text-[var(--foreground)]">{runs.length}</div>
+          <div className="mt-1 font-mono text-[22px] font-bold tabular-nums text-[var(--foreground)]"><AnimatedNumber value={runs.length} /></div>
           <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">{datasets.length} dataset items</div>
         </div>
 
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Latest pass rate</div>
           <div
-            className="mt-1 font-mono text-[22px] font-bold"
+            className="mt-1 font-mono text-[22px] font-bold tabular-nums"
             style={{
               color:
                 latestPassRate === null
@@ -128,7 +128,7 @@ export function AiEvalReportTab({
                   : "var(--status-fail-text)",
             }}
           >
-            {latestPassRate === null ? "—" : `${latestPassRate}%`}
+            {latestPassRate === null ? "—" : <><AnimatedNumber value={latestPassRate} />%</>}
           </div>
           <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">
             {latestPassedCount} / {latestRun.attempts.length} attempts passed
@@ -137,16 +137,16 @@ export function AiEvalReportTab({
 
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Avg latency (latest)</div>
-          <div className="mt-1 font-mono text-[22px] font-bold text-[var(--foreground)]">
-            {latestAvgLatency === null ? "—" : `${latestAvgLatency} ms`}
+          <div className="mt-1 font-mono text-[22px] font-bold tabular-nums text-[var(--foreground)]">
+            {latestAvgLatency === null ? "—" : <><AnimatedNumber value={latestAvgLatency} /> ms</>}
           </div>
           <div className="mt-0.5 truncate text-[11.5px] text-[var(--muted)]">Target: {latestRun.targetName}</div>
         </div>
 
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Human reviews</div>
-          <div className="mt-1 font-mono text-[22px] font-bold text-[var(--foreground)]">
-            {totalReviewed} / {totalDatasetItems}
+          <div className="mt-1 font-mono text-[22px] font-bold tabular-nums text-[var(--foreground)]">
+            <AnimatedNumber value={totalReviewed} /> / {totalDatasetItems}
           </div>
           <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">Latest run items reviewed</div>
         </div>
@@ -196,7 +196,7 @@ export function AiEvalReportTab({
                     .filter(Boolean)
                     .join(" · ");
                   return (
-                    <tr key={`${att.datasetId}-${att.attemptNumber}-${idx}`}>
+                    <tr key={`${att.datasetId}-${att.attemptNumber}-${idx}`} className="transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/40">
                       <td className="py-2 pr-3 font-medium text-[var(--foreground)]">
                         {ds?.title || att.datasetId}
                       </td>
@@ -236,7 +236,7 @@ export function AiEvalReportTab({
                 const avgLat = computeAvgLatency(run);
                 const passedCount = run.attempts.filter((a) => isAttemptPassed(a)).length;
                 return (
-                  <tr key={run.runId} className="hover:bg-[var(--surface-secondary)]/50">
+                  <tr key={run.runId} className="transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/50">
                     <td className="py-2.5 pr-3 text-[var(--muted)]">
                       {new Date(run.startedAt || run.completedAt).toLocaleString()}
                     </td>

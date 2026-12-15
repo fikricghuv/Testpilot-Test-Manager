@@ -190,6 +190,7 @@ export default function AgentsPage() {
 
   return (
     <ListWorkspaceLayout
+      className="animate-enter"
       header={
         <PageHeader
           title="Agents"
@@ -216,7 +217,7 @@ export default function AgentsPage() {
             <button
               type="button"
               onClick={() => setModalOpen(true)}
-              className="group flex h-full flex-col justify-between rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+              className="group flex h-full flex-col justify-between rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 text-left transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)]/40 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -234,9 +235,9 @@ export default function AgentsPage() {
                     </div>
                     <p className="mt-1 text-xs text-[var(--muted)]">{state.agent.role}</p>
                   </div>
-                  <span className="inline-flex min-h-[28px] shrink-0 items-center gap-1 text-xs font-medium text-[var(--muted)] transition-colors group-hover:text-[var(--foreground)]">
+                  <span className="inline-flex min-h-[28px] shrink-0 items-center gap-1 text-xs font-medium text-[var(--muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:text-[var(--foreground)]">
                     Open
-                    <IconArrowRight size={14} stroke={1.75} />
+                    <IconArrowRight size={14} stroke={1.75} className="transition-transform duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:translate-x-0.5" />
                   </span>
                 </div>
 
@@ -286,7 +287,7 @@ export default function AgentsPage() {
             <Link
               href={`/projects/${projectId}/agents/playwright`}
               data-testid="agent-card-playwright-3agent"
-              className="group flex h-full flex-col justify-between rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+              className="group flex h-full flex-col justify-between rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-5 text-left transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)]/40 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -301,9 +302,9 @@ export default function AgentsPage() {
                     </div>
                     <p className="mt-1 text-xs text-[var(--muted)]">Planner · Generator · Healer</p>
                   </div>
-                  <span className="inline-flex min-h-[28px] shrink-0 items-center gap-1 text-xs font-medium text-[var(--muted)] transition-colors group-hover:text-[var(--foreground)]">
+                  <span className="inline-flex min-h-[28px] shrink-0 items-center gap-1 text-xs font-medium text-[var(--muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:text-[var(--foreground)]">
                     Open
-                    <IconArrowRight size={14} stroke={1.75} />
+                    <IconArrowRight size={14} stroke={1.75} className="transition-transform duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:translate-x-0.5" />
                   </span>
                 </div>
 
@@ -371,7 +372,7 @@ export default function AgentsPage() {
               type="button"
               onClick={() => setModalOpen(false)}
               aria-label="Close"
-              className="rounded-md p-1.5 text-[var(--muted-soft)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+              className="rounded-md p-1.5 text-[var(--muted-soft)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] active:scale-[0.97]"
             >
               <IconX size={16} stroke={1.75} />
             </button>
@@ -401,7 +402,7 @@ export default function AgentsPage() {
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--muted-soft)]">Open in</p>
             <Link
               href={`/projects/${projectId}/agents/asistenqa`}
-              className="group flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-4 py-3 transition hover:border-[var(--brand-primary)]"
+              className="group flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-4 py-3 transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-primary)] active:scale-[0.99]"
             >
               <div className="flex items-center gap-3">
                 <IconMessage2Bolt size={20} stroke={1.75} className="text-[var(--accent-light)]" />
@@ -410,11 +411,11 @@ export default function AgentsPage() {
                   <div className="text-[12px] text-[var(--muted)]">Chat with {state.agent.name} and manage pending tasks</div>
                 </div>
               </div>
-              <IconArrowRight size={16} stroke={1.75} className="text-[var(--muted-soft)] transition-colors group-hover:text-[var(--accent-light)]" />
+              <IconArrowRight size={16} stroke={1.75} className="text-[var(--muted-soft)] transition-[color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:text-[var(--accent-light)]" />
             </Link>
             <Link
               href={`/projects/${projectId}/agents/tasks`}
-              className="group flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-4 py-3 transition hover:border-[var(--brand-primary)]"
+              className="group flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-4 py-3 transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-primary)] active:scale-[0.99]"
             >
               <div className="flex items-center gap-3">
                 <IconClipboardCheck size={20} stroke={1.75} className="text-[var(--accent-light)]" />
@@ -423,11 +424,11 @@ export default function AgentsPage() {
                   <div className="text-[12px] text-[var(--muted)]">Review and approve generated test cases</div>
                 </div>
               </div>
-              <IconArrowRight size={16} stroke={1.75} className="text-[var(--muted-soft)] transition-colors group-hover:text-[var(--accent-light)]" />
+              <IconArrowRight size={16} stroke={1.75} className="text-[var(--muted-soft)] transition-[color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:text-[var(--accent-light)]" />
             </Link>
             <Link
               href={`/projects/${projectId}/agents/asistenqa/settings`}
-              className="group flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-4 py-3 transition hover:border-[var(--brand-primary)]"
+              className="group flex items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-secondary)] px-4 py-3 transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-primary)] active:scale-[0.99]"
             >
               <div className="flex items-center gap-3">
                 <IconSettings2 size={20} stroke={1.75} className="text-[var(--muted-soft)]" />
@@ -436,7 +437,7 @@ export default function AgentsPage() {
                   <div className="text-[12px] text-[var(--muted)]">Configure sources, memory, and behaviour</div>
                 </div>
               </div>
-              <IconArrowRight size={16} stroke={1.75} className="text-[var(--muted-soft)] transition-colors group-hover:text-[var(--accent-light)]" />
+              <IconArrowRight size={16} stroke={1.75} className="text-[var(--muted-soft)] transition-[color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:text-[var(--accent-light)]" />
             </Link>
           </div>
         </div>

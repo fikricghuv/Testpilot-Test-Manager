@@ -885,6 +885,9 @@ a.group:hover > .testpilot-card {
 .testpilot-table tr:last-child td {
   border-bottom: none;
 }
+.testpilot-table tbody tr {
+  transition: background-color var(--motion-fast) var(--ease-out);
+}
 .testpilot-table tbody tr:hover {
   background: var(--surface-secondary);
 }

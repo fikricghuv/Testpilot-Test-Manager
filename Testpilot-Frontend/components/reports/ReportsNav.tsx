@@ -48,7 +48,7 @@ function NavRow({
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-left text-[13px] transition-colors duration-150 ${
+      className={`flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-left text-[13px] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.985] ${
         active
           ? "bg-[var(--surface-secondary)] font-medium text-[var(--foreground)]"
           : "text-[var(--muted)] hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)]"
@@ -57,7 +57,7 @@ function NavRow({
       <Icon
         size={16}
         stroke={1.75}
-        className={active ? "shrink-0 text-[var(--foreground)]" : "shrink-0 text-[var(--muted-soft)]"}
+        className={`shrink-0 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] ${active ? "text-[var(--foreground)]" : "text-[var(--muted-soft)]"}`}
       />
       <span className="min-w-0 flex-1 truncate">{label}</span>
       {typeof badge === "number" && badge > 0 && (
@@ -138,7 +138,7 @@ export function ReportsNav({
             target="_blank"
             rel="noreferrer"
             data-testid="reports-nav-export-csv"
-            className="flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] text-[var(--muted)] transition-colors duration-150 hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)]"
+            className="flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)] active:scale-[0.985]"
           >
             <IconTableExport size={16} stroke={1.75} className="shrink-0 text-[var(--muted-soft)]" />
             <span>Export CSV</span>
@@ -148,7 +148,7 @@ export function ReportsNav({
             target="_blank"
             rel="noreferrer"
             data-testid="reports-nav-export-xlsx"
-            className="flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] text-[var(--muted)] transition-colors duration-150 hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)]"
+            className="flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)] active:scale-[0.985]"
           >
             <IconFileExport size={16} stroke={1.75} className="shrink-0 text-[var(--muted-soft)]" />
             <span>Export Excel</span>

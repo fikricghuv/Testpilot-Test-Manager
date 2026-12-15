@@ -319,6 +319,7 @@ export default function TestRunsPage() {
 
   return (
     <ListWorkspaceLayout
+      className="animate-enter"
       header={
         <PageHeader
           title="Test Runs"
@@ -338,7 +339,7 @@ export default function TestRunsPage() {
                 {SHOW_SCHEDULE_BUTTON && (
                   <Link
                     href={`/projects/${projectId}/cycles/schedule`}
-                    className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
+                    className="inline-flex h-9 items-center gap-2 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
                   >
                     <IconCalendarEvent size={15} stroke={1.75} />
                     Schedule
@@ -398,7 +399,7 @@ export default function TestRunsPage() {
                   key={f.value}
                   type="button"
                   onClick={() => setStatusFilter(f.value)}
-                  className={`flex h-[26px] items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-medium transition-colors ${
+                  className={`flex h-[26px] items-center gap-1.5 rounded-full border px-3 text-[11.5px] font-medium transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
                     active
                       ? "border-[var(--brand-border)] bg-[var(--brand-soft)] text-[var(--accent-light)]"
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--brand-border)] hover:text-[var(--foreground)]"
@@ -414,7 +415,7 @@ export default function TestRunsPage() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
-                className="min-h-[44px] sm:min-h-0 sm:h-[28px] rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--ink-600)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+                className="min-h-[44px] sm:min-h-0 sm:h-[28px] rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[12px] text-[var(--ink-600)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
               >
                 <option value="newest">Newest first</option>
                 <option value="oldest">Oldest first</option>
@@ -434,7 +435,7 @@ export default function TestRunsPage() {
               return (
                 // `relative` anchors the name link's ::after, which stretches over the whole card so any click on it
                 // opens the run. The controls below sit above it (`relative z-10`) and keep their own actions.
-                <Card key={r.id} className="relative cursor-pointer p-0 transition-colors hover:border-[var(--border-strong)]">
+                <Card key={r.id} className="relative cursor-pointer p-0 transition-[border-color,background-color] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)]/30">
                   <div className="flex items-center gap-3 p-4">
                     <RunAvatar name={r.name} />
 
@@ -442,7 +443,7 @@ export default function TestRunsPage() {
                       <div className="mb-0.5 flex flex-wrap items-center gap-2">
                         <Link
                           href={`/projects/${projectId}/cycles/${r.id}`}
-                          className="text-[14.5px] font-semibold text-[var(--foreground)] after:absolute after:inset-0 after:content-[''] hover:text-[var(--accent-light)]"
+                          className="text-[14.5px] font-semibold text-[var(--foreground)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] after:absolute after:inset-0 after:content-[''] hover:text-[var(--accent-light)]"
                         >
                           {r.name}
                         </Link>
@@ -511,7 +512,7 @@ export default function TestRunsPage() {
                       <Link
                         href={`/projects/${projectId}/cycles/${r.id}`}
                         title="View run"
-                        className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-colors hover:bg-[var(--ink-100)] hover:text-[var(--foreground)]"
+                        className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--ink-100)] hover:text-[var(--foreground)] active:scale-[0.97]"
                       >
                         <IconArrowRight size={15} stroke={1.75} />
                       </Link>
@@ -519,14 +520,14 @@ export default function TestRunsPage() {
                         <>
                           <button
                             onClick={(e) => { e.stopPropagation(); setFormError(null); openEdit(r); }}
-                            className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-colors hover:bg-[var(--ink-100)] hover:text-[var(--foreground)]"
+                            className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--ink-100)] hover:text-[var(--foreground)] active:scale-[0.97]"
                             title="Edit run"
                           >
                             <IconPencil size={15} stroke={1.75} />
                           </button>
                           <button
                             onClick={(e) => { e.stopPropagation(); setFormError(null); setDeleteTarget(r); }}
-                            className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-colors hover:bg-[var(--status-fail-fill)] hover:text-[var(--status-fail-text)]"
+                            className="flex h-7 w-7 items-center justify-center rounded-[6px] text-[var(--muted-soft)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--status-fail-fill)] hover:text-[var(--status-fail-text)] active:scale-[0.97]"
                             title="Delete run"
                           >
                             <IconTrash size={15} stroke={1.75} />

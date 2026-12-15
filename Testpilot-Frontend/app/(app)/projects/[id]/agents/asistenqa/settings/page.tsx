@@ -99,9 +99,9 @@ function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (value: boo
       aria-checked={on}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${on ? "bg-[var(--brand-primary)]" : "bg-[var(--border)]"} ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-[background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${on ? "bg-[var(--brand-primary)]" : "bg-[var(--border)]"} ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
     >
-      <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+      <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform duration-[var(--motion-fast)] ease-[var(--ease-out)] ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
     </button>
   );
 }
@@ -229,7 +229,7 @@ export default function ZyraSettingsPage() {
       actions={
         <Link
           href={`/projects/${projectId}/agents/asistenqa`}
-          className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-150 hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
+          className="inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-4 text-[13px] font-medium text-[var(--foreground)] transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]"
         >
           <IconMessage2Bolt size={15} stroke={1.9} />
           Open Asisten QA chat
@@ -255,7 +255,7 @@ export default function ZyraSettingsPage() {
   const fmt = (value: number) => new Intl.NumberFormat().format(value);
 
   return (
-    <StandardPageLayout header={header}>
+    <StandardPageLayout className="animate-enter" header={header}>
       <div className="max-w-3xl space-y-8">
 
         {/* ── AI Connection ── */}
@@ -284,7 +284,7 @@ export default function ZyraSettingsPage() {
                   <p className="mt-1 text-[var(--warning-foreground)] opacity-80">
                     Add an Anthropic or OpenAI key in workspace settings, then allocate it to this project.
                   </p>
-                  <Link href="/settings?tab=ai" className="mt-3 inline-flex items-center gap-1 font-medium text-[var(--warning-foreground)] underline underline-offset-2 hover:opacity-80">
+                  <Link href="/settings?tab=ai" className="mt-3 inline-flex items-center gap-1 font-medium text-[var(--warning-foreground)] underline underline-offset-2 transition-opacity duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:opacity-80">
                     Go to workspace AI providers →
                   </Link>
                 </div>
@@ -329,7 +329,7 @@ export default function ZyraSettingsPage() {
 
                 {connectionResult && (
                   <div
-                    className={`mx-5 mb-5 flex items-start gap-2 rounded-[6px] border p-3 text-[12px] ${connectionResult.ok
+                    className={`animate-enter mx-5 mb-5 flex items-start gap-2 rounded-[6px] border p-3 text-[12px] ${connectionResult.ok
                       ? "border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success-foreground)]"
                       : "border-[var(--error-border)] bg-[var(--error-soft)] text-[var(--error-foreground)]"
                       }`}
@@ -403,7 +403,7 @@ export default function ZyraSettingsPage() {
                     // the same defect class the theme pass fixed elsewhere.
                     aria-pressed={active}
                     onClick={() => selectTestcaseRange(option.value)}
-                    className={`rounded-[8px] border p-3.5 text-left transition-colors ${active
+                    className={`rounded-[8px] border p-3.5 text-left transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.98] ${active
                       ? "border-[var(--brand-primary)] bg-[var(--brand-soft)]"
                       : "border-[var(--border)] bg-[var(--surface-secondary)] hover:border-[var(--brand-border)]"
                       }`}

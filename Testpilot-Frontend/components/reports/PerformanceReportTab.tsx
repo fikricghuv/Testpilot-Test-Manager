@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { PerformanceProjectReport, PerformanceReportRange } from "@/lib/api";
 import { TrendLineChart } from "./charts";
-import { LoadingBlock } from "./shared";
+import { AnimatedNumber, LoadingBlock } from "./shared";
 
 export function PerformanceReportTab({
   projectId,
@@ -30,7 +30,7 @@ export function PerformanceReportTab({
   );
 
   return (
-    <div className="fade-in space-y-4">
+    <div className="animate-enter space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="mb-0.5 text-[15px] font-semibold text-[var(--foreground)]">Performance Report</div>
@@ -51,7 +51,7 @@ export function PerformanceReportTab({
               key={val}
               type="button"
               onClick={() => onRangeChange(val)}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-[background-color,color,box-shadow,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.97] ${
                 range === val
                   ? "bg-[var(--surface)] text-[var(--foreground)] shadow-sm"
                   : "text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -63,47 +63,48 @@ export function PerformanceReportTab({
         </div>
       </div>
 
+      <div key={range} className="animate-enter space-y-4">
       {/* 6-Card KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Scenarios</div>
-          <div className="mt-1 font-mono text-xl font-semibold text-[var(--foreground)]">
-            {kpis?.totalScenarios ?? 0}
+          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
+            <AnimatedNumber value={kpis?.totalScenarios ?? 0} />
           </div>
         </div>
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Total Runs</div>
-          <div className="mt-1 font-mono text-xl font-semibold text-[var(--foreground)]">
-            {kpis?.totalRuns ?? 0}
+          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
+            <AnimatedNumber value={kpis?.totalRuns ?? 0} />
           </div>
         </div>
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Threshold Pass</div>
-          <div className="mt-1 font-mono text-xl font-semibold text-[var(--foreground)]">
-            {kpis?.passRatePct !== null && kpis?.passRatePct !== undefined ? `${kpis.passRatePct}%` : "—"}
+          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
+            {kpis?.passRatePct !== null && kpis?.passRatePct !== undefined ? <><AnimatedNumber value={kpis.passRatePct} />%</> : "—"}
           </div>
         </div>
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Avg p95 Latency</div>
-          <div className="mt-1 font-mono text-xl font-semibold text-[var(--foreground)]">
-            {kpis?.avgP95Ms !== null && kpis?.avgP95Ms !== undefined ? `${kpis.avgP95Ms.toFixed(1)} ms` : "—"}
+          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
+            {kpis?.avgP95Ms !== null && kpis?.avgP95Ms !== undefined ? <><AnimatedNumber value={kpis.avgP95Ms} decimals={1} /> ms</> : "—"}
           </div>
         </div>
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Avg RPS</div>
-          <div className="mt-1 font-mono text-xl font-semibold text-[var(--foreground)]">
-            {kpis?.avgRps !== null && kpis?.avgRps !== undefined ? `${kpis.avgRps.toFixed(1)}/s` : "—"}
+          <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
+            {kpis?.avgRps !== null && kpis?.avgRps !== undefined ? <><AnimatedNumber value={kpis.avgRps} decimals={1} />/s</> : "—"}
           </div>
         </div>
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Avg Error Rate</div>
           <div
-            className={`mt-1 font-mono text-xl font-semibold ${
+            className={`mt-1 font-mono text-xl font-semibold tabular-nums ${
               (kpis?.avgErrorRate ?? 0) > 0 ? "text-[var(--error)]" : "text-[var(--foreground)]"
             }`}
           >
             {kpis?.avgErrorRate !== null && kpis?.avgErrorRate !== undefined
-              ? `${(kpis.avgErrorRate * 100).toFixed(2)}%`
+              ? <><AnimatedNumber value={kpis.avgErrorRate * 100} decimals={2} />%</>
               : "—"}
           </div>
         </div>
@@ -155,7 +156,7 @@ export function PerformanceReportTab({
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
                 {scenarios.map((s) => (
-                  <tr key={s.id} className="hover:bg-[var(--surface-secondary)]/40">
+                  <tr key={s.id} className="transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/40">
                     <td className="py-2.5 pr-3">
                       <Link
                         href={`/projects/${projectId}/performance/${s.id}`}
@@ -215,7 +216,7 @@ export function PerformanceReportTab({
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
                 {slowest.map((ep, idx) => (
-                  <tr key={`${ep.testId}-${ep.method}-${ep.url}-${idx}`} className="hover:bg-[var(--surface-secondary)]/40">
+                  <tr key={`${ep.testId}-${ep.method}-${ep.url}-${idx}`} className="transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/40">
                     <td className="py-2.5 pr-3 font-mono font-semibold">{ep.method}</td>
                     <td className="max-w-xs truncate px-3 py-2.5 font-mono text-[var(--foreground)]" title={ep.url}>
                       {ep.url}
@@ -238,6 +239,7 @@ export function PerformanceReportTab({
             </table>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

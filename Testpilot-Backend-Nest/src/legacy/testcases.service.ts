@@ -987,6 +987,10 @@ export class TestcasesService {
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-+|-+$/g, "") || "suite";
 
+    void this.legacy.logProjectActivity(projectId, uid, "exported_pdf", "suite", suite.id, suite.name, {
+      count: cases.length,
+    });
+
     return {
       fileName: `testcases-${safeSuiteSlug}.pdf`,
       buffer,

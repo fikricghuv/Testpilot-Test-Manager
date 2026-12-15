@@ -256,14 +256,31 @@ export default function DocumentChecklistPage() {
   const projectId = params.id as string;
   const { project } = useProjectData();
   const projectName = typeof project?.name === "string" ? project.name : "";
-  const { currentUser } = useAppData();
+  const qaGovernance = useMemo(() => {
+    const raw = project?.settings;
+    let obj: Record<string, unknown> = {};
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) obj = raw as Record<string, unknown>;
+    else if (typeof raw === "string") {
+      try {
+        obj = JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        obj = {};
+      }
+    }
+    const gov = obj.qaGovernance;
+    return gov && typeof gov === "object" ? (gov as Record<string, unknown>) : {};
+  }, [project?.settings]);
+  const { currentUser, workspace } = useAppData();
 
   const [items, setItems] = useState<DocumentChecklistItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [selectedScope, setSelectedScope] = useState<DocumentChecklistScope>("new_project");
+  const [selectedScope, setSelectedScope] = useState<DocumentChecklistScope>(() => {
+    const s = qaGovernance.defaultScope;
+    return s === "cr_trd" || s === "adhoc_hotfix" || s === "external_app" ? s : "new_project";
+  });
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -327,6 +344,21 @@ export default function DocumentChecklistPage() {
 
   function openSecurityModal() {
     setSecProjectLabel((prev) => prev || projectName || "");
+    const projEmail = typeof qaGovernance.securityTeamEmail === "string" ? qaGovernance.securityTeamEmail : "";
+    let wsEmail = "";
+    const wsRaw = workspace?.settings;
+    try {
+      const wsObj = typeof wsRaw === "string" ? JSON.parse(wsRaw) : wsRaw;
+      if (wsObj && typeof wsObj === "object" && typeof (wsObj as Record<string, any>).qaOperations?.securityTeamEmail === "string") {
+        wsEmail = (wsObj as Record<string, any>).qaOperations.securityTeamEmail;
+      }
+    } catch {
+      // ignore
+    }
+    const defTo = projEmail || wsEmail;
+    const defUrls = typeof qaGovernance.securityTargetUrls === "string" ? qaGovernance.securityTargetUrls : "";
+    if (defTo && !secTo) setSecTo(defTo);
+    if (defUrls && !secLinksText) setSecLinksText(defUrls);
     setSecCopied(false);
     setSecModalOpen(true);
   }
@@ -519,6 +551,7 @@ export default function DocumentChecklistPage() {
 
   return (
     <StandardPageLayout
+      className="animate-enter"
       header={
         <PageHeader
           title="Document Checklist"
@@ -572,7 +605,7 @@ export default function DocumentChecklistPage() {
       {items.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div
-            className={`inline-flex items-center gap-2.5 rounded-lg border px-3.5 py-2 text-[13px] font-semibold ${isDeployReady
+            className={`inline-flex items-center gap-2.5 rounded-lg border px-3.5 py-2 text-[13px] font-semibold transition-colors duration-[var(--motion-base)] ease-[var(--ease-out)] ${isDeployReady
                 ? "border-[var(--success-foreground,#15803D)]/30 bg-[var(--success-soft,#DCFCE7)] text-[var(--success-foreground,#15803D)]"
                 : "border-[var(--warning-foreground,#B45309)]/30 bg-[var(--warning-soft,#FEF3C7)] text-[var(--warning-foreground,#B45309)]"
               }`}
@@ -603,7 +636,7 @@ export default function DocumentChecklistPage() {
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-tertiary)]">
                 <div
-                  className="h-full rounded-full bg-[var(--success)] transition-[width]"
+                  className="h-full origin-left rounded-full bg-[var(--success)] transition-[width] duration-[var(--motion-base)] ease-[var(--ease-out)]"
                   style={{ width: `${mandatoryPct}%` }}
                 />
               </div>
@@ -636,7 +669,7 @@ export default function DocumentChecklistPage() {
                   key={sc.id}
                   type="button"
                   onClick={() => setSelectedScope(sc.id)}
-                  className={`cursor-pointer rounded-xl border p-4 text-left transition-colors ${active
+                  className={`cursor-pointer rounded-xl border p-4 text-left transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.98] ${active
                       ? "border-[var(--brand-primary)] bg-[var(--brand-soft)]/50 ring-1 ring-[var(--brand-primary)]"
                       : "border-[var(--border)] bg-[var(--background)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)]/50"
                     }`}
@@ -746,7 +779,7 @@ export default function DocumentChecklistPage() {
                 {filteredItems.map((item, idx) => {
                   const isReady = item.status === "Ready";
                   return (
-                    <tr key={item.id} className="hover:bg-[var(--surface-secondary)]/30">
+                    <tr key={item.id} className="transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/30">
                       <td className="px-3 py-2.5 text-center align-top font-mono text-xs text-[var(--muted-soft)]">
                         {idx + 1}
                       </td>
@@ -755,7 +788,7 @@ export default function DocumentChecklistPage() {
                           type="button"
                           onClick={() => void handleQuickStatusChange(item, isReady ? "Pending" : "Ready")}
                           aria-label={isReady ? `Mark ${item.docName} as Pending` : `Mark ${item.docName} as Ready`}
-                          className={`inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border transition-colors ${isReady
+                          className={`inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border transition-[background-color,border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.95] ${isReady
                               ? "border-[var(--success-foreground,#15803D)] bg-[var(--success-foreground,#15803D)] text-white"
                               : "border-[var(--border-strong)] bg-[var(--background)] hover:border-[var(--brand-primary)]"
                             }`}
@@ -829,7 +862,7 @@ export default function DocumentChecklistPage() {
                             target="_blank"
                             rel="noreferrer"
                             title={item.docUrl}
-                            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 items-center justify-center rounded border border-[var(--border)] text-[var(--accent-light)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+                            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 items-center justify-center rounded border border-[var(--border)] text-[var(--accent-light)] transition-[border-color,background-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                           >
                             <IconExternalLink size={14} />
                           </a>
@@ -843,7 +876,7 @@ export default function DocumentChecklistPage() {
                             type="button"
                             onClick={() => openEditModal(item)}
                             title="Edit document item"
-                            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 cursor-pointer items-center justify-center rounded text-[var(--muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+                            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 cursor-pointer items-center justify-center rounded text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                           >
                             <IconEdit size={14} />
                           </button>
@@ -851,7 +884,7 @@ export default function DocumentChecklistPage() {
                             type="button"
                             onClick={() => setDeletingItem(item)}
                             title="Delete document item"
-                            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 cursor-pointer items-center justify-center rounded text-[var(--muted)] hover:bg-[var(--error-soft,#FEE2E2)] hover:text-[var(--error-foreground,#B91C1C)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+                            className="inline-flex min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-7 sm:w-7 cursor-pointer items-center justify-center rounded text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--error-soft,#FEE2E2)] hover:text-[var(--error-foreground,#B91C1C)] active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
                           >
                             <IconTrash size={14} />
                           </button>

@@ -113,7 +113,7 @@ export function TraceabilityTab({
   }, [selectedGroup]);
 
   return (
-    <div className="fade-in">
+    <div className="animate-enter">
       <Modal
         open={selectedGroup !== null}
         onClose={() => setSelectedTestcaseId(null)}
@@ -128,7 +128,7 @@ export function TraceabilityTab({
                 type="button"
                 aria-label="Close"
                 onClick={() => setSelectedTestcaseId(null)}
-                className="shrink-0 rounded-[6px] p-1 text-[var(--muted-soft)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                className="shrink-0 rounded-[6px] p-1 text-[var(--muted-soft)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] active:scale-[0.97]"
               >
                 <IconX size={18} stroke={1.75} />
               </button>
@@ -164,7 +164,7 @@ export function TraceabilityTab({
           <div className="mb-0.5 text-[15px] font-semibold text-[var(--foreground)]">Traceability Matrix</div>
           <div className="text-[12px] text-[var(--muted-soft)]">Requirements → test cases → runs → bugs</div>
         </div>
-        <label className="flex h-[30px] w-64 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[12px] text-[var(--muted-soft)] focus-within:border-[var(--brand-primary)]">
+        <label className="flex h-[30px] w-64 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[12px] text-[var(--muted-soft)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] focus-within:border-[var(--brand-primary)]">
           <IconSearch size={13} stroke={1.75} className="shrink-0" />
           <input
             type="text"
@@ -192,7 +192,7 @@ export function TraceabilityTab({
                       <span>{col.label}</span>
                       <span
                         onMouseDown={(e) => onMouseDown(col.key, e)}
-                        className="absolute right-0 top-0 z-10 h-full w-2 cursor-col-resize hover:bg-[var(--brand-soft)]"
+                        className="absolute right-0 top-0 z-10 h-full w-2 cursor-col-resize transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-soft)]"
                         style={{ touchAction: "none" }}
                       />
                     </th>
@@ -208,7 +208,7 @@ export function TraceabilityTab({
                     const visibleRuns = group.runs.slice(0, 1);
                     const rowCount = visibleRuns.length;
                     return visibleRuns.map((row, ri) => (
-                      <tr key={`${row.testcaseId}-${row.runId}-${row.bugId}-${ri}`} title="Click to view full backlog" onClick={() => setSelectedTestcaseId(group.testcaseId)} className={`cursor-pointer hover:bg-[var(--brand-soft)] ${ri < rowCount - 1 ? "" : "border-b border-[var(--border)]"}`}>
+                      <tr key={`${row.testcaseId}-${row.runId}-${row.bugId}-${ri}`} title="Click to view full backlog" onClick={() => setSelectedTestcaseId(group.testcaseId)} className={`cursor-pointer transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-soft)] ${ri < rowCount - 1 ? "" : "border-b border-[var(--border)]"}`}>
                         {ri === 0 && (
                           <>
                             <td rowSpan={rowCount} className="border-b border-[var(--border)] px-3 py-2.5 align-top font-mono text-[11px] text-[var(--muted)]">{group.externalId}</td>
@@ -269,7 +269,7 @@ export function TraceabilityTab({
                   type="button"
                   disabled={offset === 0}
                   onClick={() => onOffsetChange(Math.max(0, offset - pageSize))}
-                  className="rounded-[6px] border border-[var(--border)] px-2.5 py-1 disabled:opacity-40"
+                  className="rounded-[6px] border border-[var(--border)] px-2.5 py-1 transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -277,7 +277,7 @@ export function TraceabilityTab({
                   type="button"
                   disabled={offset + pageSize >= total}
                   onClick={() => onOffsetChange(offset + pageSize)}
-                  className="rounded-[6px] border border-[var(--border)] px-2.5 py-1 disabled:opacity-40"
+                  className="rounded-[6px] border border-[var(--border)] px-2.5 py-1 transition-[background-color,border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40"
                 >
                   Next
                 </button>
