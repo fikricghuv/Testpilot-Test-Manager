@@ -5,11 +5,11 @@ import type { FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { IconCircleCheck } from "@tabler/icons-react";
-import { checkPasswordResetToken, resetPassword } from "@/lib/api";
+import { checkPasswordResetToken, getUserErrorMessage, resetPassword } from "@/lib/api";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
-import { AuthLoadingScreen } from "@/components/auth/AuthLoadingScreen";
+import { AuthFormSkeleton } from "@/components/skeletons";
 import { ResetImpactNotice } from "@/components/auth/ResetImpactNotice";
-import { Button, Field, FieldError, FieldHint, FieldLabel, PasswordInput } from "@/components/ui";
+import { Button, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, PasswordInput } from "@/components/ui";
 import { PASSWORD_MAX_LENGTH, PASSWORD_RULES_HINT, validatePasswordValue } from "@/lib/validation";
 
 export default function ResetPasswordPage() {
@@ -59,14 +59,14 @@ export default function ResetPasswordPage() {
       await resetPassword(token, password);
       setDone(true);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to reset password");
+      setFormError(getUserErrorMessage(err, "Failed to reset password"));
     } finally {
       setLoading(false);
     }
   }
 
   if (checking) {
-    return <AuthLoadingScreen />;
+    return <AuthFormSkeleton fields={2} label="Verifying reset link…" />;
   }
 
   if (done) {
@@ -159,7 +159,7 @@ export default function ResetPasswordPage() {
             {confirmPasswordError && <FieldError>{confirmPasswordError}</FieldError>}
           </Field>
 
-          {formError && <FieldError>{formError}</FieldError>}
+          <ErrorBanner message={formError} onDismiss={() => setFormError("")} />
 
           <Button
             type="submit"

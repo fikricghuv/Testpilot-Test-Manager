@@ -13,7 +13,7 @@ import {
   type IntegrationProvider,
   type TelegramIntegrationStatus,
 } from "@/lib/api";
-import { Button, Card, PageLoader, Select } from "@/components/ui";
+import { Button, Card, Select, Skeleton } from "@/components/ui";
 import PricingModal from "@/components/PricingModal";
 import { useAppData } from "@/components/app/AppDataProvider";
 
@@ -138,7 +138,13 @@ export default function IntegrationsTab() {
   }
 
   if (loading) {
-    return <PageLoader />;
+    return (
+      <div className="space-y-3">
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-24 w-full rounded-xl" />
+      </div>
+    );
   }
 
   return (

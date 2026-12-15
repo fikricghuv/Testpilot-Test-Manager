@@ -31,7 +31,8 @@ import {
   integrationProviderLabel,
 } from "@/lib/api";
 import { canModifyKnowledgeItem } from "@/lib/knowledge-permissions";
-import { Button, ConfirmModal, Input, Modal, PageLoader, StatusChip } from "@/components/ui";
+import { Button, ConfirmModal, Input, Modal, StatusChip } from "@/components/ui";
+import { KnowledgeDocumentSkeleton } from "@/components/skeletons";
 import RichTextEditor from "@/components/knowledge-base/RichTextEditor";
 import { DocumentComments } from "@/components/knowledge-base/DocumentComments";
 import { ZyraMemoryEntries } from "@/components/knowledge-base/ZyraMemoryEntries";
@@ -540,7 +541,7 @@ export default function KnowledgeDocumentPage() {
   }
 
   if (loading || !doc) {
-    return <PageLoader variant="screen" />;
+    return <KnowledgeDocumentSkeleton />;
   }
 
   const isAiMemory = doc.documentType === "ai_memory";

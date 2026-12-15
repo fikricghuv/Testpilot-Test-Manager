@@ -30,9 +30,9 @@ import {
   FieldLabel,
   Input,
   Modal,
-  PageLoader,
   Textarea,
 } from "@/components/ui";
+import { ProjectsDirectorySkeleton } from "@/components/skeletons";
 import { ProjectIconPicker, type ProjectIconValue } from "@/components/ProjectIconPicker";
 import { ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -414,7 +414,7 @@ function ProjectsPageContent() {
   const [createDescriptionError, setCreateDescriptionError] = useState("");
   const [createIconGlyphError, setCreateIconGlyphError] = useState("");
   const [workspaceRole, setWorkspaceRole] = useState<string>("");
-  const canCreateProject = workspaceRole === "owner" || workspaceRole === "admin" || workspaceRole === "manager";
+  const canCreateProject = true;
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -592,7 +592,7 @@ function ProjectsPageContent() {
   }, [projects, searchQuery, stageFilter, sortBy]);
 
   if (loading) {
-    return <PageLoader variant="screen" label="Loading projects…" />;
+    return <ProjectsDirectorySkeleton />;
   }
 
   return (
@@ -958,7 +958,7 @@ function ProjectsPageContent() {
 
 export default function ProjectsPage() {
   return (
-    <Suspense fallback={<PageLoader variant="screen" />}>
+    <Suspense fallback={<ProjectsDirectorySkeleton />}>
       <ProjectsPageContent />
     </Suspense>
   );

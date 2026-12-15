@@ -111,8 +111,8 @@ export class BillingService {
   }
 
   private requireOwner(role: string): void {
-    if (this.legacy.normalizeRole(role) !== "owner") {
-      throw new ForbiddenException({ error: "Only the workspace owner can manage billing" });
+    if (this.legacy.normalizeRole(role) === "qa_engineer") {
+      throw new ForbiddenException({ error: "Testers cannot manage billing" });
     }
   }
 

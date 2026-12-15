@@ -52,12 +52,12 @@ import {
   FieldLabel,
   Input,
   Modal,
-  PageLoader,
   StatusChip,
   Textarea,
   PriorityBadge,
   type Priority,
 } from "@/components/ui";
+import { AsistenQaChatSkeleton } from "@/components/skeletons";
 import { useTopBarSlots } from "@/components/TopBarSlots";
 import { Breadcrumbs } from "@/components/workflows";
 import { ZyraChatReviewPanel } from "@/components/agents/ZyraChatReviewPanel";
@@ -1998,11 +1998,7 @@ export default function ZyraChatPage() {
           )}
 
           {loading ? (
-            <PageLoader
-              variant="inline"
-              label={t("page.loading")}
-              className="min-h-0 flex-1 rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]"
-            />
+            <AsistenQaChatSkeleton />
           ) : (
             <div className="flex min-h-0 flex-1 overflow-hidden rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]">
 

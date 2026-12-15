@@ -107,10 +107,6 @@ export class CustomFieldsService {
   private async requireConfigAccess(userId: string | null | undefined, projectId: string) {
     const project = await this.legacy.requireProjectAccess(userId, projectId);
     await this.planLimits.assertCustomFieldsEnabled(project.organization_id);
-    const callerRole = this.legacy.normalizeRole(project.caller_role);
-    if (callerRole === "qa_engineer") {
-      throw new ForbiddenException({ error: "QA Engineers cannot manage custom fields" });
-    }
     return project;
   }
 

@@ -113,9 +113,6 @@ export class ReviewBoardService {
   private async requireReviewAccess(userId: string | null | undefined, projectId: string): Promise<Row> {
     const project = await this.legacy.requireProjectAccess(userId, projectId);
     await this.planLimits.assertReviewBoardEnabled(project.organization_id);
-    if (this.legacy.normalizeRole(project.caller_role) === "qa_engineer") {
-      throw new ForbiddenException({ error: "Only project owners and managers can use the Review Board." });
-    }
     return project;
   }
 

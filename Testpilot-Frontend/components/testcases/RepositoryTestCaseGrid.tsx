@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   IconArrowsMaximize,
   IconArrowsMinimize,
@@ -24,6 +25,7 @@ import {
   createTestCaseComment,
   deleteTestCase,
   deleteTestCaseComment,
+  getUserErrorMessage,
   listTestCaseComments,
   updateTestCase,
   updateTestCaseComment,
@@ -444,7 +446,7 @@ export function RepositoryTestCaseGrid({
         markSaved();
       } catch (err) {
         setSaveState("error");
-        setSaveError(err instanceof Error ? err.message : "Failed to save cell");
+        setSaveError(getUserErrorMessage(err, "Failed to save cell"));
         await onCasesChanged();
       }
     },
@@ -608,7 +610,7 @@ export function RepositoryTestCaseGrid({
       markSaved();
       await onCasesChanged();
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : "Failed to delete test case(s)");
+      setDeleteError(getUserErrorMessage(err, "Failed to delete test case(s)"));
     } finally {
       setDeletingRows(false);
     }
@@ -630,7 +632,7 @@ export function RepositoryTestCaseGrid({
         await onCasesChanged();
       } catch (err) {
         setSaveState("error");
-        setSaveError(err instanceof Error ? err.message : "Failed to update status");
+        setSaveError(getUserErrorMessage(err, "Failed to update status"));
         await onCasesChanged();
       } finally {
         setBulkUpdatingStatus(false);
@@ -763,7 +765,7 @@ export function RepositoryTestCaseGrid({
         }
       } catch (err) {
         setSaveState("error");
-        setSaveError(err instanceof Error ? err.message : "Failed to fill down cells");
+        setSaveError(getUserErrorMessage(err, "Failed to fill down cells"));
         await onCasesChanged();
       } finally {
         setFillingDown(false);
@@ -831,7 +833,7 @@ export function RepositoryTestCaseGrid({
         markSaved();
         await onCasesChanged();
       } catch (err) {
-        setSaveError(err instanceof Error ? err.message : "Failed to duplicate test case");
+        setSaveError(getUserErrorMessage(err, "Failed to duplicate test case"));
       } finally {
         setCreatingRow(false);
       }
@@ -994,7 +996,7 @@ export function RepositoryTestCaseGrid({
       await onCasesChanged();
       quickTitleRef.current?.focus();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to create test case");
+      setSaveError(getUserErrorMessage(err, "Failed to create test case"));
     } finally {
       setCreatingRow(false);
     }
@@ -1062,7 +1064,7 @@ export function RepositoryTestCaseGrid({
       markSaved();
       await onCasesChanged();
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to import pasted rows");
+      setSaveError(getUserErrorMessage(err, "Failed to import pasted rows"));
     } finally {
       setImportingPaste(false);
     }
@@ -1079,7 +1081,7 @@ export function RepositoryTestCaseGrid({
         const res = await listTestCaseComments(projectId, tc.id);
         setReviewComments(res.list ?? []);
       } catch (err) {
-        setSaveError(err instanceof Error ? err.message : "Failed to load review comments");
+        setSaveError(getUserErrorMessage(err, "Failed to load review comments"));
       } finally {
         setReviewLoading(false);
       }
@@ -1113,7 +1115,7 @@ export function RepositoryTestCaseGrid({
         }
         markSaved();
       } catch (err) {
-        setSaveError(err instanceof Error ? err.message : "Failed to add review comment");
+        setSaveError(getUserErrorMessage(err, "Failed to add review comment"));
       } finally {
         setReviewSubmitting(false);
       }
@@ -1137,7 +1139,7 @@ export function RepositoryTestCaseGrid({
           totalCommentCount: nextComments.length,
         });
       } catch (err) {
-        setSaveError(err instanceof Error ? err.message : "Failed to update comment");
+        setSaveError(getUserErrorMessage(err, "Failed to update comment"));
       }
     },
     [onPatchCaseLocal, projectId, reviewComments, reviewTc]
@@ -1155,7 +1157,7 @@ export function RepositoryTestCaseGrid({
           totalCommentCount: nextComments.length,
         });
       } catch (err) {
-        setSaveError(err instanceof Error ? err.message : "Failed to delete comment");
+        setSaveError(getUserErrorMessage(err, "Failed to delete comment"));
       }
     },
     [onPatchCaseLocal, projectId, reviewComments, reviewTc]
@@ -1193,7 +1195,7 @@ export function RepositoryTestCaseGrid({
     />
   );
 
-  return (
+  const gridContent = (
     <div
       ref={gridContainerRef}
       className={
@@ -2474,4 +2476,10 @@ export function RepositoryTestCaseGrid({
       )}
     </div>
   );
+
+  if (isFullscreen && typeof document !== "undefined") {
+    return createPortal(gridContent, document.body);
+  }
+
+  return gridContent;
 }

@@ -22,7 +22,8 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { getZyraAgent, type ZyraAgentState, type ZyraCapabilities, type AsistenQaTask } from "@/lib/api";
-import { Modal, PageLoader, StatusChip } from "@/components/ui";
+import { Modal, StatusChip } from "@/components/ui";
+import { AgentsHubSkeleton } from "@/components/skeletons";
 import { ListWorkspaceLayout, PageHeader, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -173,7 +174,7 @@ export default function AgentsPage() {
   if (loading) {
     return (
       <ListWorkspaceLayout header={<PageHeader title="Agents" breadcrumb={agentsBreadcrumb} />}>
-        <PageLoader label="Loading agents…" />
+        <AgentsHubSkeleton />
       </ListWorkspaceLayout>
     );
   }

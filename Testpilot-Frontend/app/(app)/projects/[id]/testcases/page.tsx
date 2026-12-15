@@ -165,7 +165,6 @@ import {
   Textarea,
   Modal,
   EmptyStateBlock,
-  PageLoader,
   StatusChip,
   SeverityBadge,
   Field,
@@ -173,6 +172,7 @@ import {
   FieldError,
   FieldHint,
 } from "@/components/ui";
+import { TestCasesRepositorySkeleton } from "@/components/skeletons";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 // Dynamically imported: a 978-line modal only ~1% of visits ever open, previously bundled into
@@ -2136,12 +2136,9 @@ export default function TestCasesPage() {
         </div>
 
         {loading ? (
-          <PageLoader
-            variant="inline"
-            className="min-h-0 flex-1 rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]"
-          />
+          <TestCasesRepositorySkeleton />
         ) : (
-          <div className="flex min-h-0 flex-1 overflow-hidden rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]">
+          <div className="animate-content-reveal flex min-h-0 flex-1 overflow-hidden rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]">
             {/* ── Suite panel ── */}
             <aside className={`flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-[var(--motion-fast)] ease-[var(--ease-out)] ${suitePanelOpen ? "w-[260px]" : "w-[38px]"}`}>
               <nav className="flex min-h-0 flex-1 flex-col">
@@ -2930,7 +2927,7 @@ export default function TestCasesPage() {
                       </div>
                     )}
                     {viewMode === "grid" ? (
-                      <div key="grid-view" className="animate-enter">
+                      <div key="grid-view" className="flex min-h-0 flex-1 flex-col">
                         <div className="flex shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-1.5 text-[11.5px] text-[var(--muted)]">
                           <span>
                             <strong className="font-semibold text-[var(--foreground)]">Spreadsheet Grid</strong> · Klik sel untuk edit langsung atau{" "}

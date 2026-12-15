@@ -44,12 +44,12 @@ import {
   FieldLabel,
   Input,
   Modal,
-  PageLoader,
   StatusChip,
   Textarea,
   PriorityBadge,
   type Priority,
 } from "@/components/ui";
+import { AsistenQaChatSkeleton } from "@/components/skeletons";
 import { useTopBarSlots } from "@/components/TopBarSlots";
 import { Breadcrumbs } from "@/components/workflows";
 import { ZyraChatReviewPanel } from "@/components/agents/ZyraChatReviewPanel";
@@ -2174,15 +2174,7 @@ export function AsistenQaWorkspace({
           )}
 
           {loading ? (
-            <PageLoader
-              variant="inline"
-              label={t("page.loading")}
-              className={
-                mode === "page"
-                  ? "min-h-0 flex-1 rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]"
-                  : "min-h-0 flex-1 bg-[var(--surface)]"
-              }
-            />
+            <AsistenQaChatSkeleton />
           ) : (
             <div
               className={

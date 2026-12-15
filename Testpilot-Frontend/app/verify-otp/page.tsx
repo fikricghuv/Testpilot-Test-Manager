@@ -5,11 +5,11 @@ import type { FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { IconMailOpened } from "@tabler/icons-react";
-import { authMe, requestOtp, verifyOtp } from "@/lib/api";
+import { authMe, getUserErrorMessage, requestOtp, verifyOtp } from "@/lib/api";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { OtpBoxInput } from "@/components/auth/OtpBoxInput";
-import { AuthLoadingScreen } from "@/components/auth/AuthLoadingScreen";
-import { Button, FieldError } from "@/components/ui";
+import { AuthOtpSkeleton } from "@/components/skeletons";
+import { Button, ErrorBanner } from "@/components/ui";
 
 const RESEND_COOLDOWN_MS = 30_000;
 
@@ -64,7 +64,7 @@ function VerifyOtpForm() {
       }
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid or expired code");
+      setError(getUserErrorMessage(err, "Invalid or expired code"));
     } finally {
       setLoading(false);
     }
@@ -83,7 +83,7 @@ function VerifyOtpForm() {
       setResendState("sent");
       setTimeout(() => setResendState("idle"), 4000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to resend code");
+      setError(getUserErrorMessage(err, "Failed to resend code"));
       setResendState("idle");
     }
   }
@@ -103,7 +103,7 @@ function VerifyOtpForm() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <OtpBoxInput value={code} onChange={setCode} disabled={loading} autoFocus />
-          {error && <FieldError>{error}</FieldError>}
+          <ErrorBanner message={error} onDismiss={() => setError("")} />
           <Button
             type="submit"
             disabled={loading}
@@ -146,7 +146,7 @@ function VerifyOtpForm() {
 
 export default function VerifyOtpPage() {
   return (
-    <Suspense fallback={<AuthLoadingScreen />}>
+    <Suspense fallback={<AuthOtpSkeleton />}>
       <VerifyOtpForm />
     </Suspense>
   );

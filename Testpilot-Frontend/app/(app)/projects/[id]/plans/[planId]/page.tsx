@@ -48,7 +48,8 @@ import {
   getTestRunEnvironments,
 } from "@/lib/api";
 import { computePassRate, computeExecutionProgress } from "@/lib/executionMetrics";
-import { Button, ConfirmModal, StatusChip, Input, PageLoader, Select, Field, FieldLabel, Card, EmptyStateBlock } from "@/components/ui";
+import { Button, ConfirmModal, StatusChip, Input, Select, Field, FieldLabel, Card, EmptyStateBlock } from "@/components/ui";
+import { PlanDetailSkeleton } from "@/components/skeletons";
 import Modal from "@/components/ui/Modal";
 import { useTopBarSlots } from "@/components/TopBarSlots";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -387,7 +388,7 @@ export default function PlanDetailPage() {
   }, [runs, progress]);
 
   if (loading || !plan) {
-    return <PageLoader variant="screen" label="Loading plan…" />;
+    return <PlanDetailSkeleton />;
   }
 
   const total = derivedProgress?.totalCases || 0;

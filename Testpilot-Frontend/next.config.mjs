@@ -72,6 +72,17 @@ const nextConfig = {
       },
     ];
   },
+  async rewrites() {
+    if (!process.env.NEXT_PUBLIC_API_URL?.includes(".trycloudflare.com")) {
+      return [];
+    }
+    return [
+      {
+        source: "/api/:path*",
+        destination: "http://backend:7000/api/:path*",
+      },
+    ];
+  },
 };
 
 // Source maps upload is opt-in via SENTRY_AUTH_TOKEN on stage CI only.

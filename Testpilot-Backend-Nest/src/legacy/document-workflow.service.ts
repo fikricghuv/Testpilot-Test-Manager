@@ -436,7 +436,7 @@ export class DocumentWorkflowService {
     const uid = this.requireUser(userId);
     const project = (await this.legacy.requireProjectAccess(uid, projectId)) as Record<string, unknown>;
     const role = this.legacy.normalizeRole(String(project.caller_role || ""));
-    if (role !== "owner" && role !== "manager" && role !== "qa_engineer") {
+    if (role !== "owner" && role !== "manager" && role !== "team_lead" && role !== "qa_engineer") {
       throw new ForbiddenException({
         error: "You do not have permission to edit the QA Assessment for this project.",
       });

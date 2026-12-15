@@ -81,7 +81,7 @@ export class IntegrationsLegacyService {
   async integrationAuthUrl(userId: string | null | undefined, provider: string) {
     const p = assertIntegrationProvider(provider);
     const workspace = await this.legacy.workspace(userId);
-    if (this.legacy.normalizeRole(workspace.role) !== "owner") throw new ForbiddenException({ error: "Only the workspace owner can manage integrations" });
+    if (this.legacy.normalizeRole(workspace.role) === "qa_engineer") throw new ForbiddenException({ error: "Testers cannot manage integrations" });
     const { clientId, redirectUri } = this.integrationOAuthConfig(p);
     const state = signOAuthState(p, workspace.id);
     if (p === "jira") {
@@ -168,7 +168,7 @@ export class IntegrationsLegacyService {
   private async connectIntegration(userId: string | null | undefined, provider: string, body: Body) {
     const p = assertIntegrationProvider(provider);
     const workspace = await this.legacy.workspace(userId);
-    if (this.legacy.normalizeRole(workspace.role) !== "owner") throw new ForbiddenException({ error: "Only the workspace owner can manage integrations" });
+    if (this.legacy.normalizeRole(workspace.role) === "qa_engineer") throw new ForbiddenException({ error: "Testers cannot manage integrations" });
     await this.planLimits.assertIntegrationAllowed(workspace.id, p);
     // The provider redirects back with ?error=access_denied (and no code) when the user cancels the
     // consent screen; say so instead of reporting a missing code.
@@ -320,7 +320,7 @@ export class IntegrationsLegacyService {
   async integrationDisconnect(userId: string | null | undefined, provider: string) {
     const p = assertIntegrationProvider(provider);
     const workspace = await this.legacy.workspace(userId);
-    if (this.legacy.normalizeRole(workspace.role) !== "owner") throw new ForbiddenException({ error: "Only the workspace owner can manage integrations" });
+    if (this.legacy.normalizeRole(workspace.role) === "qa_engineer") throw new ForbiddenException({ error: "Testers cannot manage integrations" });
     // Settle any in-flight sync before touching the connection, so the sync processor isn't
     // concurrently writing to a run this same disconnect is about to invalidate. Runs outside the
     // advisory lock below (taken once the transaction opens) — safe because it's a plain

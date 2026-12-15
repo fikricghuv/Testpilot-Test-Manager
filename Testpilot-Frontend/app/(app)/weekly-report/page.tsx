@@ -42,10 +42,10 @@ import {
   FieldLabel,
   Input,
   Modal,
-  PageLoader,
   Select,
   Textarea,
 } from "@/components/ui";
+import { WeeklyReportTableSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, PageHeader, StandardPageLayout } from "@/components/workflows";
 
 function getDefaultWeekStart(): string {
@@ -91,6 +91,15 @@ function addDaysYmd(ymd: string, days: number): string {
   const d = new Date(`${ymd}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return ymd;
   d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+function getWeekStartForDate(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return ymd;
+  const day = d.getUTCDay(); // 0=Sun..5=Fri..6=Sat
+  const diffToFriday = (day + 2) % 7;
+  d.setUTCDate(d.getUTCDate() - diffToFriday);
   return d.toISOString().slice(0, 10);
 }
 
@@ -318,16 +327,24 @@ export default function WeeklyReportPage() {
       setEntryError("Nama proyek wajib diisi.");
       return;
     }
-    if (!fReportDate || fReportDate < weekStart || fReportDate > weekEnd) {
+    if (!fReportDate) {
+      setEntryError("Tanggal laporan wajib diisi.");
+      return;
+    }
+    if (!editingEntry && (fReportDate < weekStart || fReportDate > weekEnd)) {
       setEntryError(`Tanggal laporan harus berada di antara ${formatWeekLabel(weekStart)} s/d ${formatWeekLabel(weekEnd)}.`);
       return;
     }
     setSavingEntry(true);
     setEntryError(null);
     try {
+      const effectiveWeekStart =
+        editingEntry && (fReportDate < weekStart || fReportDate > weekEnd)
+          ? getWeekStartForDate(fReportDate)
+          : weekStart;
       const payload = {
         qaName: fQaName.trim() || undefined,
-        weekStart,
+        weekStart: effectiveWeekStart,
         reportDate: fReportDate,
         pod: fPod,
         projectId: fProjectId || null,
@@ -672,7 +689,7 @@ export default function WeeklyReportPage() {
       )}
 
       {loading ? (
-        <PageLoader />
+        <WeeklyReportTableSkeleton />
       ) : (
         <div key={activeTab} className="animate-enter">
         {activeTab === "entries" ? (
@@ -708,7 +725,26 @@ export default function WeeklyReportPage() {
                 entries.map((entry) => {
                   const canManage = entry.userId === currentUser?.userId || isLeadOrAdmin;
                   return (
-                    <tr key={entry.id} className="align-top transition-colors hover:bg-[var(--surface-secondary)]/40">
+                    <tr
+                      key={entry.id}
+                      tabIndex={canManage ? 0 : undefined}
+                      onClick={() => {
+                        if (canManage) openEditEntryModal(entry);
+                      }}
+                      onKeyDown={(e) => {
+                        if (
+                          canManage &&
+                          e.target === e.currentTarget &&
+                          (e.key === "Enter" || e.key === " ")
+                        ) {
+                          e.preventDefault();
+                          openEditEntryModal(entry);
+                        }
+                      }}
+                      className={`align-top transition-colors hover:bg-[var(--surface-secondary)]/40 ${
+                        canManage ? "cursor-pointer" : ""
+                      }`}
+                    >
                       <td className="px-3 py-2.5 whitespace-nowrap">
                         <div className="font-medium text-[var(--foreground)]">{entry.qaName}</div>
                         <div className="mt-0.5 text-[10.5px] text-[var(--muted)] tabular-nums">
@@ -761,7 +797,10 @@ export default function WeeklyReportPage() {
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
-                              onClick={() => openEditEntryModal(entry)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditEntryModal(entry);
+                              }}
                               className="rounded p-1 text-[var(--muted)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
                               title="Edit"
                             >
@@ -769,7 +808,10 @@ export default function WeeklyReportPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => setDeletingEntry(entry)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeletingEntry(entry);
+                              }}
                               className="rounded p-1 text-[var(--muted)] hover:bg-rose-500/10 hover:text-rose-600"
                               title="Hapus"
                             >
@@ -1064,8 +1106,8 @@ export default function WeeklyReportPage() {
                 <Input
                   type="date"
                   required
-                  min={weekStart}
-                  max={weekEnd}
+                  min={editingEntry ? undefined : weekStart}
+                  max={editingEntry ? undefined : weekEnd}
                   value={fReportDate}
                   onChange={(e) => setFReportDate(e.target.value)}
                 />

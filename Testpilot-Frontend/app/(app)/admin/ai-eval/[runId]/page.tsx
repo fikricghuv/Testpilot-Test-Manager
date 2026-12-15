@@ -8,7 +8,8 @@ import { ArtifactInspectorModal } from "@/components/ai-eval/ArtifactInspectorMo
 import { DefectAnalysisTab } from "@/components/ai-eval/DefectAnalysisTab";
 import { QualityReportTab } from "@/components/ai-eval/QualityReportTab";
 import { RunComparisonTab } from "@/components/ai-eval/RunComparisonTab";
-import { Button, Card, PageLoader, StatusChip } from "@/components/ui";
+import { Button, Card, StatusChip } from "@/components/ui";
+import { AdminAiEvalRunSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import {
   EvalBaselineReport,
@@ -67,7 +68,7 @@ export default function AiEvalRunDetailPage() {
   };
 
   if (loading) {
-    return <PageLoader label={`Loading evaluation report for ${runId}…`} />;
+    return <AdminAiEvalRunSkeleton />;
   }
 
   if (error || !report) {

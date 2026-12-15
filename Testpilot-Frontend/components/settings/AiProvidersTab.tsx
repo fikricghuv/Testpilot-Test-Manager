@@ -6,6 +6,7 @@ import {
   listWorkspaceAiKeys,
   createWorkspaceAiKey,
   deleteWorkspaceAiKey,
+  getUserErrorMessage,
   allocateWorkspaceAiKeyToProject,
   listProviderModels,
   listAiProviders,
@@ -14,8 +15,9 @@ import {
   type WorkspaceAiKey,
   type WorkspaceAiProjectAllocation,
 } from "@/lib/api";
-import { Button, Card, Field, FieldLabel, Input, Select } from "@/components/ui";
+import { Button, Card, ConfirmModal, Field, FieldLabel, Input, Select } from "@/components/ui";
 import { useAppData } from "@/components/app/AppDataProvider";
+import { normalizeWorkspaceRole } from "@/lib/workspaceRoles";
 
 /** Sentinel option that switches the model dropdown to free-text entry. */
 const MANUAL_MODEL_VALUE = "__manual__";
@@ -40,6 +42,8 @@ export default function AiProvidersTab() {
   const [newAuthHeaderName, setNewAuthHeaderName] = useState("Authorization");
   const [newAuthScheme, setNewAuthScheme] = useState("Bearer");
   const [deletingKeyId, setDeletingKeyId] = useState<string | null>(null);
+  const [pendingDeleteKey, setPendingDeleteKey] = useState<WorkspaceAiKey | null>(null);
+  const [deleteKeyError, setDeleteKeyError] = useState<string | null>(null);
   const [allocatingProjectId, setAllocatingProjectId] = useState<string | null>(null);
 
   const [providerCatalog, setProviderCatalog] = useState<AiProviderOption[]>([]);
@@ -49,7 +53,7 @@ export default function AiProvidersTab() {
   const [loadingModels, setLoadingModels] = useState(false);
   const [manualModelEntry, setManualModelEntry] = useState(false);
 
-  const canManageKeys = (workspace?.role || "member").toLowerCase() === "owner";
+  const canManageKeys = normalizeWorkspaceRole(workspace?.role) !== "qa_engineer";
   const providerValue = newProvider === "custom" ? newCustomProvider.trim().toLowerCase() : newProvider;
   const catalogProvider = providerCatalog.find((p) => p.id === providerValue);
   // Base URL is asked for when it can't be derived: user-defined gateways, per-resource
@@ -164,17 +168,19 @@ export default function AiProvidersTab() {
     }
   }
 
-  async function handleDeleteKey(keyId: string) {
+  async function handleDeleteKey(key: WorkspaceAiKey) {
     if (!canManageKeys) return;
-    setDeletingKeyId(keyId);
+    setDeletingKeyId(key.id);
+    setDeleteKeyError(null);
     setMessage(null);
     setError(null);
     try {
-      await deleteWorkspaceAiKey(keyId);
+      await deleteWorkspaceAiKey(key.id);
       setMessage("Workspace AI key removed.");
+      setPendingDeleteKey(null);
       await loadData();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to delete workspace AI key.");
+      setDeleteKeyError(getUserErrorMessage(e, "Failed to delete workspace AI key."));
     } finally {
       setDeletingKeyId(null);
     }
@@ -249,10 +255,14 @@ export default function AiProvidersTab() {
         </div>
 
         {canManageKeys && (
-          <form onSubmit={handleCreateKey} className="grid gap-3 sm:grid-cols-2">
+          <form onSubmit={handleCreateKey} autoComplete="off" className="grid gap-3 sm:grid-cols-2">
             <Field>
               <FieldLabel>Key name</FieldLabel>
               <Input
+                name="ai-key-label"
+                autoComplete="off"
+                data-lpignore="true"
+                data-1p-ignore="true"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Primary OpenAI key"
@@ -317,6 +327,10 @@ export default function AiProvidersTab() {
               <FieldLabel>API key</FieldLabel>
               <Input
                 type="password"
+                name="ai-api-key"
+                autoComplete="new-password"
+                data-lpignore="true"
+                data-1p-ignore="true"
                 value={newApiKey}
                 onChange={(e) => setNewApiKey(e.target.value)}
                 placeholder={
@@ -441,7 +455,10 @@ export default function AiProvidersTab() {
                         size="sm"
                         variant="destructive"
                         disabled={deletingKeyId === key.id}
-                        onClick={() => void handleDeleteKey(key.id)}
+                        onClick={() => {
+                          setDeleteKeyError(null);
+                          setPendingDeleteKey(key);
+                        }}
                       >
                         {deletingKeyId === key.id ? "Removing..." : "Remove"}
                       </Button>
@@ -512,6 +529,28 @@ export default function AiProvidersTab() {
           </table>
         </div>
       </Card>
+
+      <ConfirmModal
+        open={pendingDeleteKey !== null}
+        title="Remove workspace AI key?"
+        message={
+          pendingDeleteKey
+            ? `"${pendingDeleteKey.name}" (${pendingDeleteKey.provider.toUpperCase()}) will be removed and any project using it will lose its key allocation.`
+            : ""
+        }
+        confirmLabel="Remove"
+        loading={deletingKeyId !== null}
+        loadingLabel="Removing…"
+        error={deleteKeyError}
+        onConfirm={() => {
+          if (pendingDeleteKey) void handleDeleteKey(pendingDeleteKey);
+        }}
+        onCancel={() => {
+          if (deletingKeyId !== null) return;
+          setPendingDeleteKey(null);
+          setDeleteKeyError(null);
+        }}
+      />
     </div>
   );
 }

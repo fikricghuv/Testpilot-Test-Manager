@@ -68,7 +68,8 @@ import {
 } from "@/lib/api";
 import { computePassRate, computeExecutionProgress } from "@/lib/executionMetrics";
 import { formatDate } from "@/lib/date";
-import { Button, StatusChip, Input, PageLoader, Select, Textarea, Drawer, PriorityBadge, ConfirmModal, type Priority } from "@/components/ui";
+import { Button, StatusChip, Input, Select, Textarea, Drawer, PriorityBadge, ConfirmModal, type Priority } from "@/components/ui";
+import { CycleDetailSkeleton } from "@/components/skeletons";
 import Modal from "@/components/ui/Modal";
 import ExecutionEvidencePanel from "@/components/ExecutionEvidencePanel";
 import { AutomationResultMeta, AutomationRunProvenance } from "@/components/AutomationResultMeta";
@@ -1293,7 +1294,7 @@ export default function TestRunDetailPage() {
 
 
   if (loading || !run) {
-    return <PageLoader variant="screen" />;
+    return <CycleDetailSkeleton />;
   }
 
   const isInProgress = run.status === "In Progress";
@@ -1474,7 +1475,7 @@ export default function TestRunDetailPage() {
                 </div>
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-secondary)]">
                   <div
-                    className="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-300"
+                    className="h-full rounded-full bg-[var(--brand-primary)] transition-[width] duration-300 ease-[var(--ease-out)]"
                     style={{ width: `${Math.max(4, pct)}%` }}
                   />
                 </div>

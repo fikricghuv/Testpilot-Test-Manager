@@ -388,7 +388,7 @@ export class ScriptRunnerService {
     const uid = this.legacy.requireSession(userId);
     const project = await this.legacy.requireProjectAccess(uid, projectId);
     const role = this.legacy.normalizeRole(String((project as Record<string, unknown>).caller_role || ""));
-    if (role !== "owner" && role !== "manager" && role !== "qa_engineer") {
+    if (role !== "owner" && role !== "manager" && role !== "team_lead" && role !== "qa_engineer") {
       throw new ForbiddenException({ error: "You do not have permission to review automation scripts." });
     }
 

@@ -35,7 +35,8 @@ import {
   PROJECT_WORKFLOW_STAGE_ORDER,
   ProjectStageBadge,
 } from "@/components/project/ProjectStageBadge";
-import { Button, Card, PageLoader, StatusChip, type StatusChipProps } from "@/components/ui";
+import { Button, Card, StatusChip, type StatusChipProps } from "@/components/ui";
+import { ProjectDashboardSkeleton } from "@/components/skeletons";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -48,6 +49,9 @@ interface DashboardData {
   summary: ProjectDashboardSummary;
   runs: TestRunListItem[];
   activities: ActivityLogItem[];
+  qaAssessment?: QaAssessmentData | null;
+  qaAssessmentWf?: DocumentSignatureWorkflow | null;
+  qaAssessmentLoaded?: boolean;
 }
 
 function runStatusTone(status: string): StatusChipProps["tone"] {
@@ -163,12 +167,12 @@ export default function ProjectDashboardPage() {
   const { project, refetchProject } = useProjectData();
   const [updatingStage, setUpdatingStage] = useState(false);
   const [dismissedGuideByProject, setDismissedGuideByProject] = useState<Record<string, boolean>>({});
-  const [qaAssessment, setQaAssessment] = useState<QaAssessmentData | null>(null);
-  const [qaAssessmentWf, setQaAssessmentWf] = useState<DocumentSignatureWorkflow | null>(null);
-  const [qaAssessmentLoaded, setQaAssessmentLoaded] = useState(false);
-
   const cacheKey = `dashboard:${projectId}`;
   const cached = getPageCache<DashboardData>(cacheKey);
+
+  const [qaAssessment, setQaAssessment] = useState<QaAssessmentData | null>(cached?.qaAssessment ?? null);
+  const [qaAssessmentWf, setQaAssessmentWf] = useState<DocumentSignatureWorkflow | null>(cached?.qaAssessmentWf ?? null);
+  const [qaAssessmentLoaded, setQaAssessmentLoaded] = useState<boolean>(Boolean(cached?.qaAssessmentLoaded));
 
   const [summary, setSummary] = useState<ProjectDashboardSummary | null>(cached?.summary ?? null);
   const [runs, setRuns] = useState<TestRunListItem[]>(cached?.runs ?? []);
@@ -205,12 +209,18 @@ export default function ProjectDashboardPage() {
         setSummary(existing.summary);
         setRuns(existing.runs);
         setActivities(existing.activities);
+        if (existing.qaAssessmentLoaded) {
+          setQaAssessment(existing.qaAssessment ?? null);
+          setQaAssessmentWf(existing.qaAssessmentWf ?? null);
+          setQaAssessmentLoaded(true);
+        }
         setLoading(false);
         setPanelsLoading(false);
       } else {
         setLoading(true);
         setPanelsLoading(true);
         setSummary(null);
+        setQaAssessmentLoaded(false);
       }
       if (!currentUser) {
         router.replace("/login");
@@ -238,25 +248,31 @@ export default function ProjectDashboardPage() {
           (value) => value,
           () => null
         );
-        const summaryRes = await getProjectDashboardSummary(projectId);
-        if (cancelled) return;
-        setSummary(summaryRes);
-        setLoading(false);
-
-        const [cyclesValue, activityValue, qaAssValue, qaAssWfValue] = await Promise.all([
-          runsRes,
-          activityRes,
+        const [summaryRes, qaAssValue, qaAssWfValue] = await Promise.all([
+          getProjectDashboardSummary(projectId),
           qaAssessmentRes,
           qaAssessmentWfRes,
         ]);
         if (cancelled) return;
-        setQaAssessment(qaAssValue?.data ? normalizeQaAssessment(qaAssValue.data) : null);
+        const normalizedQaAss = qaAssValue?.data ? normalizeQaAssessment(qaAssValue.data) : null;
+        setQaAssessment(normalizedQaAss);
         setQaAssessmentWf(qaAssWfValue);
         setQaAssessmentLoaded(true);
+        setSummary(summaryRes);
+        setLoading(false);
+
+        const [cyclesValue, activityValue] = await Promise.all([
+          runsRes,
+          activityRes,
+        ]);
+        if (cancelled) return;
         const next: DashboardData = {
           summary: summaryRes,
           runs: cyclesValue ? cyclesValue.slice(0, 4) : [],
           activities: activityValue ? activityValue.list : [],
+          qaAssessment: normalizedQaAss,
+          qaAssessmentWf: qaAssWfValue,
+          qaAssessmentLoaded: true,
         };
         // A degraded result is shown but not cached, so the next visit retries the failed panel.
         if (cyclesValue && activityValue) setPageCache(key, next);
@@ -278,13 +294,13 @@ export default function ProjectDashboardPage() {
   }, [projectId, router, currentUser]);
 
   if (loading || !summary) {
-    return <PageLoader variant="content" label="Loading project…" />;
+    return <ProjectDashboardSkeleton />;
   }
 
   const name = (project.name as string) ?? "";
   const description = (project.description as string) ?? "";
   const callerRole = String(project.callerRole ?? "").toLowerCase();
-  const canUpdateStage = callerRole !== "qa_engineer";
+  const canUpdateStage = true;
   const workflowStage = (project.workflowStage as ProjectWorkflowStage | undefined) ?? "requirements";
   const workflowStageMode = (project.workflowStageMode as ProjectWorkflowStageMode | undefined) ?? "auto";
   const workflowStageNote = (project.workflowStageNote as string | undefined) ?? "";
@@ -395,7 +411,7 @@ export default function ProjectDashboardPage() {
       }
     >
       {/* Horizontal Release Stage Stepper */}
-      <div className="animate-enter rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {PROJECT_WORKFLOW_STAGE_ORDER.map((stage, idx) => {
@@ -438,8 +454,7 @@ export default function ProjectDashboardPage() {
       {/* QA Assessment & Governance Gate Bar */}
       {qaAssessmentLoaded && (
         <div
-          className="animate-enter rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
-          style={{ animationDelay: "40ms" }}
+          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3"
           data-testid="qa-assessment-status-banner"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -539,10 +554,7 @@ export default function ProjectDashboardPage() {
       )}
 
       {/* Unified QA Health Strip */}
-      <section
-        className="animate-enter overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
-        style={{ animationDelay: "80ms" }}
-      >
+      <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
         <div className="grid grid-cols-2 divide-y divide-[var(--border-subtle)] lg:grid-cols-5 lg:divide-x lg:divide-y-0">
           <Link
             href={`/projects/${projectId}/testcases`}
@@ -698,10 +710,7 @@ export default function ProjectDashboardPage() {
       </section>
 
       {/* Two-column: runs+bugs | activity */}
-      <div
-        className="animate-enter grid grid-cols-1 gap-4 lg:grid-cols-[1fr_356px]"
-        style={{ animationDelay: "120ms" }}
-      >
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_356px]">
         {/* Left column */}
         <div className="flex flex-col gap-4">
           {/* Recent runs panel */}

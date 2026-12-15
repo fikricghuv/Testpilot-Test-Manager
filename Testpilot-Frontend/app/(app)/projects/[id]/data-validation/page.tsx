@@ -29,11 +29,11 @@ import {
   FieldLabel,
   Input,
   Modal,
-  PageLoader,
   Select,
   StatusChip,
   Textarea,
 } from "@/components/ui";
+import { DataValidationListSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { ValidationRunWizard } from "@/components/data-validation/ValidationRunWizard";
@@ -215,7 +215,7 @@ export default function DataValidationPage() {
   }
 
   if (loading) {
-    return <PageLoader label="Loading Data Validation suites…" />;
+    return <DataValidationListSkeleton />;
   }
 
   return (

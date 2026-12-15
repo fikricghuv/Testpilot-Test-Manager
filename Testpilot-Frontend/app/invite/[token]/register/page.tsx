@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   getInvitationByToken,
+  getUserErrorMessage,
   startInviteRegistration,
   verifyInviteRegistration,
   startInviteOtpRegistration,
@@ -12,7 +13,7 @@ import {
   type InviteDetails,
 } from "@/lib/api";
 import { BrandLogo } from "@/components/BrandLogo";
-import { Button, Card, CardBody, CardHeader, CardTitle, Field, FieldError, FieldLabel, FieldHint, Input, PhoneInput } from "@/components/ui";
+import { Button, Card, CardBody, CardHeader, CardTitle, ErrorBanner, Field, FieldError, FieldLabel, FieldHint, Input, PhoneInput } from "@/components/ui";
 import { DEFAULT_SIGNED_IN_PATH } from "@/lib/redirect";
 import {
   MOBILE_NUMBER_MAX_LENGTH,
@@ -134,7 +135,7 @@ export default function RegisterFromInvitePage() {
       });
       setStep("code");
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to start signup");
+      setFormError(getUserErrorMessage(err, "Failed to start signup"));
     } finally {
       setSubmitting(false);
     }
@@ -150,7 +151,7 @@ export default function RegisterFromInvitePage() {
       router.push(DEFAULT_SIGNED_IN_PATH);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid or expired code");
+      setError(getUserErrorMessage(err, "Invalid or expired code"));
     } finally {
       setSubmitting(false);
     }
@@ -181,7 +182,7 @@ export default function RegisterFromInvitePage() {
       });
       setStep("code");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send code");
+      setError(getUserErrorMessage(err, "Failed to send code"));
     } finally {
       setSubmitting(false);
     }
@@ -197,7 +198,7 @@ export default function RegisterFromInvitePage() {
       router.push(DEFAULT_SIGNED_IN_PATH);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid or expired code");
+      setError(getUserErrorMessage(err, "Invalid or expired code"));
     } finally {
       setSubmitting(false);
     }
@@ -384,7 +385,7 @@ export default function RegisterFromInvitePage() {
                 {confirmPasswordError && <FieldError>{confirmPasswordError}</FieldError>}
               </Field>
 
-              {formError && <FieldError>{formError}</FieldError>}
+              <ErrorBanner message={formError} onDismiss={() => setFormError("")} />
 
               <Button type="submit" disabled={submitting} className="w-full">
                 {submitting ? "Sending code…" : "Send verification code"}
@@ -411,7 +412,7 @@ export default function RegisterFromInvitePage() {
                   autoFocus
                 />
               </Field>
-              {error && <FieldError>{error}</FieldError>}
+              <ErrorBanner message={error} onDismiss={() => setError("")} />
               <Button type="submit" disabled={submitting} className="w-full">
                 {submitting ? "Verifying…" : "Verify and join"}
               </Button>
@@ -497,7 +498,7 @@ export default function RegisterFromInvitePage() {
                 <FieldHint>We will send a one-time code to this email. No password needed.</FieldHint>
               </Field>
 
-              {error && <FieldError>{error}</FieldError>}
+              <ErrorBanner message={error} onDismiss={() => setError("")} />
 
               <Button type="submit" disabled={submitting} className="w-full">
                 {submitting ? "Sending code…" : "Send verification code"}
@@ -524,7 +525,7 @@ export default function RegisterFromInvitePage() {
                   autoFocus
                 />
               </Field>
-              {error && <FieldError>{error}</FieldError>}
+              <ErrorBanner message={error} onDismiss={() => setError("")} />
               <Button type="submit" disabled={submitting} className="w-full">
                 {submitting ? "Verifying…" : "Verify and join"}
               </Button>

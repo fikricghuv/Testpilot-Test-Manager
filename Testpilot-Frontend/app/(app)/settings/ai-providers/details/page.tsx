@@ -10,7 +10,8 @@ import {
   type WorkspaceAiKey,
   type WorkspaceAiKeyBalance,
 } from "@/lib/api";
-import { Button, Card, PageLoader, StatusChip } from "@/components/ui";
+import { Button, Card, StatusChip } from "@/components/ui";
+import { AiProvidersDetailsSkeleton } from "@/components/skeletons";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 
@@ -83,7 +84,7 @@ export default function AiProviderDetailsPage() {
   if (loading) {
     return (
       <StandardPageLayout header={<PageHeader title="AI provider details" breadcrumb={breadcrumb} />}>
-        <PageLoader label="Loading providers…" />
+        <AiProvidersDetailsSkeleton />
       </StandardPageLayout>
     );
   }

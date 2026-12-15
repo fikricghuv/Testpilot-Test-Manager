@@ -6,7 +6,8 @@ import { IconBrandTelegram, IconCheck, IconSend, IconTrash } from "@tabler/icons
 import { useParams } from "@/lib/routeParams";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { Breadcrumbs, PageHeader } from "@/components/workflows";
-import { Button, Card, Field, FieldLabel, Input, PageLoader } from "@/components/ui";
+import { Button, Card, Field, FieldLabel, Input } from "@/components/ui";
+import { TelegramSettingsSkeleton } from "@/components/skeletons";
 import {
   disconnectTelegramIntegration,
   getTelegramIntegration,
@@ -160,7 +161,7 @@ export default function TelegramProjectIntegrationPage() {
   }
 
   if (loading) {
-    return <PageLoader variant="content" />;
+    return <TelegramSettingsSkeleton />;
   }
 
   return (

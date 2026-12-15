@@ -240,14 +240,14 @@ export async function uploadBugAttachments(
     const batch = files.slice(i, i + EVIDENCE_MAX_FILES_PER_REQUEST);
     const formData = new FormData();
     for (const file of batch) formData.append("files", file);
-    const res = await fetch(`${API_BASE}/api/projects/${projectId}/bugs/${bugId}/attachments`, {
+    const res = await fetchWithNetworkErrorMessage(`${API_BASE}/api/projects/${projectId}/bugs/${bugId}/attachments`, {
       method: "POST",
       credentials: "include",
       body: formData,
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: res.statusText }));
-      throw new Error((err as { error?: string }).error || String(res.status));
+      const err = (await res.json().catch(() => ({}))) as ApiErrorBody;
+      throw new Error(formatApiError(res.status, err));
     }
     const batchResult = (await res.json()) as { list: BugAttachment[]; total: number };
     list.push(...batchResult.list);

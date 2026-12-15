@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { IconDownload, IconFileText, IconX } from "@tabler/icons-react";
 import { Button, Modal } from "@/components/ui";
-import { getKnowledgeFileDownloadUrl, getKnowledgeFilePreviewUrl, type KnowledgeFile } from "@/lib/api";
+import {
+  fetchWithNetworkErrorMessage,
+  getKnowledgeFileDownloadUrl,
+  getKnowledgeFilePreviewUrl,
+  getUserErrorMessage,
+  type KnowledgeFile,
+} from "@/lib/api";
 import { getFileViewerKind } from "@/lib/fileViewer";
 
 type ViewableFile = Pick<KnowledgeFile, "id" | "originalFileName" | "fileExtension">;
@@ -35,7 +41,7 @@ export default function FileViewerModal({ projectId, file, onClose }: FileViewer
     setTextLoading(true);
     setTextContent(null);
     setTextError(null);
-    fetch(previewUrl, { credentials: "include" })
+    fetchWithNetworkErrorMessage(previewUrl, { credentials: "include" })
       .then((res) => {
         if (!res.ok) throw new Error("Failed to load file preview.");
         return res.text();
@@ -44,7 +50,7 @@ export default function FileViewerModal({ projectId, file, onClose }: FileViewer
         if (!cancelled) setTextContent(text);
       })
       .catch((err) => {
-        if (!cancelled) setTextError(err instanceof Error ? err.message : "Failed to load file preview.");
+        if (!cancelled) setTextError(getUserErrorMessage(err, "Failed to load file preview."));
       })
       .finally(() => {
         if (!cancelled) setTextLoading(false);

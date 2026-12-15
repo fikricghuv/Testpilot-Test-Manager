@@ -14,7 +14,7 @@ import {
   type BillingInvoice,
   type PlanUsageSummary,
 } from "@/lib/api";
-import { Button, Card, PageLoader } from "@/components/ui";
+import { Button, Card, Skeleton, SkeletonKpiStrip } from "@/components/ui";
 import { cx } from "@/components/ui/cx";
 import PricingModal from "@/components/PricingModal";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -167,7 +167,12 @@ export default function BillingTab() {
   }
 
   if (loading) {
-    return <PageLoader />;
+    return (
+      <div className="space-y-4">
+        <SkeletonKpiStrip count={3} />
+        <Skeleton className="h-44 w-full rounded-xl" />
+      </div>
+    );
   }
 
   const plan = billingInfo?.plan ?? "launch";

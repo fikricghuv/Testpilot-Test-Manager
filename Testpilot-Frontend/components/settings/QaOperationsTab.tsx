@@ -40,7 +40,7 @@ export default function QaOperationsTab() {
   const [exporting, setExporting] = useState(false);
 
   const role = String(workspace?.role || "qa_engineer").toLowerCase();
-  const canEdit = role === "owner" || role === "manager";
+  const canEdit = role !== "qa_engineer";
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();

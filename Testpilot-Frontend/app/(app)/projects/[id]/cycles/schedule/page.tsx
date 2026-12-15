@@ -14,6 +14,7 @@ import {
   type TestRunSchedule,
 } from "@/lib/api";
 import { Button, Input, Card, Field, FieldLabel, FieldError, Select } from "@/components/ui";
+import { CycleScheduleSkeleton } from "@/components/skeletons";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { validateScheduleRunAt } from "@/lib/validation";
 import { formatDateTime } from "@/lib/date";
@@ -282,7 +283,9 @@ export default function ScheduleRunsPage() {
           <h2 className="font-semibold text-[var(--foreground)]">Existing Schedules</h2>
         </div>
         {loading ? (
-          <div className="p-5 text-sm text-[var(--muted)]">Loading...</div>
+          <div className="p-4">
+            <CycleScheduleSkeleton />
+          </div>
         ) : schedules.length === 0 ? (
           <div className="p-5 text-sm text-[var(--muted)]">No schedules created yet.</div>
         ) : (

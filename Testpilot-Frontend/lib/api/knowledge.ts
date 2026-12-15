@@ -1,4 +1,4 @@
-import { API_BASE, api, fetchWithNetworkErrorMessage } from "./client";
+import { API_BASE, api, fetchWithNetworkErrorMessage, formatApiError, type ApiErrorBody } from "./client";
 
 export interface KnowledgeFolder {
   id: string;
@@ -393,8 +393,8 @@ async function uploadKnowledgeFileBatch(
     { method: "POST", credentials: "include", body: formData }
   );
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error((err as { error?: string }).error || String(res.status));
+    const err = (await res.json().catch(() => ({}))) as ApiErrorBody;
+    throw new Error(formatApiError(res.status, err));
   }
   return res.json();
 }

@@ -317,7 +317,7 @@
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -385,7 +385,7 @@
 
 @keyframes tp-pulse {
   0%, 100% { opacity: 1; }
-  50% { opacity: 0.4; }
+  50% { opacity: 0.55; }
 }
 
 @keyframes tp-spin {
@@ -449,7 +449,7 @@
 }
 
 .animate-enter {
-  animation: enterSlideUp var(--motion-enter) var(--ease-out-quad) both;
+  animation: enterSlideUp var(--motion-enter) var(--ease-out-quad) backwards;
 }
 
 .animate-modal-backdrop {
@@ -478,6 +478,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-page-enter,
+  .animate-content-reveal,
+  .animate-skeleton-enter,
   .animate-enter,
   .animate-modal-scale,
   .animate-modal-scale-exit,
@@ -485,6 +487,11 @@
   .animate-drawer-slide-out {
     animation-name: modalBackdropFadeIn;
     animation-duration: var(--motion-fast);
+  }
+
+  .animate-tp-pulse {
+    animation: none;
+    opacity: 0.75;
   }
 
   .testpilot-nav-item:active {
@@ -497,8 +504,27 @@
   }
 }
 
+@keyframes contentReveal {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-content-reveal {
+  animation: contentReveal var(--motion-base) var(--ease-out-quad) backwards;
+}
+
+.animate-skeleton-enter {
+  animation: modalBackdropFadeIn var(--motion-fast) var(--ease-out-quad) backwards;
+}
+
 .animate-tp-pulse {
-  animation: tp-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  animation: tp-pulse 1.8s ease-in-out infinite;
 }
 
 .animate-tp-spin {

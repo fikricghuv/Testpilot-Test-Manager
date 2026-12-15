@@ -7,7 +7,7 @@ import { useTopBarSlots } from "@/components/TopBarSlots";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { getBillingInfo } from "@/lib/api";
 import { Breadcrumbs } from "@/components/workflows";
-import { PageLoader } from "@/components/ui";
+import { WorkspaceSettingsSkeleton } from "@/components/skeletons";
 import GeneralTab from "@/components/settings/GeneralTab";
 import MembersTab from "@/components/settings/MembersTab";
 import IntegrationsTab from "@/components/settings/IntegrationsTab";
@@ -60,7 +60,7 @@ function WorkspaceSettingsContent() {
       return;
     }
     const role = String(workspace.role || "qa_engineer").toLowerCase();
-    const canManage = role === "owner" || role === "manager";
+    const canManage = role !== "qa_engineer";
     const platformAdmin = Boolean(currentUser.isPlatformAdmin);
     if (!canManage && !platformAdmin) {
       router.replace("/projects");
@@ -107,7 +107,7 @@ function WorkspaceSettingsContent() {
   }
 
   if (status !== "ready" || !activeTab) {
-    return <PageLoader variant="screen" label="Loading workspace settings…" />;
+    return <WorkspaceSettingsSkeleton />;
   }
 
   return (
@@ -182,7 +182,7 @@ function WorkspaceSettingsContent() {
 
           {/* ── Tab content ── */}
           <div className="min-w-0 flex-1 overflow-y-auto p-6">
-            <div className="max-w-3xl">
+            <div className={activeTab === "members" || activeTab === "admins" ? "w-full" : "max-w-3xl"}>
               {activeTab === "general" && <GeneralTab />}
               {activeTab === "qaOperations" && <QaOperationsTab />}
               {activeTab === "members" && <MembersTab />}
@@ -200,7 +200,7 @@ function WorkspaceSettingsContent() {
 
 export default function WorkspaceSettingsPage() {
   return (
-    <Suspense>
+    <Suspense fallback={<WorkspaceSettingsSkeleton />}>
       <WorkspaceSettingsContent />
     </Suspense>
   );

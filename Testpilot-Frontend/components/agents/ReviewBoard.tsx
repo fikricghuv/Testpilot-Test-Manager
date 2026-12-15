@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconAlertTriangle, IconArrowsLeftRight, IconCheck, IconChecklist, IconCopy, IconEye, IconGitCompare, IconPencil, IconRefresh, IconTrash } from "@tabler/icons-react";
 import { getBillingInfo, type BillingInfo } from "@/lib/api";
-import { Button, Card, Modal, PageLoader, StatusChip } from "@/components/ui";
+import { Button, Card, Modal, PageLoader, Skeleton, SkeletonTableCard, StatusChip } from "@/components/ui";
 import PricingModal from "@/components/PricingModal";
 import { formatDateTime } from "@/lib/date";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -89,7 +89,7 @@ export default function ReviewBoard({ projectId }: { projectId: string }) {
   if (billingError) {
     return <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-2 text-sm text-[var(--muted)]">Couldn&apos;t verify your plan. Reload to try again.</p>;
   }
-  if (!billingInfo) return <PageLoader label="Checking your plan…" />;
+  if (!billingInfo) return <Skeleton className="h-28 w-full rounded-xl" />;
 
   if (billingInfo.enabled !== false && billingInfo.plan !== "pro" && !billingInfo.inGracePeriod) {
     return (
@@ -113,15 +113,6 @@ export default function ReviewBoard({ projectId }: { projectId: string }) {
 function RoleGate({ projectId }: { projectId: string }) {
   const { currentUser } = useAppData();
   const { projectMembers } = useProjectData();
-  const role = currentUser ? normalizeRole(projectMembers.find((m) => m.userId === currentUser.userId)?.role ?? "qa_engineer") : "qa_engineer";
-  if (role === "qa_engineer") {
-    return (
-      <Card className="p-5">
-        <h2 className="text-base font-semibold text-[var(--foreground)]">Only project owners and managers can use the Review Board</h2>
-        <p className="mt-1.5 text-sm text-[var(--muted)]">Ask an owner or manager of this project to run and review the analysis.</p>
-      </Card>
-    );
-  }
   return <ReviewWorkspace projectId={projectId} />;
 }
 
@@ -275,7 +266,7 @@ function ReviewWorkspace({ projectId }: { projectId: string }) {
 
         {startError && <p role="alert" className={errorBox}>{startError}</p>}
 
-        {analysis === undefined && <PageLoader variant="inline" label="Loading analysis…" />}
+        {analysis === undefined && <SkeletonTableCard columns={4} rows={4} />}
 
         {analysis === null && !loadError && (
           <div className="grid gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-3">

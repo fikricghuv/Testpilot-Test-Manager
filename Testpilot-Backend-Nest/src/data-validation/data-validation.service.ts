@@ -229,7 +229,7 @@ export class DataValidationService {
   }> {
     const uid = this.legacy.requireSession(userId);
     const access = await this.requireReadAccess(uid, projectId);
-    if (access.callerRole !== "owner" && access.callerRole !== "manager" && access.callerRole !== "qa_engineer") {
+    if (access.callerRole !== "owner" && access.callerRole !== "manager" && access.callerRole !== "team_lead" && access.callerRole !== "qa_engineer") {
       throw new ForbiddenException({
         error: "You do not have permission to modify Data Validation suites or runs in this project."
       });

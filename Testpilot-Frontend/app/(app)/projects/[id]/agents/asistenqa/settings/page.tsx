@@ -15,7 +15,8 @@ import {
   IconSparkles,
 } from "@tabler/icons-react";
 import { getZyraAgent, updateZyraSettings, testZyraAiConnection, type ZyraAgentState, type ZyraCapabilities } from "@/lib/api";
-import { Button, Card, PageLoader, StatusChip } from "@/components/ui";
+import { Button, Card, StatusChip } from "@/components/ui";
+import { AsistenQaSettingsSkeleton } from "@/components/skeletons";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -244,7 +245,7 @@ export default function ZyraSettingsPage() {
         {error ? (
           <div className="flex min-h-[220px] items-center justify-center text-sm text-[var(--muted)]">{error}</div>
         ) : (
-          <PageLoader label="Loading Asisten QA settings…" />
+          <AsistenQaSettingsSkeleton />
         )}
       </StandardPageLayout>
     );

@@ -33,9 +33,93 @@ const GENERIC_HTTP_LABELS = new Set([
   "Internal Server Error",
 ]);
 
+const USER_FACING_ERROR_CODES: Record<string, string> = {
+  invalid_email_or_password: "Incorrect email or password. Please check your credentials and try again.",
+  invalid_or_expired_otp: "That verification code is invalid or has expired. Please request a new one.",
+  otp_delivery_failed: "We couldn't send the verification code right now. Please try again in a moment.",
+  otp_rate_limited: "Too many verification attempts. Please wait a moment before requesting another code.",
+  invalid_or_expired_token: "This link is invalid or has expired. Please request a new one.",
+  invalid_current_password: "Your current password is incorrect. Please try again.",
+  invalid_grant: "Your integration authorization has expired. Please reconnect the integration.",
+  access_denied: "Access was denied. Please check your permissions and try again.",
+  account_locked: "Too many failed attempts. Please wait a moment and try again.",
+  too_many_attempts: "Too many failed attempts. Please wait a moment and try again.",
+  email_already_exists: "An account with this email already exists. Try signing in instead.",
+  unauthorized: "Your session has expired. Please sign in again.",
+  forbidden: "You don't have permission to do this.",
+};
+
+const RAW_ERROR_CODE_PATTERN = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
+const BARE_STATUS_CODE_PATTERN = /^\d{3}$/;
+
+const TECHNICAL_ERROR_PATTERNS: RegExp[] = [
+  /^failed to fetch\b/i,
+  /^load failed$/i,
+  /\bnetworkerror\b/i,
+  /\bnet::err_/i,
+  /\beconnrefused\b|\beconnreset\b|\betimedout\b|\benotfound\b|\beai_again\b/i,
+  /\bnext_public_[a-z0-9_]+\b/i,
+  /\bcors_allowed_origins\b/i,
+  /\blocalhost:\d+\b|\b127\.0\.0\.1(?::\d+)?\b/i,
+  /\bunexpected token\b|\bis not valid json\b|\bjson\.parse\b/i,
+  /\b(?:syntaxerror|typeerror|referenceerror):/i,
+  /<!doctype\s+html|<html[\s>]/i,
+  /\n\s+at\s+\S+\s*\(/,
+  /\b(?:violates foreign key|syntax error at or near|relation "[^"]+" does not exist)\b/i,
+  /\b(?:pg_|ioredis|bullmq)\b/i,
+];
+
+const NETWORK_ERROR_MESSAGE =
+  "Unable to connect to the server. Please check your internet connection and try again.";
+
+export function sanitizeUserErrorMessage(
+  rawMessage: string,
+  status?: number,
+  fallback?: string
+): string {
+  const trimmed = rawMessage.trim();
+  if (!trimmed) {
+    return fallback ?? (status != null ? genericStatusMessage(status) : "Something went wrong. Please try again.");
+  }
+  const mappedCode = USER_FACING_ERROR_CODES[trimmed.toLowerCase()];
+  if (mappedCode) {
+    return mappedCode;
+  }
+  if (
+    RAW_ERROR_CODE_PATTERN.test(trimmed) ||
+    BARE_STATUS_CODE_PATTERN.test(trimmed) ||
+    TECHNICAL_ERROR_PATTERNS.some((pattern) => pattern.test(trimmed))
+  ) {
+    console.error("[API] Masked technical error:", trimmed);
+    return fallback ?? (status != null ? genericStatusMessage(status) : "Something went wrong. Please try again.");
+  }
+  return trimmed;
+}
+
+export function getUserErrorMessage(
+  error: unknown,
+  fallback = "Something went wrong. Please try again."
+): string {
+  if (error instanceof Error) {
+    if (isAbortError(error)) {
+      return "The request took too long. Please check your connection and try again.";
+    }
+    if (isNetworkFetchError(error)) {
+      console.error("[API] Masked network error:", error.message);
+      return NETWORK_ERROR_MESSAGE;
+    }
+    return sanitizeUserErrorMessage(error.message, undefined, fallback);
+  }
+  if (typeof error === "string") {
+    return sanitizeUserErrorMessage(error, undefined, fallback);
+  }
+  return fallback;
+}
+
 export function formatApiError(status: number, body: ApiErrorBody): string {
   if (!body.error && body.errors?.length) {
-    return body.errors.map((e) => e.message).filter(Boolean).join(", ") || genericStatusMessage(status);
+    const joined = body.errors.map((e) => e.message).filter(Boolean).join(", ");
+    return sanitizeUserErrorMessage(joined, status);
   }
   const rawMessage = Array.isArray(body.message)
     ? body.message.filter(Boolean).join("; ")
@@ -43,8 +127,8 @@ export function formatApiError(status: number, body: ApiErrorBody): string {
   const errorIsGeneric = typeof body.error === "string" && GENERIC_HTTP_LABELS.has(body.error);
   const msg = (errorIsGeneric && rawMessage ? rawMessage : body.error) || rawMessage || genericStatusMessage(status);
   const detail = body.detail?.trim();
-  if (detail) return `${msg}: ${detail}`;
-  return msg;
+  const combined = detail ? `${msg}: ${detail}` : msg;
+  return sanitizeUserErrorMessage(combined, status);
 }
 
 function isNetworkFetchError(e: unknown): boolean {
@@ -85,9 +169,8 @@ export async function fetchWithNetworkErrorMessage(
       return await fetch(input, init);
     } catch (e2) {
       const msg = e2 instanceof Error ? e2.message : "Network request failed";
-      throw new Error(
-        `${msg} — browser blocked or could not reach the API. Confirm NEXT_PUBLIC_API_URL, HTTPS, and that the backend allows this page’s origin in CORS_ALLOWED_ORIGINS.`
-      );
+      console.error("[API] Network request failed:", { url: input, error: msg });
+      throw new Error(NETWORK_ERROR_MESSAGE);
     }
   }
 }
@@ -147,7 +230,12 @@ async function apiRequest<T = unknown>(path: string, options: RequestInitWithBod
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   if (!text.trim()) return undefined as T;
-  return JSON.parse(text) as T;
+  try {
+    return JSON.parse(text) as T;
+  } catch (e) {
+    console.error("[API] Invalid JSON response:", { path, error: e instanceof Error ? e.message : String(e) });
+    throw new Error("Received an unexpected response from the server. Please try again.");
+  }
 }
 
 export async function downloadFileFromApi(

@@ -28,11 +28,11 @@ import {
   FieldLabel,
   Input,
   Modal,
-  PageLoader,
   Select,
   StatusChip,
   Textarea,
 } from "@/components/ui";
+import { DataValidationSuiteSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { DiffResultView } from "@/components/data-validation/DiffResultView";
@@ -169,7 +169,7 @@ function SuiteDetailContent() {
   };
 
   if (loading) {
-    return <PageLoader label="Loading Validation Suite…" />;
+    return <DataValidationSuiteSkeleton />;
   }
 
   if (!suite) {
@@ -512,7 +512,7 @@ function SuiteDetailContent() {
 
 export default function DataValidationSuiteDetailPage() {
   return (
-    <Suspense fallback={<PageLoader label="Loading Validation Suite…" />}>
+    <Suspense fallback={<DataValidationSuiteSkeleton />}>
       <SuiteDetailContent />
     </Suspense>
   );

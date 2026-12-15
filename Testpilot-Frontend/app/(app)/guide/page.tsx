@@ -14,7 +14,8 @@ import {
   IconSettings,
 } from "@tabler/icons-react";
 import { useAppData } from "@/components/app/AppDataProvider";
-import { Button, Card, PageLoader } from "@/components/ui";
+import { Button, Card } from "@/components/ui";
+import { GuidePageSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, PageHeader, StandardPageLayout } from "@/components/workflows";
 
 type GuideTabId = "foundation" | "manual" | "automation" | "performance" | "troubleshooting";
@@ -530,7 +531,7 @@ function GuidePageContent() {
   );
 
   if (!currentUser) {
-    return <PageLoader variant="screen" label="Memuat panduan..." />;
+    return <GuidePageSkeleton />;
   }
 
   const workspaceRole = (workspace?.role ?? "").trim().toLowerCase();
@@ -1082,7 +1083,7 @@ function GuidePageContent() {
 
 export default function GuidePage() {
   return (
-    <Suspense fallback={<PageLoader variant="screen" label="Memuat panduan..." />}>
+    <Suspense fallback={<GuidePageSkeleton />}>
       <GuidePageContent />
     </Suspense>
   );

@@ -27,8 +27,8 @@ import {
   ProjectStageBadge,
 } from "@/components/project/ProjectStageBadge";
 import { formatNumber } from "@/lib/number";
-import { PageLoader } from "@/components/ui";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
+import { WorkspaceDashboardSkeleton } from "@/components/skeletons";
 import { useAppData } from "@/components/app/AppDataProvider";
 
 const STATUS_COLORS: Record<string, { badge: string; text: string; fill: string; label: string }> = {
@@ -234,7 +234,7 @@ export default function DashboardPage() {
   }, [loading, analytics, barMounted]);
 
   if (loading) {
-    return <PageLoader />;
+    return <WorkspaceDashboardSkeleton />;
   }
 
   if (error || !analytics) {

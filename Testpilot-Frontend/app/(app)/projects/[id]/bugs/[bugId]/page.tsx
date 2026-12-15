@@ -13,7 +13,8 @@ import {
   listTestRuns,
   type BugItem,
 } from "@/lib/api";
-import { Button, CopyButton, Modal, PageLoader } from "@/components/ui";
+import { Button, CopyButton, Modal } from "@/components/ui";
+import { BugDetailSkeleton } from "@/components/skeletons";
 import { Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -118,7 +119,7 @@ export default function BugDetailPage() {
   }
 
   if (!bug) {
-    return <PageLoader variant="screen" />;
+    return <BugDetailSkeleton />;
   }
 
   return (

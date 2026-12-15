@@ -465,7 +465,7 @@ Usage:
 Configuration (inline reporter options override these):
   ${label(ENV_BASE_URL)}API host, e.g. https://api-app.testpilot.io — no default, and not the web app host
   ${label(ENV_PROJECT_ID)}The project results are reported into
-  ${label(ENV_TOKEN)}Project API token (tsbo_…), needing the read and write scopes
+  ${label(ENV_TOKEN)}Project API token (rqa_…), needing the read and write scopes
 
 Exit codes: ${EXIT_OK} ok, ${EXIT_VERIFY_FAILED} verification failed, ${EXIT_NOT_CONFIGURED} not configured.
 `);

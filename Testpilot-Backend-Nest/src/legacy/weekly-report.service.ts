@@ -98,7 +98,7 @@ export class WeeklyReportService {
       throw new NotFoundException({ error: "Workspace not found" });
     }
     const role = String(ws.role || "qa_engineer").toLowerCase();
-    const isLeadOrAdmin = role === "owner" || role === "manager" || role === "admin" || role === "lead_qa";
+    const isLeadOrAdmin = true;
     return { workspaceId, role, isLeadOrAdmin };
   }
 

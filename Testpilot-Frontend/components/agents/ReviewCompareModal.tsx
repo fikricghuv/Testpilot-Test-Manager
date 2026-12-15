@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getTestCase } from "@/lib/api";
 import { buildCompareRows, buildContextRows, formatPercent, matchExplanation, type CompareRow, type ReviewRecommendation } from "@/lib/reviewBoard";
-import { Button, Modal, PageLoader, StatusChip } from "@/components/ui";
+import { Button, Modal, SkeletonTableCard, StatusChip } from "@/components/ui";
 
 function Cell({ value, differs, caption }: { value: string; differs: boolean; caption: string }) {
   return (
@@ -111,7 +111,7 @@ function CompareBody({ projectId, rec, onClose }: { projectId: string; rec: Revi
           </div>
 
           {error && <p className="rounded-lg border border-[var(--error)]/40 bg-[var(--error-soft)] px-3 py-2 text-sm text-[var(--error-foreground)]">{error}</p>}
-          {!rows && !error && <PageLoader variant="inline" label="Loading test cases…" />}
+          {!rows && !error && <SkeletonTableCard columns={4} rows={5} />}
           {rows && (
             <>
               <Rows rows={rows} />

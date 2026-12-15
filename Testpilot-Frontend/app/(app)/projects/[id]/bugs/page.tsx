@@ -28,10 +28,10 @@ import {
   Field,
   FieldLabel,
   Modal,
-  PageLoader,
   Textarea,
   Select,
 } from "@/components/ui";
+import { BugsListSkeleton } from "@/components/skeletons";
 import { PageHeader, ListWorkspaceLayout, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -787,7 +787,7 @@ export default function BugsPage() {
   }
 
   if (loading) {
-    return <PageLoader variant="content" />;
+    return <BugsListSkeleton />;
   }
 
   // Same rule for Create: picking Jira/Linear as the system requires an actual ticket before

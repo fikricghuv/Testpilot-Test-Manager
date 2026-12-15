@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import {
   authMe,
   getAdminList,
+  getUserErrorMessage,
   addPlatformAdmin,
   removePlatformAdmin,
 } from "@/lib/api";
+import { ConfirmModal, ErrorBanner } from "@/components/ui";
 import { avatarColor } from "@/lib/avatarColors";
 import { formatDate } from "@/lib/date";
 
@@ -33,6 +35,8 @@ export default function AdminsTab() {
   const [addSuccess, setAddSuccess] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<PlatformAdmin | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([authMe(), getAdminList()])
@@ -62,21 +66,21 @@ export default function AdminsTab() {
       const list = await getAdminList();
       setAdmins(list);
     } catch (e) {
-      setAddError(
-        e instanceof Error ? e.message : "Failed to add admin"
-      );
+      setAddError(getUserErrorMessage(e, "Failed to add admin"));
     } finally {
       setAdding(false);
     }
   };
 
-  const handleRemove = async (adminId: string) => {
-    setRemovingId(adminId);
+  const handleRemove = async (admin: PlatformAdmin) => {
+    setRemovingId(admin.id);
+    setRemoveError(null);
     try {
-      await removePlatformAdmin(adminId);
-      setAdmins((prev) => prev.filter((a) => a.id !== adminId));
-    } catch {
-      // silently fail for now
+      await removePlatformAdmin(admin.id);
+      setAdmins((prev) => prev.filter((a) => a.id !== admin.id));
+      setPendingRemoval(null);
+    } catch (e) {
+      setRemoveError(getUserErrorMessage(e, "Failed to remove admin"));
     } finally {
       setRemovingId(null);
     }
@@ -135,9 +139,12 @@ export default function AdminsTab() {
               {adding ? "Adding..." : "Add Admin"}
             </button>
           </div>
-          {addError && (
-            <p className="mt-2 text-[13px] text-[var(--error-foreground)]">{addError}</p>
-          )}
+          <ErrorBanner
+            message={addError}
+            onDismiss={() => setAddError(null)}
+            compact
+            className="mt-2.5"
+          />
           {addSuccess && (
             <p className="mt-2 text-[13px] text-[var(--success-foreground)]">
               {addSuccess}
@@ -208,7 +215,10 @@ export default function AdminsTab() {
               {isOwner && admin.role !== "owner" && (
                 <button
                   type="button"
-                  onClick={() => handleRemove(admin.id)}
+                  onClick={() => {
+                    setRemoveError(null);
+                    setPendingRemoval(admin);
+                  }}
                   disabled={removingId === admin.id}
                   className="cursor-pointer rounded-xl border border-[var(--error)]/30 px-3 py-1.5 text-[13px] font-semibold text-[var(--error-foreground)] hover:bg-[var(--error-soft)] transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -225,6 +235,28 @@ export default function AdminsTab() {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        open={pendingRemoval !== null}
+        title="Remove platform admin?"
+        message={
+          pendingRemoval
+            ? `${pendingRemoval.name || pendingRemoval.email} (${pendingRemoval.email}) will lose platform admin access.`
+            : ""
+        }
+        confirmLabel="Remove"
+        loading={removingId !== null}
+        loadingLabel="Removing…"
+        error={removeError}
+        onConfirm={() => {
+          if (pendingRemoval) void handleRemove(pendingRemoval);
+        }}
+        onCancel={() => {
+          if (removingId !== null) return;
+          setPendingRemoval(null);
+          setRemoveError(null);
+        }}
+      />
     </div>
   );
 }

@@ -4,10 +4,10 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import { IconMailOpened } from "@tabler/icons-react";
-import { requestPasswordReset } from "@/lib/api";
+import { getUserErrorMessage, requestPasswordReset } from "@/lib/api";
 import { ResetImpactNotice } from "@/components/auth/ResetImpactNotice";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
-import { Button, Field, FieldError, FieldLabel, Input } from "@/components/ui";
+import { Button, ErrorBanner, Field, FieldError, FieldLabel, Input } from "@/components/ui";
 import { validateEmailValue } from "@/lib/validation";
 
 export default function ForgotPasswordPage() {
@@ -32,7 +32,7 @@ export default function ForgotPasswordPage() {
       await requestPasswordReset(emailToUse);
       setSent(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send reset link");
+      setError(getUserErrorMessage(err, "Failed to send reset link"));
     } finally {
       setLoading(false);
     }
@@ -92,7 +92,7 @@ export default function ForgotPasswordPage() {
             {emailError && <FieldError>{emailError}</FieldError>}
           </Field>
 
-          {error && <FieldError>{error}</FieldError>}
+          <ErrorBanner message={error} onDismiss={() => setError("")} />
 
           <Button
             type="submit"

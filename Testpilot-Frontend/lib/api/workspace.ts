@@ -57,7 +57,7 @@ export interface WorkspaceMember {
   hasSignature?: boolean;
 }
 
-export type WorkspaceRole = "owner" | "manager" | "qa_engineer";
+export type WorkspaceRole = "owner" | "manager" | "team_lead" | "qa_engineer";
 
 export async function getWorkspace(): Promise<WorkspaceInfo> {
   return api<WorkspaceInfo>("/api/workspace");

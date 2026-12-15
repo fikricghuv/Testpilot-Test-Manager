@@ -9,7 +9,7 @@ type StandardPageLayoutProps = {
 
 export default function StandardPageLayout({ header, children, className }: StandardPageLayoutProps) {
   return (
-    <div className={cx("w-full", className)}>
+    <div className={cx("animate-content-reveal w-full", className)}>
       {header}
       <div className="space-y-6">{children}</div>
     </div>

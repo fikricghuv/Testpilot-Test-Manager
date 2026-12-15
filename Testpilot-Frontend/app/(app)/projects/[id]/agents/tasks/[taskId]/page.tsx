@@ -31,7 +31,8 @@ import {
   asistenQaTaskTicketKeys,
 } from "@/lib/api";
 import { IconChevronDown, IconChevronUp, IconSparkles, IconUser } from "@tabler/icons-react";
-import { Button, Card, CopyButton, Field, FieldError, FieldHint, FieldLabel, Input, Modal, PageLoader, Select, StatusChip, Textarea, type Severity } from "@/components/ui";
+import { Button, Card, CopyButton, Field, FieldError, FieldHint, FieldLabel, Input, Modal, Select, StatusChip, Textarea, type Severity } from "@/components/ui";
+import { AgentTaskDetailSkeleton } from "@/components/skeletons";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { toTsv } from "@/lib/tsv";
 import { SUITE_NAME_MAX_LENGTH, validateSuiteName } from "@/lib/validation";
@@ -522,7 +523,7 @@ export default function AsistenQaTaskDetailPage() {
   if (loading || !task) {
     return (
       <StandardPageLayout header={<PageHeader title={t("task.pageTitle")} breadcrumb={taskBreadcrumb} />}>
-        <PageLoader label={t("task.loading")} />
+        <AgentTaskDetailSkeleton />
       </StandardPageLayout>
     );
   }

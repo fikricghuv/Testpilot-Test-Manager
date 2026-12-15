@@ -15,7 +15,7 @@ export default function ListWorkspaceLayout({
   className,
 }: ListWorkspaceLayoutProps) {
   return (
-    <div className={cx("w-full", className)}>
+    <div className={cx("animate-content-reveal w-full", className)}>
       {header}
       {filterBar}
       <div className="mt-5 space-y-5">{children}</div>

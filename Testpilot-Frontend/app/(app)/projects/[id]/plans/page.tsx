@@ -23,11 +23,11 @@ import {
   FieldLabel,
   Card,
   EmptyStateBlock,
-  PageLoader,
   ListPagination,
   Select,
   useListPagination,
 } from "@/components/ui";
+import { PlansListSkeleton } from "@/components/skeletons";
 import { PageHeader, ListWorkspaceLayout, Breadcrumbs } from "@/components/workflows";
 import { PlanCard, planStatus, type PlanStatus } from "@/components/testplans/PlanCard";
 import { readStoredValue, writeStoredValue } from "@/lib/storage";
@@ -288,7 +288,7 @@ export default function PlansPage() {
   const passRate = overallPassRate(plans);
 
   if (loading) {
-    return <PageLoader variant="content" label="Loading plans…" />;
+    return <PlansListSkeleton />;
   }
 
   return (

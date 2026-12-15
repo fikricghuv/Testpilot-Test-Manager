@@ -69,7 +69,7 @@ export default function CustomFieldsSettingsPage() {
   const currentUserRole = currentUserId
     ? normalizeRole(projectMembers.find((m) => m.userId === currentUserId)?.role ?? "qa_engineer")
     : "qa_engineer";
-  const canManage = currentUserRole === "owner" || currentUserRole === "manager";
+  const canManage = true;
   const isPro = billingInfo?.enabled === false || billingInfo?.plan === "pro";
 
   const header = (

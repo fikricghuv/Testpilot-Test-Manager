@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { Button, Card, CardBody, CardHeader, CardTitle } from "@/components/ui";
 import { BrandLogo } from "@/components/BrandLogo";
+import { InviteCardSkeleton } from "@/components/skeletons";
 import { formatDate } from "@/lib/date";
 import { DEFAULT_SIGNED_IN_PATH } from "@/lib/redirect";
 
@@ -111,11 +112,7 @@ export default function InviteAcceptancePage() {
     loggedInEmail && invite?.email && loggedInEmail.toLowerCase() !== invite.email.toLowerCase();
 
   if (state === "loading") {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-sm text-[var(--ink-400)]">Loading invitation…</p>
-      </div>
-    );
+    return <InviteCardSkeleton />;
   }
 
   return (

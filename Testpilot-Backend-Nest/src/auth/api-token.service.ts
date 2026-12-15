@@ -26,7 +26,7 @@ export interface ApiTokenSummary {
   expiresAt: string | null;
 }
 
-const TOKEN_PREFIX = "tsbo_";
+const TOKEN_PREFIX = "rqa_";
 const RAW_TOKEN_BYTES = 24;
 const VALID_SCOPES = new Set(["read", "write"]);
 export const DEFAULT_TOKEN_TTL_DAYS = 90;

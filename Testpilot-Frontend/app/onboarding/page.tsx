@@ -2,12 +2,13 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { authMe, createWorkspace, createWorkspaceInvitation, getWorkspace, type WorkspaceRole } from "@/lib/api";
+import { authMe, createWorkspace, createWorkspaceInvitation, getUserErrorMessage, getWorkspace, type WorkspaceRole } from "@/lib/api";
 import { DEFAULT_SIGNED_IN_PATH } from "@/lib/redirect";
 import { BrandLogo } from "@/components/BrandLogo";
+import { WizardSkeleton } from "@/components/skeletons";
 import { countryOptions } from "@/lib/countries";
 import { DEFAULT_INVITE_ROLE, inviteRoleDescription, invitableRoleOptions } from "@/lib/workspaceRoles";
-import { Button, Field, FieldError, FieldHint, FieldLabel, Input, Select, Textarea } from "@/components/ui";
+import { Button, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, Input, Select, Textarea } from "@/components/ui";
 
 // Whoever reaches the team step just created this workspace in step 1, so they are its owner (step 1
 // says as much). The server still enforces what an owner may invite — see createInvitation.
@@ -95,7 +96,7 @@ export default function OnboardingPage() {
       });
       setStep("team");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create workspace");
+      setError(getUserErrorMessage(err, "Failed to create workspace"));
     } finally {
       setLoading(false);
     }
@@ -113,7 +114,7 @@ export default function OnboardingPage() {
       router.push("/projects?create=1&fromOnboarding=1");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add team members");
+      setError(getUserErrorMessage(err, "Failed to add team members"));
     } finally {
       setLoading(false);
     }
@@ -125,11 +126,7 @@ export default function OnboardingPage() {
   }
 
   if (checking) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--background)]">
-        <p className="text-[var(--muted)]">Loading…</p>
-      </div>
-    );
+    return <WizardSkeleton steps={2} label="Loading onboarding…" />;
   }
 
   return (
@@ -179,7 +176,7 @@ export default function OnboardingPage() {
               </Select>
               <FieldHint>Used to show the right currency at checkout. You can change this later in workspace settings.</FieldHint>
             </Field>
-            {error && <FieldError>{error}</FieldError>}
+            <ErrorBanner message={error} onDismiss={() => setError("")} />
             <Button type="submit" disabled={loading} fullWidth>
               {loading ? "Creating…" : "Continue"}
             </Button>
@@ -239,7 +236,7 @@ export default function OnboardingPage() {
                 </FieldHint>
               </Field>
             )}
-            {error && <FieldError>{error}</FieldError>}
+            <ErrorBanner message={error} onDismiss={() => setError("")} />
             <div className="flex gap-2">
               <Button
                 type="button"

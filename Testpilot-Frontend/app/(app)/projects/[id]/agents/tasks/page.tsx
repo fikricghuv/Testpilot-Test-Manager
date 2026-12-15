@@ -16,7 +16,8 @@ import {
   type AsistenQaTask,
   asistenQaTaskTicketKeys,
 } from "@/lib/api";
-import { Button, Field, FieldLabel, Modal, PageLoader, Select, StatusChip, Textarea } from "@/components/ui";
+import { Button, Field, FieldLabel, Modal, Select, StatusChip, Textarea } from "@/components/ui";
+import { AgentTasksListSkeleton } from "@/components/skeletons";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import TaskQuickViewPanel, { JIRA_BADGE_CLASS, latestFailureDetail, normalizeTaskStatus as normalizeStatus, taskStatusLabel, taskStatusTone as tone } from "@/components/agents/TaskQuickViewPanel";
 import ReviewBoard from "@/components/agents/ReviewBoard";
@@ -389,7 +390,7 @@ export default function ZyraTasksPage() {
   if (loading || !state) {
     return (
       <StandardPageLayout header={<PageHeader title="Agent tasks" breadcrumb={tasksBreadcrumb} />}>
-        <PageLoader label="Loading tasks…" />
+        <AgentTasksListSkeleton />
       </StandardPageLayout>
     );
   }

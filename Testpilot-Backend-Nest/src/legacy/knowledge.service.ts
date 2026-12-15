@@ -133,7 +133,7 @@ export class KnowledgeService {
     source_role, source_synced_by, source_synced_at, is_read_only,
     created_by, updated_by, reviewed_by, reviewed_at, is_deleted, created_at, updated_at, deleted_at`;
 
-  async kbProjectRole(userId: string, projectId: string): Promise<"owner" | "manager" | "qa_engineer"> {
+  async kbProjectRole(userId: string, projectId: string): Promise<"owner" | "manager" | "team_lead" | "qa_engineer"> {
     const res = await this.db.query<{ role: string }>(
       "SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2",
       [projectId, userId]
@@ -142,22 +142,17 @@ export class KnowledgeService {
   }
 
   private kbRequireOwnerOrManager(role: string) {
-    if (role !== "owner" && role !== "manager")
-      throw new ForbiddenException({ error: "Only owners and managers can perform this action" });
+    if (role !== "owner" && role !== "manager" && role !== "team_lead" && role !== "qa_engineer")
+      throw new ForbiddenException({ error: "Project membership required" });
   }
 
-  kbRequireMutateAccess(role: string, ownerId: string | null, userId: string) {
-    if (role === "owner" || role === "manager") return;
-    if (ownerId && ownerId === userId) return;
-    throw new ForbiddenException({ error: "You can only modify items you created" });
+  kbRequireMutateAccess(role: string, _ownerId: string | null, _userId: string) {
+    if (role === "owner" || role === "manager" || role === "team_lead" || role === "qa_engineer") return;
+    throw new ForbiddenException({ error: "Project membership required" });
   }
 
-  /**
-   * Collaborative KB access for folders, documents, and files: any project member
-   * (owner, manager, or qa_engineer) can create, edit, move, delete, and restore team notes.
-   */
   private kbRequireCollaboratorAccess(role: string) {
-    if (role === "owner" || role === "manager" || role === "qa_engineer") return;
+    if (role === "owner" || role === "manager" || role === "team_lead" || role === "qa_engineer") return;
     throw new ForbiddenException({ error: "Project membership required" });
   }
 

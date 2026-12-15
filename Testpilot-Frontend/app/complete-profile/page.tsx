@@ -3,10 +3,10 @@
 import { Suspense, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { authMe, completeProfile } from "@/lib/api";
+import { authMe, completeProfile, getUserErrorMessage } from "@/lib/api";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
-import { AuthLoadingScreen } from "@/components/auth/AuthLoadingScreen";
-import { Button, Field, FieldError, FieldHint, FieldLabel, Input, PhoneInput } from "@/components/ui";
+import { AuthFormSkeleton } from "@/components/skeletons";
+import { Button, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, Input, PhoneInput } from "@/components/ui";
 import {
   MOBILE_NUMBER_MAX_LENGTH,
   SIGNUP_NAME_MAX_LENGTH,
@@ -80,14 +80,14 @@ function CompleteProfileForm() {
       router.push(redirect);
       router.refresh();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to save your profile");
+      setFormError(getUserErrorMessage(err, "Failed to save your profile"));
     } finally {
       setSubmitting(false);
     }
   }
 
   if (checking) {
-    return <AuthLoadingScreen />;
+    return <AuthFormSkeleton fields={3} label="Loading profile…" />;
   }
 
   return (
@@ -161,7 +161,7 @@ function CompleteProfileForm() {
             )}
           </Field>
 
-          {formError && <FieldError>{formError}</FieldError>}
+          <ErrorBanner message={formError} onDismiss={() => setFormError("")} />
 
           <Button
             type="submit"
@@ -179,7 +179,7 @@ function CompleteProfileForm() {
 
 export default function CompleteProfilePage() {
   return (
-    <Suspense fallback={<AuthLoadingScreen />}>
+    <Suspense fallback={<AuthFormSkeleton fields={3} label="Loading profile…" />}>
       <CompleteProfileForm />
     </Suspense>
   );

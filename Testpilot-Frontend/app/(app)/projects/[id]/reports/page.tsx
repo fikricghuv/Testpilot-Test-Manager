@@ -41,7 +41,7 @@ import {
 } from "@/lib/projectAiEvalApi";
 import { computePassRate } from "@/lib/executionMetrics";
 import { useTopBarSlots } from "@/components/TopBarSlots";
-import { PageLoader } from "@/components/ui";
+import { ReportsPageSkeleton } from "@/components/skeletons";
 import { Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -478,7 +478,7 @@ export default function ReportsPage() {
       : getReportsExportUrl(projectId, exportView === "performance" ? "overview" : exportView, "xlsx", exportParams);
 
   if (!auth) {
-    return <PageLoader variant="content" />;
+    return <ReportsPageSkeleton />;
   }
 
   return (

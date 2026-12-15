@@ -19,11 +19,11 @@ import {
   FieldLabel,
   Input,
   Modal,
-  PageLoader,
   Select,
   StatusChip,
   Textarea,
 } from "@/components/ui";
+import { ProjectAiEvalSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import { isAttemptPassed, ProjectRunDetailModal } from "@/components/ai-eval/ProjectRunDetailModal";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -468,7 +468,7 @@ export default function ProjectAiEvalPage() {
   }
 
   if (loading) {
-    return <PageLoader label="Loading AI evaluation workspace…" />;
+    return <ProjectAiEvalSkeleton />;
   }
 
   return (

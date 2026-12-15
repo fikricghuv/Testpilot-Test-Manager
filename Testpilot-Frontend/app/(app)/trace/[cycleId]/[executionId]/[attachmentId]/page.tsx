@@ -14,6 +14,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { getExecutionTraceSummary, type ExecutionTraceSummary } from "@/lib/api";
+import { TraceInspectorSkeleton } from "@/components/skeletons";
 
 type RightTab = "call" | "errors" | "network" | "console";
 type SnapshotPhase = "after" | "before";
@@ -103,12 +104,7 @@ export default function TraceInspectorPage() {
   }, [filmstripOverrideUrl, selectedStep, summary]);
 
   if (loading) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-[var(--background)] text-sm text-[var(--muted)]">
-        <IconLoader2 size={18} className="mr-2 animate-spin" />
-        Loading RuangQA Trace Inspector...
-      </div>
-    );
+    return <TraceInspectorSkeleton />;
   }
 
   if (error || !summary) {

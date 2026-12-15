@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, Suspense, type ReactNode } from "react";
 import { integrationCallback, getIntegrationAuthUrl, type IntegrationProvider } from "@/lib/api";
 import { INTEGRATION_OAUTH_CHANNEL, type IntegrationOAuthMessage } from "@/lib/useIntegrationOAuthConnect";
+import { OAuthCallbackSkeleton } from "@/components/skeletons";
 
 const PROVIDER_LABELS: Record<IntegrationProvider, string> = { jira: "Jira", linear: "Linear", notion: "Notion" };
 
@@ -213,13 +214,7 @@ function CallbackHandler() {
 
 export default function IntegrationsCallbackPage() {
   return (
-    <Suspense
-      fallback={
-        <main className="min-h-screen flex items-center justify-center">
-          <p className="text-[var(--muted)]">Loading…</p>
-        </main>
-      }
-    >
+    <Suspense fallback={<OAuthCallbackSkeleton />}>
       <CallbackHandler />
     </Suspense>
   );

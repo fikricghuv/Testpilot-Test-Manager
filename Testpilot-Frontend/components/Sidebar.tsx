@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   IconHome,
   IconSparkles,
@@ -196,7 +196,27 @@ function SidebarContent() {
   const isInProject = Boolean(projectId);
   const projectPathPrefix = projectId ? `/projects/${projectId}` : "/projects";
 
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const isOnTestCasesRepo = Boolean(pathname?.match(/^\/projects\/[^/]+\/testcases\/?$/));
+  const [isCollapsed, setIsCollapsed] = useState(() => isOnTestCasesRepo);
+  const wasOnTestCasesRepoRef = useRef(isOnTestCasesRepo);
+  const prevCollapsedBeforeRepoRef = useRef<boolean | null>(null);
+
+  useEffect(() => {
+    const wasOnRepo = wasOnTestCasesRepoRef.current;
+    if (isOnTestCasesRepo && !wasOnRepo) {
+      prevCollapsedBeforeRepoRef.current = isCollapsed;
+      setIsCollapsed(true);
+    } else if (!isOnTestCasesRepo && wasOnRepo) {
+      if (prevCollapsedBeforeRepoRef.current !== null) {
+        setIsCollapsed(prevCollapsedBeforeRepoRef.current);
+        prevCollapsedBeforeRepoRef.current = null;
+      }
+    }
+    wasOnTestCasesRepoRef.current = isOnTestCasesRepo;
+    // Intentionally react only to entering/leaving the Test case repository route so the user
+    // can still manually expand or collapse the sidebar while on the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnTestCasesRepo]);
   const { workspace, currentUser, projects } = useAppData();
   const isPlatformAdmin = Boolean(currentUser?.isPlatformAdmin);
   const activeProject = projectId ? projects.find((p) => p.id === projectId) : undefined;
@@ -225,9 +245,8 @@ function SidebarContent() {
     return true;
   };
 
-  const showProjectNav = !isInSettings && isInProject && Boolean(projectId);
-  const showSettingsNav = isInSettings;
-  const showWorkspaceNav = !isInSettings && !isInProject;
+  const showProjectNav = isInProject && Boolean(projectId);
+  const showWorkspaceNav = !isInProject;
 
   return (
     <aside
@@ -280,15 +299,6 @@ function SidebarContent() {
           >
             <MenuIcon name="sidebarExpand" className="h-[18px] w-[18px] shrink-0" />
           </button>
-        )}
-
-        {/* Settings mode */}
-        {showSettingsNav && (
-          <div className="space-y-3">
-            <div className="space-y-0.5">
-              <BackToProjects collapsed={isCollapsed} />
-            </div>
-          </div>
         )}
 
         {/* Workspace top-level mode */}
@@ -379,15 +389,16 @@ function SidebarContent() {
        * it exists, so they were removed from this second location rather than kept in both places.
        */}
       <div className="space-y-1 border-t border-[var(--glass-border)] p-2.5">
-        {!isInSettings && !isInProject && (
+        {!isInProject && (
           <NavLink
             href="/settings"
             label="Workspace settings"
             icon="settings"
+            active={isInSettings}
             collapsed={isCollapsed}
           />
         )}
-        {!isInSettings && isInProject && (
+        {isInProject && (
           <NavLink
             href={`${projectPathPrefix}/settings`}
             label="Project settings"

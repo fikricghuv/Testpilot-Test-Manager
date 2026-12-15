@@ -23,9 +23,11 @@ import {
   Field,
   FieldLabel,
   Input,
-  PageLoader,
+  Select,
   Textarea,
 } from "@/components/ui";
+import { QaAssessmentSkeleton } from "@/components/skeletons";
+import { workspaceRoleLabel } from "@/lib/workspaceRoles";
 import { Breadcrumbs, PageHeader, StandardPageLayout } from "@/components/workflows";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -46,10 +48,30 @@ export default function QaAssessmentPage() {
   const { currentUser } = useAppData();
   const projectName = typeof project?.name === "string" ? project.name : "";
 
-  const qaMembers = useMemo(() => {
-    const filtered = projectMembers.filter((m) => m.role.toLowerCase().includes("qa"));
-    return filtered.length > 0 ? filtered : projectMembers;
+  const memberOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ value: string; label: string; roleLabel: string }> = [];
+    for (const m of projectMembers) {
+      const value = (m.name || m.email || "").trim();
+      if (!value || seen.has(value)) continue;
+      seen.add(value);
+      const rLabel = workspaceRoleLabel(m.role);
+      list.push({
+        value,
+        label: `${value} (${rLabel})`,
+        roleLabel: rLabel,
+      });
+    }
+    return list.sort((a, b) => a.value.localeCompare(b.value));
   }, [projectMembers]);
+
+  const withCurrentOption = (currentValue: string) => {
+    const trimmed = currentValue.trim();
+    if (!trimmed || memberOptions.some((o) => o.value === trimmed)) {
+      return memberOptions;
+    }
+    return [{ value: trimmed, label: trimmed, roleLabel: "" }, ...memberOptions];
+  };
 
   const [data, setData] = useState<QaAssessmentData>(() => createDefaultQaAssessment());
   const [loading, setLoading] = useState(true);
@@ -175,7 +197,7 @@ export default function QaAssessmentPage() {
   );
 
   if (loading) {
-    return <PageLoader label="Memuat form QA Assessment…" />;
+    return <QaAssessmentSkeleton />;
   }
 
   return (
@@ -255,45 +277,51 @@ export default function QaAssessmentPage() {
             {/* QA Lead / Reviewer */}
             <Field>
               <FieldLabel>QA Lead / Reviewer</FieldLabel>
-              <Input
+              <Select
                 value={data.qaLeadReviewer}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const nextName = e.target.value;
+                  const matched = memberOptions.find((o) => o.value === nextName);
                   setData((prev) => ({
                     ...prev,
-                    qaLeadReviewer: e.target.value,
-                    approverName: e.target.value,
-                  }))
-                }
-                placeholder="Nama QA Lead / Reviewer"
-                list="qa-assessment-lead-options"
-              />
-              <datalist id="qa-assessment-lead-options">
-                {projectMembers.map((m) => (
-                  <option key={m.userId} value={m.name} />
+                    qaLeadReviewer: nextName,
+                    approverName: nextName,
+                    ...(matched?.roleLabel ? { approverRole: matched.roleLabel } : {}),
+                  }));
+                }}
+              >
+                <option value="">Pilih QA Lead / Reviewer…</option>
+                {withCurrentOption(data.qaLeadReviewer).map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
                 ))}
-              </datalist>
+              </Select>
             </Field>
 
             {/* PIC QA yang Ditunjuk */}
             <Field>
               <FieldLabel>PIC QA yang Ditunjuk</FieldLabel>
-              <Input
+              <Select
                 value={data.picQa}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const nextName = e.target.value;
+                  const matched = memberOptions.find((o) => o.value === nextName);
                   setData((prev) => ({
                     ...prev,
-                    picQa: e.target.value,
-                    makerName: e.target.value,
-                  }))
-                }
-                placeholder="Nama Team Member QA yang ditunjuk"
-                list="qa-assessment-pic-options"
-              />
-              <datalist id="qa-assessment-pic-options">
-                {qaMembers.map((m) => (
-                  <option key={m.userId} value={m.name} />
+                    picQa: nextName,
+                    makerName: nextName,
+                    ...(matched?.roleLabel ? { makerRole: matched.roleLabel } : {}),
+                  }));
+                }}
+              >
+                <option value="">Pilih PIC QA…</option>
+                {withCurrentOption(data.picQa).map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
                 ))}
-              </datalist>
+              </Select>
             </Field>
 
             {/* Tanggal & Jam Assessment */}
@@ -462,30 +490,58 @@ export default function QaAssessmentPage() {
             <Field>
               <FieldLabel>Pembuat (Nama &amp; Jabatan di Dokumen)</FieldLabel>
               <div className="grid grid-cols-2 gap-2">
-                <Input
+                <Select
                   value={data.makerName}
-                  onChange={(e) => setData((prev) => ({ ...prev, makerName: e.target.value }))}
-                  placeholder="Team Member QA"
-                />
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    const matched = memberOptions.find((o) => o.value === nextName);
+                    setData((prev) => ({
+                      ...prev,
+                      makerName: nextName,
+                      ...(matched?.roleLabel ? { makerRole: matched.roleLabel } : {}),
+                    }));
+                  }}
+                >
+                  <option value="">Pilih Pembuat…</option>
+                  {withCurrentOption(data.makerName).map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
                 <Input
                   value={data.makerRole}
                   onChange={(e) => setData((prev) => ({ ...prev, makerRole: e.target.value }))}
-                  placeholder="QA Member"
+                  placeholder="Tester / Team Lead"
                 />
               </div>
             </Field>
             <Field>
               <FieldLabel>Mengetahui (Nama &amp; Jabatan di Dokumen)</FieldLabel>
               <div className="grid grid-cols-2 gap-2">
-                <Input
+                <Select
                   value={data.approverName}
-                  onChange={(e) => setData((prev) => ({ ...prev, approverName: e.target.value }))}
-                  placeholder="QA Leader"
-                />
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    const matched = memberOptions.find((o) => o.value === nextName);
+                    setData((prev) => ({
+                      ...prev,
+                      approverName: nextName,
+                      ...(matched?.roleLabel ? { approverRole: matched.roleLabel } : {}),
+                    }));
+                  }}
+                >
+                  <option value="">Pilih Mengetahui…</option>
+                  {withCurrentOption(data.approverName).map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </Select>
                 <Input
                   value={data.approverRole}
                   onChange={(e) => setData((prev) => ({ ...prev, approverRole: e.target.value }))}
-                  placeholder="QA Leader"
+                  placeholder="Team Lead / Department Head"
                 />
               </div>
             </Field>

@@ -14,14 +14,14 @@ import { MCP_SESSION_HEADER, RpcCode, type JsonRpcId } from "./mcp.types";
  *
  * Project-scoped form (kept for existing clients that pin a project in the URL):
  *   POST /api/projects/<projectId>/mcp
- *   Authorization: Bearer tsbo_...
+ *   Authorization: Bearer rqa_...
  *   { "jsonrpc": "2.0", "id": 1, "method": "tools/list" }
  * Here the URL's projectId is cross-checked against the token's own project inside McpService
  * (still required to match), so a token can never drive another project's data.
  *
  * Dynamic form (one shared URL for every user/project — nothing to edit per token):
  *   POST /api/mcp
- *   Authorization: Bearer tsbo_...
+ *   Authorization: Bearer rqa_...
  * The project is read straight off the token, so this is exactly the project-scoped form with
  * the URL's projectId always equal to the token's own — same guarantee, no URL to keep in sync.
  *

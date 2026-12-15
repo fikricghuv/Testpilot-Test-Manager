@@ -9,6 +9,7 @@ import {
   type ExecutionItem,
 } from "@/lib/api";
 import { BrandLogo } from "@/components/BrandLogo";
+import { SharedRunSkeleton } from "@/components/skeletons";
 import { formatDate } from "@/lib/date";
 
 /* ───── Donut chart (pure SVG) ───── */
@@ -176,14 +177,7 @@ export default function PublicSharedRunPage() {
   );
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--background)]">
-        <div className="text-center">
-          <div className="w-8 h-8 border-2 border-[var(--brand-primary)] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-[var(--muted)] text-sm">Loading shared test run…</p>
-        </div>
-      </div>
-    );
+    return <SharedRunSkeleton />;
   }
 
   if (error || !run) {

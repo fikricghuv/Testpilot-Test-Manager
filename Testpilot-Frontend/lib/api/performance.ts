@@ -1,4 +1,4 @@
-import { API_BASE, api } from "./client";
+import { API_BASE, api, fetchWithNetworkErrorMessage, formatApiError, type ApiErrorBody } from "./client";
 
 // ---------- Performance Tests (Grafana k6) ----------
 
@@ -317,12 +317,13 @@ export async function downloadPerformanceRunPdf(
   runId: string,
   fileName = "performance-report.pdf"
 ): Promise<void> {
-  const res = await fetch(
+  const res = await fetchWithNetworkErrorMessage(
     `${API_BASE}/api/projects/${projectId}/performance-tests/${testId}/runs/${runId}/report`,
     { credentials: "include" }
   );
   if (!res.ok) {
-    throw new Error(`Failed to generate PDF report (${res.status})`);
+    const err = (await res.json().catch(() => ({}))) as ApiErrorBody;
+    throw new Error(formatApiError(res.status, err));
   }
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);

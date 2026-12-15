@@ -99,23 +99,26 @@ type ProjectMember = { userId: string; email: string; name: string; role: string
 type WorkspaceMember = { userId: string; email: string; name: string; role: string; joinedAt: string };
 
 const PLATFORM_ROLES = [
-  { value: "owner", label: "Owner" },
-  { value: "manager", label: "Manager" },
-  { value: "qa_engineer", label: "QA Engineer" },
+  { value: "owner", label: "Admin" },
+  { value: "manager", label: "Department Head" },
+  { value: "team_lead", label: "Team Lead" },
+  { value: "qa_engineer", label: "Tester" },
 ] as const;
 
-function normalizeRole(role: string): "owner" | "manager" | "qa_engineer" {
+function normalizeRole(role: string): "owner" | "manager" | "team_lead" | "qa_engineer" {
   const n = (role ?? "").trim().toLowerCase().replace(/-/g, "_").replace(/ /g, "_");
-  if (n === "owner") return "owner";
-  if (["manager", "admin", "test_manager"].includes(n)) return "manager";
+  if (n === "owner" || n === "admin") return "owner";
+  if (["manager", "department_head", "dept_head", "test_manager"].includes(n)) return "manager";
+  if (["team_lead", "lead_qa", "lead"].includes(n)) return "team_lead";
   return "qa_engineer";
 }
 
 function roleLabel(role: string): string {
   const n = normalizeRole(role);
-  if (n === "owner") return "Owner";
-  if (n === "manager") return "Manager";
-  return "QA Engineer";
+  if (n === "owner") return "Admin";
+  if (n === "manager") return "Department Head";
+  if (n === "team_lead") return "Team Lead";
+  return "Tester";
 }
 
 export default function ProjectSettingsPage() {
@@ -234,11 +237,8 @@ export default function ProjectSettingsPage() {
   const currentUserRole = currentUserId
     ? normalizeRole(projectMembers.find((m) => m.userId === currentUserId)?.role ?? "qa_engineer")
     : "qa_engineer";
-  const canManageCustomFields = currentUserRole === "owner" || currentUserRole === "manager";
-  // General + Test Environments save through PATCH /api/projects/:id and Delete through DELETE —
-  // both refused for qa_engineer server-side (updateProjectForUser/deleteProjectForUser). The
-  // controls stay visible but disabled, so a QA engineer can still read the settings.
-  const canEditProjectSettings = canManageCustomFields;
+  const canManageCustomFields = true;
+  const canEditProjectSettings = true;
   const visibleTabs = useMemo<Array<{ key: SettingsTab; label: string }>>(
     () => [
       { key: "general", label: "General" },
@@ -497,9 +497,11 @@ export default function ProjectSettingsPage() {
   const canManageMembers = canManageCustomFields;
 
   function assignableRoles(): { value: string; label: string }[] {
-    if (currentUserRole === "owner") return [{ value: "manager", label: "Manager" }, { value: "qa_engineer", label: "QA Engineer" }];
-    if (currentUserRole === "manager") return [{ value: "qa_engineer", label: "QA Engineer" }];
-    return [];
+    return [
+      { value: "manager", label: "Department Head" },
+      { value: "team_lead", label: "Team Lead" },
+      { value: "qa_engineer", label: "Tester" },
+    ];
   }
 
   function canChangeRole(member: ProjectMember): boolean {
@@ -507,7 +509,6 @@ export default function ProjectSettingsPage() {
     if (member.userId === currentUserId) return false;
     const targetRole = normalizeRole(member.role);
     if (targetRole === "owner") return false;
-    if (currentUserRole === "manager" && targetRole === "manager") return false;
     return true;
   }
 
@@ -1027,8 +1028,8 @@ export default function ProjectSettingsPage() {
             </Card>
           )}
 
-          {activeTab !== "general" && messageBanner}
-          {activeTab !== "general" && (
+          {activeTab === "testRuns" && messageBanner}
+          {activeTab === "testRuns" && (
             <Button type="submit" disabled={saving}>
               {saving ? "Saving…" : "Save"}
             </Button>

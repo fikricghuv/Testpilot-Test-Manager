@@ -11,7 +11,7 @@ import {
   type ReviewRecommendation,
   type Step,
 } from "@/lib/reviewBoard";
-import { Button, Field, FieldLabel, Input, Modal, PageLoader, Textarea } from "@/components/ui";
+import { Button, Field, FieldLabel, Input, Modal, Skeleton, Textarea } from "@/components/ui";
 
 type Draft = { title: string; description: string; preconditions: string; postconditions: string; testData: string; steps: Step[] };
 type Loaded = { targetId: string; original: Record<string, unknown>; draft: Draft };
@@ -155,7 +155,13 @@ function EditBody({
       </fieldset>
 
       {error && <p className="rounded-lg border border-[var(--error)]/40 bg-[var(--error-soft)] px-3 py-2 text-sm text-[var(--error-foreground)]">{error}</p>}
-      {!draft && !error && <PageLoader variant="inline" label="Loading test case…" />}
+      {!draft && !error && (
+        <div className="space-y-3 py-2">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      )}
 
       {draft && !confirming && (
         <div className="space-y-3">

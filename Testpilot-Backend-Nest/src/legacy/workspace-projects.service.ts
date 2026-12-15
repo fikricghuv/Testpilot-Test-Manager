@@ -209,8 +209,6 @@ export class WorkspaceProjectsService {
   async workspaceProjectAccess(userId: string | null | undefined) {
     const uid = this.requireUser(userId);
     const workspace = await this.workspace(uid);
-    if (this.normalizeRole(workspace.role) === "qa_engineer")
-      throw new ForbiddenException({ error: "Only workspace owners and managers can view project access" });
 
     const projects = await this.listProjects(uid);
     const members = await this.workspaceMembers(uid);
@@ -249,8 +247,8 @@ export class WorkspaceProjectsService {
     // engineers, and nobody grants owner. changeWorkspaceMemberRole already refuses promotion to
     // owner — a gate only one of the two endpoints enforces is decoration.
     const callerRole = this.normalizeRole(workspace.role);
-    if (callerRole === "qa_engineer")
-      throw new ForbiddenException({ error: "QA Engineers cannot add team members" });
+    if (callerRole === "qa_engineer" || callerRole === "team_lead")
+      throw new ForbiddenException({ error: "Only Admins and Department Heads can add team members" });
 
     const email = String(body.email || "").trim().toLowerCase();
     const target = String(body.userId || "").trim();
@@ -261,8 +259,8 @@ export class WorkspaceProjectsService {
     const role = this.parseRole(roleRaw);
     if (!role) throw new BadRequestException({ error: `"${String(roleRaw)}" is not a role in this workspace` });
     if (role === "owner") throw new ForbiddenException({ error: "The owner role cannot be granted" });
-    if (callerRole === "manager" && role !== "qa_engineer")
-      throw new ForbiddenException({ error: "Managers can only add QA Engineers" });
+    if (callerRole === "manager" && role === "manager")
+      throw new ForbiddenException({ error: "Department Heads can only add Team Leads and Testers" });
 
     const targetUserId = target || (await this.legacy.upsertUser(email));
     if (target) {
@@ -348,26 +346,19 @@ export class WorkspaceProjectsService {
     return inv;
   }
 
-  normalizeRole(role: string): "owner" | "manager" | "qa_engineer" {
+  normalizeRole(role: string): "owner" | "manager" | "team_lead" | "qa_engineer" {
     const n = (role ?? "").trim().toLowerCase().replace(/-/g, "_").replace(/ /g, "_");
-    if (n === "owner") return "owner";
-    if (n === "manager" || n === "admin" || n === "test_manager") return "manager";
+    if (n === "owner" || n === "admin") return "owner";
+    if (n === "manager" || n === "department_head" || n === "dept_head" || n === "test_manager") return "manager";
+    if (n === "team_lead" || n === "lead_qa" || n === "lead") return "team_lead";
     return "qa_engineer";
   }
 
-  /**
-   * The canonical role for a string supplied by a *caller*, or null when it isn't a role we have.
-   *
-   * normalizeRole() collapses anything unrecognised to qa_engineer. That is the right reading for a
-   * role already stored in the database, but the wrong one for input: a typo'd role in a promotion
-   * request would silently DEMOTE the member instead of failing, and an unknown role written
-   * verbatim to organization_members reads back as qa_engineer on every later check. Anything that
-   * takes a role from a request body parses it here and refuses null.
-   */
-  parseRole(role: unknown): "owner" | "manager" | "qa_engineer" | null {
+  parseRole(role: unknown): "owner" | "manager" | "team_lead" | "qa_engineer" | null {
     const n = String(role ?? "").trim().toLowerCase().replace(/[-\s]+/g, "_");
-    if (n === "owner") return "owner";
-    if (n === "manager" || n === "admin" || n === "test_manager") return "manager";
+    if (n === "owner" || n === "admin") return "owner";
+    if (n === "manager" || n === "department_head" || n === "dept_head" || n === "test_manager") return "manager";
+    if (n === "team_lead" || n === "lead_qa" || n === "lead") return "team_lead";
     if (n === "qa_engineer" || n === "qa" || n === "tester" || n === "member") return "qa_engineer";
     return null;
   }
@@ -388,11 +379,13 @@ export class WorkspaceProjectsService {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       throw new BadRequestException({ error: "invalid email address" });
 
-    // Permission checks
-    if (callerRole === "qa_engineer") throw new ForbiddenException({ error: "QA Engineers cannot invite members" });
+    // Permission checks: Admin (owner) can invite Department Head, Team Lead, Tester;
+    // Department Head (manager) can invite Team Lead and Tester; Team Lead & Tester cannot invite.
+    if (callerRole === "qa_engineer" || callerRole === "team_lead")
+      throw new ForbiddenException({ error: "Only Admins and Department Heads can invite members" });
     if (role === "owner") throw new ForbiddenException({ error: "Cannot invite owners directly" });
-    if (callerRole === "manager" && role !== "qa_engineer")
-      throw new ForbiddenException({ error: "Managers can only invite QA Engineers" });
+    if (callerRole === "manager" && role === "manager")
+      throw new ForbiddenException({ error: "Department Heads can only invite Team Leads and Testers" });
 
     // Already a member?
     const existing = await this.db.query(
@@ -981,7 +974,7 @@ export class WorkspaceProjectsService {
 
   async createAiKey(userId: string | null | undefined, body: Body) {
     const workspace = await this.workspace(userId);
-    if (this.normalizeRole(workspace.role) !== "owner") throw new ForbiddenException({ error: "Only the workspace owner can manage AI keys" });
+    if (this.normalizeRole(workspace.role) === "qa_engineer") throw new ForbiddenException({ error: "Testers cannot manage AI keys" });
     WorkspaceProjectsService.assertAiKeyFields(body);
     const name = String(body.name || "").trim();
     const apiKey = String(body.apiKey || "").trim();
@@ -1032,7 +1025,7 @@ export class WorkspaceProjectsService {
 
   async deleteAiKey(userId: string | null | undefined, keyId: string) {
     const workspace = await this.workspace(userId);
-    if (this.normalizeRole(workspace.role) !== "owner") throw new ForbiddenException({ error: "Only the workspace owner can manage AI keys" });
+    if (this.normalizeRole(workspace.role) === "qa_engineer") throw new ForbiddenException({ error: "Testers cannot manage AI keys" });
     await this.db.query("DELETE FROM workspace_ai_keys WHERE id = $1 AND organization_id = $2", [keyId, workspace.id]);
     return { ok: true };
   }
@@ -1060,8 +1053,8 @@ export class WorkspaceProjectsService {
   // blocking the settings form.
   async listProviderModels(userId: string | null | undefined, body: Body) {
     const workspace = await this.workspace(userId);
-    if (this.normalizeRole(workspace.role) !== "owner") {
-      throw new ForbiddenException({ error: "Only the workspace owner can manage AI keys" });
+    if (this.normalizeRole(workspace.role) === "qa_engineer") {
+      throw new ForbiddenException({ error: "Testers cannot manage AI keys" });
     }
     WorkspaceProjectsService.assertAiKeyFields(body);
     const provider = String(body.provider || "").trim().toLowerCase();
@@ -1190,7 +1183,7 @@ export class WorkspaceProjectsService {
     // A malformed id must read as "no such project in this workspace", not as a failed uuid cast.
     if (!isUuid(projectId)) throw new NotFoundException({ error: "Project not found" });
     const workspace = await this.workspace(userId);
-    if (this.normalizeRole(workspace.role) !== "owner") throw new ForbiddenException({ error: "Only the workspace owner can manage AI keys" });
+    if (this.normalizeRole(workspace.role) === "qa_engineer") throw new ForbiddenException({ error: "Testers cannot manage AI keys" });
     const project = await this.db.query("SELECT id FROM projects WHERE id = $1 AND organization_id = $2", [projectId, workspace.id]);
     if (!project.rows[0]) throw new NotFoundException({ error: "Project not found" });
     const keyId = body.workspaceAiKeyId || null;
@@ -1452,11 +1445,6 @@ export class WorkspaceProjectsService {
     validateProjectKey(body.key != null ? String(body.key) : undefined);
     const icon = validateProjectIcon(body.icon);
     const workspace = await this.workspace(uid);
-    // Creating a project is an administrative act, not part of authoring or executing tests. The
-    // projects list hides the button from a QA Engineer, but that is presentation — the rule has to
-    // hold for anyone posting to this route directly.
-    if (this.normalizeRole(workspace.role) === "qa_engineer")
-      throw new ForbiddenException({ error: "Only the workspace owner, admin, or manager can create projects" });
     await this.planLimits.assertCanCreateProject(workspace.id);
     const res = await this.insertProjectWithUniqueKey(workspace.id, uid, name, body, icon);
     await this.legacy.logProjectActivity(res.id, uid, "project_created", "project", res.id, res.name, {});
@@ -1744,9 +1732,7 @@ export class WorkspaceProjectsService {
   // action — project members, knowledge-base writes, renaming the workspace — is owner-or-manager,
   // and renaming a project is not part of authoring or executing tests.
   async updateProjectForUser(userId: string | null | undefined, id: string, body: Body) {
-    const project = await this.requireProjectAccess(userId, id);
-    if (this.normalizeRole(project.caller_role) === "qa_engineer")
-      throw new ForbiddenException({ error: "QA Engineers cannot change project settings" });
+    await this.requireProjectAccess(userId, id);
     await this.updateProject(id, body, this.requireUser(userId));
   }
 
@@ -1759,9 +1745,6 @@ export class WorkspaceProjectsService {
   async deleteProjectForUser(userId: string | null | undefined, id: string) {
     const uid = this.requireUser(userId);
     const project = await this.requireProjectAccess(uid, id);
-    // The more damaging half of the same gate: archiving takes every child record with it.
-    if (this.normalizeRole(project.caller_role) === "qa_engineer")
-      throw new ForbiddenException({ error: "QA Engineers cannot archive a project" });
     await this.deleteProject(id);
     await this.legacy.logProjectActivity(id, uid, "project_deleted", "project", id, project.name, {});
   }
@@ -1781,8 +1764,6 @@ export class WorkspaceProjectsService {
   async addProjectMember(userId: string | null | undefined, projectId: string, body: Body) {
     const uid = this.requireUser(userId);
     const project = await this.requireProjectAccess(uid, projectId);
-    const callerRole = this.normalizeRole(project.caller_role);
-    if (callerRole === "qa_engineer") throw new ForbiddenException({ error: "QA Engineers cannot manage project members" });
 
     const targetUserId = String(body.userId || "");
     if (!targetUserId) throw new BadRequestException({ error: "userId is required" });
@@ -1790,8 +1771,6 @@ export class WorkspaceProjectsService {
     const requestedRole = this.parseRole(body.role === undefined || body.role === null || body.role === "" ? "qa_engineer" : body.role);
     if (!requestedRole) throw new BadRequestException({ error: `"${String(body.role)}" is not a project role` });
     if (requestedRole === "owner") throw new ForbiddenException({ error: "Cannot assign the owner role" });
-    if (callerRole === "manager" && requestedRole !== "qa_engineer")
-      throw new ForbiddenException({ error: "Managers can only assign the QA Engineer role" });
 
     // Scoped to the project's workspace on purpose. Resolving the target from `users` alone let any
     // account in the system be dropped into a project by id, which made workspace membership — and
@@ -1808,8 +1787,6 @@ export class WorkspaceProjectsService {
     const existingRole = target.rows[0].role ? this.normalizeRole(target.rows[0].role) : null;
     if (existingRole === "owner") throw new ForbiddenException({ error: "The project owner's role cannot be changed" });
     if (existingRole && targetUserId === uid) throw new BadRequestException({ error: "You cannot change your own role" });
-    if (existingRole && callerRole === "manager" && existingRole === "manager")
-      throw new ForbiddenException({ error: "Managers cannot change another manager's role" });
 
     await this.db.query(
       "INSERT INTO project_members (project_id, user_id, role) VALUES ($1, $2, $3) ON CONFLICT (project_id, user_id) DO UPDATE SET role = EXCLUDED.role",
@@ -1848,8 +1825,6 @@ export class WorkspaceProjectsService {
   async removeProjectMember(userId: string | null | undefined, projectId: string, targetUserId: string) {
     const uid = this.requireUser(userId);
     const project = await this.requireProjectAccess(uid, projectId);
-    const callerRole = this.normalizeRole(project.caller_role);
-    if (callerRole === "qa_engineer") throw new ForbiddenException({ error: "QA Engineers cannot manage project members" });
     if (targetUserId === uid) throw new BadRequestException({ error: "You cannot remove yourself from the project" });
     if (!isUuid(targetUserId)) throw new BadRequestException({ error: "userId is not a valid user id" });
 

@@ -13,7 +13,8 @@ import {
   type BugItem,
 } from "@/lib/api";
 import { IconBug } from "@tabler/icons-react";
-import { Button, StatusChip, Input, PageLoader, Textarea, Select, ConfirmModal } from "@/components/ui";
+import { Button, StatusChip, Input, Textarea, Select, ConfirmModal } from "@/components/ui";
+import { CycleExecuteSkeleton } from "@/components/skeletons";
 import ExecutionEvidencePanel from "@/components/ExecutionEvidencePanel";
 import { AutomationResultMeta } from "@/components/AutomationResultMeta";
 import { ExecutionAutomationActions } from "@/components/testruns/ExecutionAutomationActions";
@@ -257,7 +258,7 @@ export default function ExecutionDetailPage() {
   }
 
   if (!execution) {
-    return <PageLoader variant="screen" />;
+    return <CycleExecuteSkeleton />;
   }
 
   const steps = normalizeSteps(execution.steps);

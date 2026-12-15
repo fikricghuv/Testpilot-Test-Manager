@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   getTemplateUrl,
+  getUserErrorMessage,
   importTestCases,
   listCustomFieldDefinitions,
   type ImportResult,
@@ -455,7 +456,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
       setCustomFieldMapping(autoMapCustomFields(result.headers));
       setStep("mapping");
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Failed to parse file");
+      setUploadError(getUserErrorMessage(err, "Failed to parse file"));
     } finally {
       setUploading(false);
     }
@@ -570,7 +571,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
       setStep("result");
       onImported(res);
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : "Import failed");
+      setImportError(getUserErrorMessage(err, "Import failed"));
     } finally {
       setImporting(false);
     }

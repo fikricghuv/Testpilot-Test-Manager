@@ -5,11 +5,11 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { IconArrowLeft } from "@tabler/icons-react";
-import { requestOtp, startSignup, verifySignup } from "@/lib/api";
+import { getUserErrorMessage, requestOtp, startSignup, verifySignup } from "@/lib/api";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { AuthModeToggle, type AuthMode } from "@/components/auth/AuthModeToggle";
 import { OtpBoxInput } from "@/components/auth/OtpBoxInput";
-import { Button, Field, FieldError, FieldHint, FieldLabel, Input, PasswordInput, PhoneInput } from "@/components/ui";
+import { Button, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, Input, PasswordInput, PhoneInput } from "@/components/ui";
 import {
   EMAIL_MAX_LENGTH,
   MOBILE_NUMBER_MAX_LENGTH,
@@ -109,7 +109,7 @@ export default function SignupPage() {
       setNow(t);
       setCooldownEndsAt(t + RESEND_COOLDOWN_MS);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to resend code");
+      setError(getUserErrorMessage(err, "Failed to resend code"));
     } finally {
       setResending(false);
     }
@@ -145,7 +145,7 @@ export default function SignupPage() {
       await startSignup(signupPayload());
       setStep("code");
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to start signup");
+      setFormError(getUserErrorMessage(err, "Failed to start signup"));
     } finally {
       setSubmitting(false);
     }
@@ -165,7 +165,7 @@ export default function SignupPage() {
       router.push("/onboarding");
       router.refresh();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "";
+      const message = getUserErrorMessage(err, "");
       setError(!message || message === "invalid_or_expired_otp" ? INVALID_CODE_MESSAGE : message);
     } finally {
       setSubmitting(false);
@@ -188,7 +188,7 @@ export default function SignupPage() {
       const qp = new URLSearchParams({ email: emailToUse, redirect: "/onboarding" });
       router.push(`/verify-otp?${qp.toString()}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to send code");
+      setError(getUserErrorMessage(err, "Failed to send code"));
     } finally {
       setSubmitting(false);
     }
@@ -325,7 +325,7 @@ export default function SignupPage() {
               {passwordError && <FieldError>{passwordError}</FieldError>}
               <FieldHint>{PASSWORD_RULES_HINT}</FieldHint>
             </Field>
-            {formError && <FieldError>{formError}</FieldError>}
+            <ErrorBanner message={formError} onDismiss={() => setFormError("")} />
             <Button type="submit" disabled={submitting} fullWidth style={gradientCta}>
               {submitting ? "Sending code..." : "Create account"}
             </Button>
@@ -338,7 +338,7 @@ export default function SignupPage() {
         {mode === "password" && step === "code" && (
           <form onSubmit={handlePasswordCodeSubmit} className="space-y-5">
             <OtpBoxInput value={code} onChange={setCode} disabled={submitting} autoFocus />
-            {error && <FieldError>{error}</FieldError>}
+            <ErrorBanner message={error} onDismiss={() => setError("")} />
             <Button type="submit" disabled={submitting} fullWidth style={gradientCta}>
               {submitting ? "Verifying..." : "Verify and create account"}
             </Button>
@@ -383,7 +383,7 @@ export default function SignupPage() {
               <FieldHint>We will send a one-time code to your email. No password needed.</FieldHint>
               {emailError && <FieldError>{emailError}</FieldError>}
             </Field>
-            {error && <FieldError>{error}</FieldError>}
+            <ErrorBanner message={error} onDismiss={() => setError("")} />
             <Button type="submit" disabled={submitting} fullWidth style={gradientCta}>
               {submitting ? "Sending..." : "Send login code"}
             </Button>

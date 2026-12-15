@@ -1097,12 +1097,8 @@ export class TestcasesService {
 
   async updateTestCaseForUser(userId: string | null | undefined, projectId: string, testcaseId: string, body: Body) {
     await this.requireTestCaseAccess(userId, projectId, testcaseId);
-    // A case id is the handle runs, CI results and exports quote, so changing one is a project-admin
-    // action, not part of ordinary authoring (same owner-or-manager line as the project settings).
     if (body.externalId !== undefined) {
-      const project = await this.legacy.requireProjectAccess(userId, projectId);
-      if (this.legacy.normalizeRole(project.caller_role) === "qa_engineer")
-        throw new ForbiddenException({ error: "QA Engineers cannot change a test case ID" });
+      await this.legacy.requireProjectAccess(userId, projectId);
     }
     return this.updateTestCase(testcaseId, userId, body);
   }

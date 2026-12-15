@@ -34,10 +34,10 @@ import {
   FieldLabel,
   Input,
   Modal,
-  PageLoader,
   Select,
   Textarea,
 } from "@/components/ui";
+import { DocumentChecklistSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, PageHeader, StandardPageLayout } from "@/components/workflows";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -546,7 +546,7 @@ export default function DocumentChecklistPage() {
   const isDeployReady = mandatoryItems.length > 0 && mandatoryReady.length === mandatoryItems.length;
 
   if (loading) {
-    return <PageLoader variant="content" label="Loading document checklist…" />;
+    return <DocumentChecklistSkeleton />;
   }
 
   return (

@@ -57,7 +57,7 @@ export class AutomationController {
       // (the service's requireUser answers that).
       if (!req.userId) {
         throw new UnauthorizedException({
-          error: "Automation requires a project API token (Authorization: Bearer tsbo_...) or a signed-in session"
+          error: "Automation requires a project API token (Authorization: Bearer rqa_...) or a signed-in session"
         });
       }
       return;

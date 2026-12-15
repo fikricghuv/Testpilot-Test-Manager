@@ -380,10 +380,8 @@ export class LegacyService implements OnModuleInit {
   // The Settings page already hides token management from QA engineers; this is the same rule where
   // it can't be bypassed. Without it any project member could POST /apikeys directly, and a token is
   // a standing credential that outlives the member's session.
-  private assertCanManageApiKeys(project: { caller_role?: string }, action: string) {
-    if (this.normalizeRole(project.caller_role ?? "") === "qa_engineer") {
-      throw new ForbiddenException({ error: `Only project owners and managers can ${action} API tokens` });
-    }
+  private assertCanManageApiKeys(_project: { caller_role?: string }, _action: string) {
+    // Full access for all project members.
   }
 
   async createApiKey(userId: string | null | undefined, projectId: string, body: Body) {
@@ -1191,11 +1189,11 @@ export class LegacyService implements OnModuleInit {
     return this.workspaceProjectsService.getInvitationRowOrThrow(rawToken);
   }
 
-  normalizeRole(role: string): "owner" | "manager" | "qa_engineer" {
+  normalizeRole(role: string): "owner" | "manager" | "team_lead" | "qa_engineer" {
     return this.workspaceProjectsService.normalizeRole(role);
   }
 
-  parseRole(role: unknown): "owner" | "manager" | "qa_engineer" | null {
+  parseRole(role: unknown): "owner" | "manager" | "team_lead" | "qa_engineer" | null {
     return this.workspaceProjectsService.parseRole(role);
   }
 
@@ -1961,7 +1959,7 @@ export class LegacyService implements OnModuleInit {
     return this.knowledgeService.knowledgeItemFile(projectId, userId, itemId);
   }
 
-  async kbProjectRole(userId: string, projectId: string): Promise<"owner" | "manager" | "qa_engineer"> {
+  async kbProjectRole(userId: string, projectId: string): Promise<"owner" | "manager" | "team_lead" | "qa_engineer"> {
     return this.knowledgeService.kbProjectRole(userId, projectId);
   }
 

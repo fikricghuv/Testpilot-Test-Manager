@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createFirstAdmin, getSetupStatus } from "@/lib/api";
+import { createFirstAdmin, getSetupStatus, getUserErrorMessage } from "@/lib/api";
 import { BrandLogo } from "@/components/BrandLogo";
-import { Button, Field, FieldError, FieldHint, FieldLabel, Input } from "@/components/ui";
+import { WizardSkeleton } from "@/components/skeletons";
+import { Button, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, Input } from "@/components/ui";
 import { PASSWORD_MAX_LENGTH, PASSWORD_RULES_HINT, validatePasswordValue } from "@/lib/validation";
 
 type Step = "admin" | "organization" | "data";
@@ -89,18 +90,14 @@ export default function SetupPage() {
       router.push("/projects");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Setup failed.");
+      setError(getUserErrorMessage(err, "Setup failed."));
     } finally {
       setLoading(false);
     }
   }
 
   if (checking) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--background)]">
-        <p className="text-[var(--muted)]">Checking setup...</p>
-      </div>
-    );
+    return <WizardSkeleton steps={3} label="Checking setup…" />;
   }
 
   return (
@@ -210,7 +207,7 @@ export default function SetupPage() {
                 autoFocus
               />
             </Field>
-            {error && <FieldError>{error}</FieldError>}
+            <ErrorBanner message={error} onDismiss={() => setError("")} />
             <div className="flex gap-2">
               <Button type="button" variant="secondary" className="flex-1" onClick={() => setStep("admin")}>
                 Back
@@ -246,7 +243,7 @@ export default function SetupPage() {
                 <span className="mt-1 block text-sm text-[var(--muted)]">Go to the project listing with a clean workspace.</span>
               </button>
             </div>
-            {error && <FieldError>{error}</FieldError>}
+            <ErrorBanner message={error} onDismiss={() => setError("")} />
             <div className="flex gap-2">
               <Button type="button" variant="secondary" className="flex-1" onClick={() => setStep("organization")} disabled={loading}>
                 Back

@@ -24,7 +24,8 @@ import {
   type RequirementsSummary,
   type TicketSourceStats,
 } from "@/lib/api";
-import { Button, Input, PageLoader, Select, StatusChip } from "@/components/ui";
+import { Button, Input, Select, StatusChip } from "@/components/ui";
+import { RequirementsPageSkeleton } from "@/components/skeletons";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { SyncStatusPanel, useSyncRun } from "@/components/integrations/SyncStatusPanel";
 import { normalizeTaskStatus, taskStatusLabel, taskStatusTone } from "@/components/agents/TaskQuickViewPanel";
@@ -681,7 +682,7 @@ export default function RequirementsPage() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   if (loading) {
-    return <PageLoader variant="content" />;
+    return <RequirementsPageSkeleton />;
   }
 
   return (

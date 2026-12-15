@@ -28,10 +28,10 @@ import {
   Field,
   FieldLabel,
   Input,
-  PageLoader,
   Select,
   Textarea,
 } from "@/components/ui";
+import { ReleaseReadinessSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, PageHeader, StandardPageLayout } from "@/components/workflows";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import {
@@ -227,7 +227,7 @@ export default function ReleaseReadinessPage() {
   };
 
   if (loading) {
-    return <PageLoader variant="content" label="Loading release readiness…" />;
+    return <ReleaseReadinessSkeleton />;
   }
 
   return (

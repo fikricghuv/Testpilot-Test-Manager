@@ -1,4 +1,4 @@
-import { API_BASE, api, dedupeInFlight } from "./client";
+import { API_BASE, api, dedupeInFlight, fetchWithNetworkErrorMessage, formatApiError, type ApiErrorBody } from "./client";
 import type { ZyraSourceRef } from "./zyra";
 
 export const UNASSIGNED_SUITE_ID = "none";
@@ -135,12 +135,12 @@ export async function listTestCases(
   // overlap-collapse — the single-request-heaviest read in the app (suite clicks, filter/page
   // changes, and selectAllMatchingCases' own loop) and the one bypass worth retrofitting.
   return dedupeInFlight(`GET:${path}`, async () => {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:7000"}${path}`, { credentials: "include" });
-    const list = await res.json();
+    const res = await fetchWithNetworkErrorMessage(`${API_BASE}${path}`, { credentials: "include" });
     if (!res.ok) {
-      const err = (list as { error?: string }).error || res.statusText;
-      throw new Error(err || String(res.status));
+      const err = (await res.json().catch(() => ({}))) as ApiErrorBody;
+      throw new Error(formatApiError(res.status, err));
     }
+    const list = await res.json();
     const normalizedList = Array.isArray(list) ? list : [];
     const totalHeader = res.headers.get("X-Total-Count");
     let total = totalHeader != null ? parseInt(totalHeader, 10) : normalizedList.length;

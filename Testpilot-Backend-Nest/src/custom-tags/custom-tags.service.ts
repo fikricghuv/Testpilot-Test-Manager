@@ -39,12 +39,7 @@ export class CustomTagsService {
   ) {}
 
   private async requireManageAccess(userId: string | null | undefined, projectId: string) {
-    const project = await this.legacy.requireProjectAccess(userId, projectId);
-    const callerRole = this.legacy.normalizeRole(project.caller_role);
-    if (callerRole === "qa_engineer") {
-      throw new ForbiddenException({ error: "QA Engineers cannot manage custom tags" });
-    }
-    return project;
+    return this.legacy.requireProjectAccess(userId, projectId);
   }
 
   async listTags(userId: string | null | undefined, projectId: string): Promise<CustomTagDto[]> {

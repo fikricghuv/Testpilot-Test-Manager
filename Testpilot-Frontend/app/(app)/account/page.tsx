@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IconPencil, IconTrash, IconUpload } from "@tabler/icons-react";
-import { changePassword, updateProfile } from "@/lib/api";
-import { Button, Card, Field, FieldError, FieldHint, FieldLabel, Input, Modal, PageLoader, PasswordInput, PhoneInput } from "@/components/ui";
+import { changePassword, getUserErrorMessage, updateProfile } from "@/lib/api";
+import { Button, Card, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, Input, Modal, PasswordInput, PhoneInput } from "@/components/ui";
+import { AccountPageSkeleton } from "@/components/skeletons";
 import {
   MOBILE_NUMBER_MAX_LENGTH,
   normalizeMobileNumber,
@@ -154,7 +155,7 @@ export default function AccountPage() {
       // to this page after navigating away would read the stale value straight back out of context.
       refetchCurrentUser();
     } catch (err) {
-      setProfileError(err instanceof Error ? err.message : "Failed to save profile");
+      setProfileError(getUserErrorMessage(err, "Failed to save profile"));
     } finally {
       setProfileSaving(false);
     }
@@ -249,7 +250,7 @@ export default function AccountPage() {
       setSignatureSuccess(nextSig ? "Tanda tangan berhasil disimpan." : "Tanda tangan dihapus.");
       refetchCurrentUser();
     } catch (err) {
-      setSignatureError(err instanceof Error ? err.message : "Gagal menyimpan tanda tangan.");
+      setSignatureError(getUserErrorMessage(err, "Gagal menyimpan tanda tangan."));
     } finally {
       setSignatureSaving(false);
     }
@@ -267,7 +268,7 @@ export default function AccountPage() {
       setSignatureSuccess("Tanda tangan berhasil dihapus.");
       refetchCurrentUser();
     } catch (err) {
-      setSignatureError(err instanceof Error ? err.message : "Gagal menghapus tanda tangan.");
+      setSignatureError(getUserErrorMessage(err, "Gagal menghapus tanda tangan."));
     } finally {
       setSignatureSaving(false);
     }
@@ -356,14 +357,14 @@ export default function AccountPage() {
       // rather than leaving the form sitting on a session that no longer exists server-side.
       router.push("/login?passwordChanged=1");
     } catch (err) {
-      applyServerError(err instanceof Error ? err.message : "Failed to change password");
+      applyServerError(getUserErrorMessage(err, "Failed to change password"));
     } finally {
       setSaving(false);
     }
   }
 
   if (loading) {
-    return <PageLoader variant="screen" />;
+    return <AccountPageSkeleton />;
   }
 
   return (
@@ -727,7 +728,7 @@ export default function AccountPage() {
             {confirmPasswordError && <FieldError id="confirm-password-error">{confirmPasswordError}</FieldError>}
           </Field>
 
-          {formError && <FieldError>{formError}</FieldError>}
+          <ErrorBanner message={formError} onDismiss={() => setFormError("")} />
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={closeChangePassword} disabled={saving}>

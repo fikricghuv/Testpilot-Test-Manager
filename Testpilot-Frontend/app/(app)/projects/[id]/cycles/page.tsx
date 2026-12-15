@@ -46,11 +46,11 @@ import {
   Modal,
   Field,
   FieldLabel,
-  PageLoader,
   Textarea,
   ListPagination,
   useListPagination,
 } from "@/components/ui";
+import { CyclesListSkeleton } from "@/components/skeletons";
 import { PageHeader, ListWorkspaceLayout, Breadcrumbs } from "@/components/workflows";
 import { getInitials, statusTone, formatDuration, formatSpent, formatDate, RunAvatar, RunProgressBar, RunTags } from "@/components/testruns/runDisplay";
 import { getPageCache, setPageCache } from "@/lib/pageDataCache";
@@ -312,7 +312,7 @@ export default function TestRunsPage() {
   }
 
   if (loading) {
-    return <PageLoader variant="content" label="Loading runs…" />;
+    return <CyclesListSkeleton />;
   }
 
   const emptyIcon = <IconPlayerPlay size={48} stroke={1.25} className="text-[var(--ink-300)]" />;

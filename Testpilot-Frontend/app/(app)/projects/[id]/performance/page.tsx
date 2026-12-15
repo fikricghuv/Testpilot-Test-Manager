@@ -42,11 +42,11 @@ import {
   FieldLabel,
   Input,
   Modal,
-  PageLoader,
   Select,
   StatusChip,
   Textarea,
 } from "@/components/ui";
+import { PerformanceListSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import {
   PerformanceHeadersEditor,
@@ -408,7 +408,7 @@ export default function PerformanceTestsPage() {
   }
 
   if (loading) {
-    return <PageLoader label="Loading performance tests..." />;
+    return <PerformanceListSkeleton />;
   }
 
   return (

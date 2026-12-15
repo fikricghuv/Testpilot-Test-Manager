@@ -48,7 +48,8 @@ import {
   type KnowledgeBaseSummary,
   integrationProviderLabel,
 } from "@/lib/api";
-import { Button, ConfirmModal, Input, Textarea, Modal, Field, FieldLabel, FieldError, PageLoader, StatusChip, EmptyStateBlock } from "@/components/ui";
+import { Button, ConfirmModal, Input, Textarea, Modal, Field, FieldLabel, FieldError, StatusChip, EmptyStateBlock } from "@/components/ui";
+import { KnowledgeBaseSkeleton } from "@/components/skeletons";
 import { ChangeHistoryList } from "@/components/knowledge-base/ChangeHistory";
 import { useTopBarSlots } from "@/components/TopBarSlots";
 import { Breadcrumbs } from "@/components/workflows";
@@ -1383,7 +1384,7 @@ function KnowledgeBasePageInner() {
   }
 
   if (loading) {
-    return <PageLoader variant="content" />;
+    return <KnowledgeBaseSkeleton />;
   }
 
   const baseItems = searchResults ?? items;

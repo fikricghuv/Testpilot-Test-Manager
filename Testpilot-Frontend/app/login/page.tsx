@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { authMe, getSetupStatus, loginWithPassword, requestOtp } from "@/lib/api";
+import { authMe, getSetupStatus, getUserErrorMessage, loginWithPassword, requestOtp } from "@/lib/api";
 import {
   clearRedirectAttempts,
   DEFAULT_SIGNED_IN_PATH,
@@ -13,8 +13,8 @@ import {
 } from "@/lib/redirect";
 import { AuthSplitShell } from "@/components/auth/AuthSplitShell";
 import { AuthModeToggle } from "@/components/auth/AuthModeToggle";
-import { AuthLoadingScreen } from "@/components/auth/AuthLoadingScreen";
-import { Button, Field, FieldError, FieldHint, FieldLabel, Input, PasswordInput } from "@/components/ui";
+import { AuthFormSkeleton } from "@/components/skeletons";
+import { Button, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, Input, PasswordInput } from "@/components/ui";
 import { validateEmailValue } from "@/lib/validation";
 
 function unreachableDestinationMessage(target: string): string {
@@ -171,14 +171,14 @@ function LoginForm() {
         router.refresh();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Sign in failed.");
+      setError(getUserErrorMessage(err, "Sign in failed."));
     } finally {
       setLoading(false);
     }
   }
 
   if (checkingSetup) {
-    return <AuthLoadingScreen />;
+    return <AuthFormSkeleton fields={2} showModeToggle label="Loading sign in…" />;
   }
 
   return (
@@ -257,7 +257,7 @@ function LoginForm() {
 
           {otpMode && <FieldHint>We&apos;ll send a one-time code to your email address.</FieldHint>}
 
-          {error && <FieldError>{error}</FieldError>}
+          <ErrorBanner message={error} onDismiss={() => setError("")} />
 
           <Button
             type="submit"
@@ -284,7 +284,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<AuthLoadingScreen />}>
+    <Suspense fallback={<AuthFormSkeleton fields={2} showModeToggle label="Loading sign in…" />}>
       <LoginForm />
     </Suspense>
   );

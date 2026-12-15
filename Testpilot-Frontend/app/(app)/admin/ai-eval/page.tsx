@@ -8,9 +8,9 @@ import {
   Button,
   Card,
   EmptyStateBlock,
-  PageLoader,
   StatusChip,
 } from "@/components/ui";
+import { AdminAiEvalListSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import {
   EvalDatasetSummary,
@@ -49,7 +49,7 @@ export default function AiEvalOverviewPage() {
   }, [loadAll]);
 
   if (loading) {
-    return <PageLoader label="Loading AI evaluation workspace…" />;
+    return <AdminAiEvalListSkeleton />;
   }
 
   return (

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { IconKey } from "@tabler/icons-react";
 import {
   API_BASE,
+  getUserErrorMessage,
   listApiKeys,
   createApiKey,
   revokeApiKey,
@@ -13,7 +14,7 @@ import {
   type ApiToken,
   type ApiTokenWithSecret,
 } from "@/lib/api";
-import { Button, Card, Modal, Input, Select, Field, FieldHint, FieldLabel, StatusChip, CopyButton } from "@/components/ui";
+import { Button, Card, ConfirmModal, Modal, Input, Select, Field, FieldHint, FieldLabel, StatusChip, CopyButton } from "@/components/ui";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
@@ -189,6 +190,8 @@ export default function ApiTokensPage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [revealedToken, setRevealedToken] = useState<ApiTokenWithSecret | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [pendingRevokeToken, setPendingRevokeToken] = useState<{ token: ApiToken; expired: boolean } | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
 
   const [connectTab, setConnectTab] = useState<ConnectTab>("claudeCode");
 
@@ -218,7 +221,7 @@ export default function ApiTokensPage() {
   const currentUserRole = currentUserId
     ? normalizeRole(projectMembers.find((m) => m.userId === currentUserId)?.role ?? "qa_engineer")
     : "qa_engineer";
-  const canManageApiTokens = currentUserRole === "owner" || currentUserRole === "manager";
+  const canManageApiTokens = true;
 
   function openCreateModal() {
     setNewTokenName("");
@@ -257,13 +260,15 @@ export default function ApiTokensPage() {
     }
   }
 
-  async function handleRevoke(tokenId: string) {
-    setRevokingId(tokenId);
+  async function handleRevoke(token: ApiToken) {
+    setRevokingId(token.id);
+    setRevokeError(null);
     try {
-      await revokeApiKey(projectId, tokenId);
-      setTokens((prev) => prev.filter((t) => t.id !== tokenId));
-    } catch {
-      setListError("Failed to revoke token.");
+      await revokeApiKey(projectId, token.id);
+      setTokens((prev) => prev.filter((t) => t.id !== token.id));
+      setPendingRevokeToken(null);
+    } catch (err) {
+      setRevokeError(getUserErrorMessage(err, "Failed to revoke token."));
     } finally {
       setRevokingId(null);
     }
@@ -443,9 +448,12 @@ export default defineConfig({
                       <td className="px-4 py-3 text-right">
                         <button
                           type="button"
-                          onClick={() => handleRevoke(token.id)}
+                          onClick={() => {
+                            setRevokeError(null);
+                            setPendingRevokeToken({ token, expired });
+                          }}
                           disabled={revokingId === token.id}
-                          className="text-[var(--error-foreground)] hover:underline disabled:opacity-50"
+                          className="cursor-pointer text-[var(--error-foreground)] hover:underline disabled:opacity-50"
                         >
                           {revokingId === token.id ? "Removing…" : expired ? "Remove" : "Revoke"}
                         </button>
@@ -798,6 +806,30 @@ export default defineConfig({
           </div>
         )}
       </Modal>
+
+      <ConfirmModal
+        open={pendingRevokeToken !== null}
+        title={pendingRevokeToken?.expired ? "Remove expired token?" : "Revoke API token?"}
+        message={
+          pendingRevokeToken
+            ? pendingRevokeToken.expired
+              ? `Remove expired token "${pendingRevokeToken.token.name}" (${pendingRevokeToken.token.tokenPrefix}) from this project?`
+              : `Revoke "${pendingRevokeToken.token.name}" (${pendingRevokeToken.token.tokenPrefix})? Any CI pipeline, recorder, or MCP client using this token will immediately lose access.`
+            : ""
+        }
+        confirmLabel={pendingRevokeToken?.expired ? "Remove" : "Revoke"}
+        loading={revokingId !== null}
+        loadingLabel="Removing…"
+        error={revokeError}
+        onConfirm={() => {
+          if (pendingRevokeToken) void handleRevoke(pendingRevokeToken.token);
+        }}
+        onCancel={() => {
+          if (revokingId !== null) return;
+          setPendingRevokeToken(null);
+          setRevokeError(null);
+        }}
+      />
     </StandardPageLayout>
   );
 }

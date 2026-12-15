@@ -10,7 +10,8 @@ import {
   type ActivitySummary,
   type WorkspaceActivityLogItem,
 } from "@/lib/api";
-import { Button, EmptyStateBlock, PageLoader, Select } from "@/components/ui";
+import { Button, EmptyStateBlock, Select } from "@/components/ui";
+import { ActivityFeedSkeleton, ActivityListOnlySkeleton } from "@/components/skeletons";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import {
   ActivityRow,
@@ -36,10 +37,11 @@ const TYPE_FILTERS = [
   { value: "knowledge_folder,knowledge_document,knowledge_file", label: "Knowledge base" },
 ] as const;
 
-function normalizeRole(role: string | undefined): "owner" | "manager" | "qa_engineer" {
+function normalizeRole(role: string | undefined): "owner" | "manager" | "team_lead" | "qa_engineer" {
   const n = (role ?? "").trim().toLowerCase().replace(/-/g, "_").replace(/ /g, "_");
-  if (n === "owner") return "owner";
-  if (n === "manager" || n === "admin" || n === "test_manager") return "manager";
+  if (n === "owner" || n === "admin") return "owner";
+  if (n === "manager" || n === "department_head" || n === "dept_head" || n === "test_manager") return "manager";
+  if (n === "team_lead" || n === "lead_qa" || n === "lead") return "team_lead";
   return "qa_engineer";
 }
 
@@ -152,7 +154,7 @@ export default function WorkspaceActivityPage() {
   );
 
   if (checkingAccess) {
-    return <PageLoader variant="screen" />;
+    return <ActivityFeedSkeleton />;
   }
 
   if (!allowed) {
@@ -254,12 +256,7 @@ export default function WorkspaceActivityPage() {
 
           {/* Feed */}
           {loading ? (
-            <div className="flex items-center justify-center py-16">
-              <svg className="h-6 w-6 animate-spin text-[var(--muted)]" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-            </div>
+            <ActivityListOnlySkeleton rows={6} />
           ) : activities.length === 0 ? (
             <EmptyStateBlock
               title="No activity yet"

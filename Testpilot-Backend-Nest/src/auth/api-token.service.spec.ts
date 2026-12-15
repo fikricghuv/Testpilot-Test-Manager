@@ -28,7 +28,7 @@ describe("ApiTokenService", () => {
       const svc = new ApiTokenService(db);
       const a = svc.generateRawToken();
       const b = svc.generateRawToken();
-      expect(a).toMatch(/^tsbo_[0-9a-f]{48}$/);
+      expect(a).toMatch(/^rqa_[0-9a-f]{48}$/);
       expect(a).not.toBe(b);
     });
   });
@@ -49,7 +49,7 @@ describe("ApiTokenService", () => {
       expect(params[1]).toBe("proj-1");
       expect(params[3]).toBe(svc.hashToken(result.token)); // hash matches raw
       expect(params[3]).not.toBe(result.token); // raw never stored
-      expect(result.token).toMatch(/^tsbo_/);
+      expect(result.token).toMatch(/^rqa_/);
       expect(result.scopes).toEqual(["read", "write"]);
     });
 

@@ -37,11 +37,11 @@ import {
   Field,
   FieldLabel,
   Input,
-  PageLoader,
   Select,
   StatusChip,
   Textarea,
 } from "@/components/ui";
+import { PerformanceDetailSkeleton } from "@/components/skeletons";
 import { Breadcrumbs, ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import { useProjectData } from "@/components/project/ProjectDataProvider";
 import { DonutChart, TrendLineChart } from "@/components/reports/charts";
@@ -397,7 +397,7 @@ export default function PerformanceTestDetailPage() {
   };
 
   if (loading) {
-    return <PageLoader label="Loading performance scenario..." />;
+    return <PerformanceDetailSkeleton />;
   }
 
   if (!test) {

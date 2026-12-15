@@ -1666,10 +1666,7 @@ export class PlansCyclesService {
   async importRunHistory(userId: string | null | undefined, cycleId: string, body: Body) {
     const uid = this.requireUser(userId);
     const projectId = await this.requireCycleAccess(uid, cycleId);
-    const project = await this.legacy.requireProjectAccess(uid, projectId);
-    if (this.legacy.normalizeRole(project.caller_role) === "qa_engineer") {
-      throw new ForbiddenException({ error: "QA Engineers cannot import run history" });
-    }
+    await this.legacy.requireProjectAccess(uid, projectId);
 
     if (body.run !== undefined && (body.run === null || typeof body.run !== "object" || Array.isArray(body.run))) {
       throw new BadRequestException({ error: "run must be an object" });

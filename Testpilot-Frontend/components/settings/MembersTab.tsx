@@ -21,10 +21,11 @@ import {
   Field,
   FieldLabel,
   FieldError,
+  ErrorBanner,
   Card,
   Modal,
-  PageLoader,
   ConfirmModal,
+  SkeletonTableCard,
 } from "@/components/ui";
 import { useAppData } from "@/components/app/AppDataProvider";
 import { inviteRoleDescription, invitableRoleOptions } from "@/lib/workspaceRoles";
@@ -32,24 +33,27 @@ import { formatDate } from "@/lib/date";
 
 // ─── Role helpers ─────────────────────────────────────────────────────────────
 
-function normalizeRole(role: string): "owner" | "manager" | "qa_engineer" {
+function normalizeRole(role: string): "owner" | "manager" | "team_lead" | "qa_engineer" {
   const n = (role ?? "").trim().toLowerCase().replace(/-/g, "_").replace(/ /g, "_");
-  if (n === "owner") return "owner";
-  if (["manager", "admin", "test_manager"].includes(n)) return "manager";
+  if (n === "owner" || n === "admin") return "owner";
+  if (["manager", "department_head", "dept_head", "test_manager"].includes(n)) return "manager";
+  if (["team_lead", "lead_qa", "lead"].includes(n)) return "team_lead";
   return "qa_engineer";
 }
 
 function roleLabel(role: string): string {
   const n = normalizeRole(role);
-  if (n === "owner") return "Owner";
-  if (n === "manager") return "Manager";
-  return "QA Engineer";
+  if (n === "owner") return "Admin";
+  if (n === "manager") return "Department Head";
+  if (n === "team_lead") return "Team Lead";
+  return "Tester";
 }
 
 function roleBadgeClass(role: string): string {
   const n = normalizeRole(role);
   if (n === "owner") return "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-[#E8EFF8] text-[#1D3F6E]";
   if (n === "manager") return "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-[#FFF0E8] text-[#8B3200]";
+  if (n === "team_lead") return "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-[#EDE9FE] text-[#5B21B6]";
   return "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-[#EFF0F3] text-[#3E4456]";
 }
 
@@ -67,7 +71,7 @@ interface InviteModalProps {
   open: boolean;
   onClose: () => void;
   onInvited: () => void;
-  callerRole: "owner" | "manager" | "qa_engineer";
+  callerRole: "owner" | "manager" | "team_lead" | "qa_engineer";
   projects: ProjectSummary[];
 }
 
@@ -312,7 +316,7 @@ export default function MembersTab() {
   }
 
   if (loading) {
-    return <PageLoader />;
+    return <SkeletonTableCard columns={4} rows={5} />;
   }
 
   const pendingInvites = invitations.filter((i) => i.status === "pending" || i.status === "expired");
@@ -334,7 +338,7 @@ export default function MembersTab() {
         )}
       </div>
 
-      {error && <FieldError>{error}</FieldError>}
+      <ErrorBanner message={error} onDismiss={() => setError("")} />
 
       {toast && (
         <div className="fixed bottom-5 right-5 z-50 rounded-[var(--radius-control)] bg-[var(--toast-surface)] px-4 py-2.5 text-sm text-[var(--toast-foreground)] shadow-lg">
@@ -349,15 +353,14 @@ export default function MembersTab() {
         </h3>
         <Card className="overflow-hidden p-0">
           <div className="overflow-x-auto">
-            <table className="testpilot-table min-w-full text-sm">
+            <table className="testpilot-table min-w-full text-sm [&_th]:px-5 [&_th]:py-3 [&_td]:h-auto [&_td]:px-5 [&_td]:py-3.5">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>TTD</th>
-                  <th>Joined</th>
-                  <th className="text-right">Actions</th>
+                  <th>Member</th>
+                  <th className="w-[200px]">Role</th>
+                  <th className="w-[140px] whitespace-nowrap">Signature</th>
+                  <th className="w-[150px] whitespace-nowrap">Joined</th>
+                  <th className="w-[84px] whitespace-nowrap text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -367,46 +370,61 @@ export default function MembersTab() {
                   const isOwner = memberRole === "owner";
                   const canChangeRole = myRole === "owner" && !isSelf && !isOwner;
                   const canRemove = myRole === "owner" && !isSelf && !isOwner;
+                  const displayName = m.name || m.email || "—";
+                  const initial = displayName.charAt(0).toUpperCase();
 
                   return (
                     <tr key={m.userId}>
-                      <td className="font-medium text-[var(--foreground)]">
-                        {m.name || "—"}
-                        {isSelf && (
-                          <span className="ml-1.5 text-xs text-[var(--ink-400)]">(you)</span>
-                        )}
-                      </td>
-                      <td className="text-[var(--ink-400)]">{m.email}</td>
                       <td>
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <span
+                            aria-hidden="true"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-secondary)] text-xs font-semibold text-[var(--foreground)]"
+                          >
+                            {initial}
+                          </span>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="truncate text-[13.5px] font-medium text-[var(--foreground)]">
+                              {m.name || "—"}
+                              {isSelf && (
+                                <span className="ml-1.5 text-xs font-normal text-[var(--muted)]">(you)</span>
+                              )}
+                            </div>
+                            <div className="truncate text-xs text-[var(--muted)]">{m.email}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap">
                         {canChangeRole ? (
                           <Select
                             value={memberRole}
                             onChange={(e) => handleChangeRole(m.userId, e.target.value)}
                             disabled={actionId === m.userId}
-                            className="h-7 w-28 min-w-0 py-0 text-xs"
+                            className="h-8 w-40 min-w-0 py-0 text-xs"
                           >
-                            <option value="manager">Manager</option>
-                            <option value="qa_engineer">QA Engineer</option>
+                            <option value="manager">Department Head</option>
+                            <option value="team_lead">Team Lead</option>
+                            <option value="qa_engineer">Tester</option>
                           </Select>
                         ) : (
                           <span className={roleBadgeClass(memberRole)}>{roleLabel(memberRole)}</span>
                         )}
                       </td>
-                      <td>
+                      <td className="whitespace-nowrap">
                         {m.hasSignature ? (
-                          <span className="inline-flex rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          <span className="inline-flex items-center rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
                             TTD Ready
                           </span>
                         ) : (
-                          <span className="inline-flex rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                            Belum Ada TTD
+                          <span className="inline-flex items-center rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            No TTD
                           </span>
                         )}
                       </td>
-                      <td className="text-[var(--ink-400)]">
+                      <td className="whitespace-nowrap text-[var(--muted)] tabular-nums">
                         {m.joinedAt ? formatDate(m.joinedAt) : "—"}
                       </td>
-                      <td className="text-right">
+                      <td className="whitespace-nowrap text-right">
                         {canRemove && (
                           <Button
                             variant="ghost"
@@ -425,7 +443,7 @@ export default function MembersTab() {
                 })}
                 {members.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-[var(--ink-400)]">
+                    <td colSpan={5} className="py-8 text-center text-[var(--muted)]">
                       No members yet.
                     </td>
                   </tr>
@@ -453,7 +471,7 @@ export default function MembersTab() {
           ) : (
             <Card className="overflow-hidden p-0">
               <div className="overflow-x-auto">
-                <table className="testpilot-table min-w-full text-sm">
+                <table className="testpilot-table min-w-full text-sm [&_th]:px-5 [&_th]:py-3 [&_td]:h-auto [&_td]:px-5 [&_td]:py-3.5">
                   <thead>
                     <tr>
                       <th>Email</th>

@@ -396,7 +396,18 @@ const ManualRequirementsPanel = forwardRef<
             </thead>
             <tbody className="divide-y divide-[var(--border-subtle)]">
               {filteredItems.map((item) => (
-                <tr key={item.id} className="hover:bg-[var(--surface-secondary)]/30">
+                <tr
+                  key={item.id}
+                  tabIndex={0}
+                  onClick={() => openEditModal(item)}
+                  onKeyDown={(e) => {
+                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      openEditModal(item);
+                    }
+                  }}
+                  className="cursor-pointer transition-colors hover:bg-[var(--surface-secondary)]/30"
+                >
                   <td className="whitespace-nowrap px-3.5 py-2.5 align-top font-mono text-xs font-semibold text-[var(--accent-light)]">
                     {item.reqKey}
                   </td>
@@ -444,13 +455,17 @@ const ManualRequirementsPanel = forwardRef<
                             >
                               <Link
                                 href={`/projects/${projectId}/testcases`}
+                                onClick={(e) => e.stopPropagation()}
                                 className="hover:text-[var(--accent-light)] hover:underline"
                               >
                                 {tc.externalId}
                               </Link>
                               <button
                                 type="button"
-                                onClick={() => void handleUnlinkTestCase(item.id, tc.id)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleUnlinkTestCase(item.id, tc.id);
+                                }}
                                 title={`Unlink ${tc.externalId}`}
                                 className="text-[var(--muted-soft)] hover:text-[var(--error-foreground)]"
                               >
@@ -461,9 +476,10 @@ const ManualRequirementsPanel = forwardRef<
                           {hiddenCount > 0 && (
                             <button
                               type="button"
-                              onClick={() =>
-                                setExpandedLinkedIds((prev) => ({ ...prev, [item.id]: !isExpanded }))
-                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setExpandedLinkedIds((prev) => ({ ...prev, [item.id]: !isExpanded }));
+                              }}
                               className="inline-flex cursor-pointer items-center rounded border border-[var(--border)] bg-[var(--background)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-light)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)]"
                             >
                               {isExpanded ? "Show less" : `+${hiddenCount} more`}
@@ -471,7 +487,10 @@ const ManualRequirementsPanel = forwardRef<
                           )}
                           <button
                             type="button"
-                            onClick={() => void openLinkModal(item)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void openLinkModal(item);
+                            }}
                             className="inline-flex items-center gap-1 rounded border border-dashed border-[var(--border)] px-1.5 py-0.5 text-[11px] text-[var(--muted)] hover:border-[var(--brand-primary)] hover:text-[var(--accent-light)]"
                           >
                             <IconLink size={11} />
@@ -485,7 +504,10 @@ const ManualRequirementsPanel = forwardRef<
                     <div className="inline-flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => openEditModal(item)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditModal(item);
+                        }}
                         title="Edit requirement"
                         className="inline-flex h-7 w-7 items-center justify-center rounded text-[var(--muted)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)]"
                       >
@@ -493,7 +515,8 @@ const ManualRequirementsPanel = forwardRef<
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setDeleteError(null);
                           setPendingDelete(item);
                         }}

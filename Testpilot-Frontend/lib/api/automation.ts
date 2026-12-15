@@ -1,4 +1,4 @@
-import { API_BASE, api } from "./client";
+import { API_BASE, api, fetchWithNetworkErrorMessage, formatApiError, type ApiErrorBody } from "./client";
 import { readStoredValue } from "../storage";
 
 export interface AutomationSession {
@@ -484,24 +484,20 @@ export async function uploadExecutionEvidence(
   const form = new FormData();
   for (const file of files) form.append("files", file);
   const token = typeof window !== "undefined" ? readStoredValue("token") : null;
-  const res = await fetch(`${API_BASE}/api/cycles/${cycleId}/executions/${executionId}/attachments`, {
-    method: "POST",
-    credentials: "include",
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    body: form,
-  });
+  const res = await fetchWithNetworkErrorMessage(
+    `${API_BASE}/api/cycles/${cycleId}/executions/${executionId}/attachments`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: form,
+    }
+  );
   if (!res.ok) {
     // The backend answers a rejected upload with { error } naming the file and the limit; surface
     // that rather than a generic message, since "which file and why" is the whole point of it.
-    const text = await res.text();
-    let message = "Failed to upload evidence";
-    try {
-      const parsed = JSON.parse(text) as { error?: string };
-      if (parsed?.error) message = parsed.error;
-    } catch {
-      if (text) message = text;
-    }
-    throw new Error(message);
+    const err = (await res.json().catch(() => ({}))) as ApiErrorBody;
+    throw new Error(formatApiError(res.status, err));
   }
   return res.json() as Promise<{ list: ExecutionEvidence[]; total: number }>;
 }
@@ -794,7 +790,7 @@ export async function downloadCycleReport(
   format: CycleReportFormat
 ): Promise<void> {
   const token = typeof window !== "undefined" ? readStoredValue("token") : null;
-  const res = await fetch(
+  const res = await fetchWithNetworkErrorMessage(
     `${API_BASE}/api/projects/${projectId}/cycles/${cycleId}/report?format=${encodeURIComponent(format)}`,
     {
       method: "GET",
@@ -803,8 +799,8 @@ export async function downloadCycleReport(
     }
   );
   if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(errText || `Failed to download report (${res.status}).`);
+    const err = (await res.json().catch(() => ({}))) as ApiErrorBody;
+    throw new Error(formatApiError(res.status, err));
   }
   const blob = await res.blob();
   const disposition = res.headers.get("content-disposition") || "";
