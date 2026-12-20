@@ -337,7 +337,7 @@ export default function TopBar() {
 
   return (
     <>
-    <header className="sticky top-0 z-20 h-16 shrink-0 border-b border-[var(--glass-border)] bg-[var(--surface)]">
+    <header className="sticky top-0 z-20 h-[var(--sb-band)] shrink-0 border-b border-[var(--glass-border)] bg-[var(--surface)]">
       <div className="testpilot-topbar-inset flex h-full items-center gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {/* Page-provided start slot (e.g. breadcrumb). Fills via a portal from the page. */}

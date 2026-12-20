@@ -2140,63 +2140,82 @@ export default function TestCasesPage() {
         ) : (
           <div className="animate-content-reveal flex min-h-0 flex-1 overflow-hidden rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]">
             {/* ── Suite panel ── */}
-            <aside className={`flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-[var(--motion-fast)] ease-[var(--ease-out)] ${suitePanelOpen ? "w-[260px]" : "w-[38px]"}`}>
+            <aside
+              data-collapsed={suitePanelOpen ? "false" : "true"}
+              className={`flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                suitePanelOpen ? "w-[var(--sidebar-width)]" : "w-[var(--sidebar-width-icon)]"
+              }`}
+            >
               <nav className="flex min-h-0 flex-1 flex-col">
                 {/* Header: label + add-suite + collapse toggle */}
-                <div className={`flex h-10 shrink-0 items-center border-b border-[var(--border)] px-3 ${suitePanelOpen ? "justify-between" : "justify-center"}`}>
-                  {suitePanelOpen && (
-                    <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--ink-600)]">
-                      <IconFolders size={14} stroke={1.75} className="text-[var(--accent-light)]" />
-                      Total Suites
-                      {suites.length > 0 && (
-                        <span className="rounded-full bg-[var(--brand-soft)] px-1.5 py-px font-mono text-[10px] font-normal normal-case text-[var(--accent-light)]">
-                          {suites.length}
-                        </span>
-                      )}
-                    </p>
-                  )}
-                  <div className="flex items-center gap-0.5">
-                    {suitePanelOpen && (
-                      <button
-                        type="button"
-                        title="Add suite"
-                        onClick={() => openAddSuiteModal()}
-                        className="flex h-6 w-6 items-center justify-center rounded text-[var(--muted)] transition-colors hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)]"
-                      >
-                        <IconPlus size={14} stroke={2.5} />
-                      </button>
+                <div className="relative flex h-[var(--sb-band)] shrink-0 items-center border-b border-[var(--border)] p-[var(--sb-pad)]">
+                  <p
+                    className={`sb-row min-w-0 flex-1 pr-[calc(var(--sb-row)*2)] text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--ink-600)] transition-opacity duration-150 ease-out ${
+                      suitePanelOpen ? "opacity-100" : "pointer-events-none opacity-0"
+                    }`}
+                  >
+                    <span className="sb-icon-box">
+                      <IconFolders stroke={1.5} className="size-full text-[var(--accent-light)]" />
+                    </span>
+                    <span className="truncate">Total Suites</span>
+                    {suites.length > 0 && (
+                      <span className="rounded-[calc(var(--sb-icon)/4)] bg-[var(--brand-soft)] px-1 font-mono text-[10px] font-normal normal-case tabular-nums text-[var(--accent-light)]">
+                        {suites.length}
+                      </span>
                     )}
+                  </p>
+                  {suitePanelOpen && (
                     <button
                       type="button"
-                      title={suitePanelOpen ? "Collapse suites" : "Show suites"}
-                      onClick={toggleSuitePanel}
-                      className="flex h-6 w-6 items-center justify-center rounded text-[var(--muted)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                      title="Add suite"
+                      aria-label="Add suite"
+                      onClick={() => openAddSuiteModal()}
+                      className="absolute top-[var(--sb-pad)] flex h-[var(--sb-row)] w-[var(--sb-row)] items-center justify-center rounded-[var(--sb-radius)] text-[var(--muted)] transition-colors hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)]"
+                      style={{ left: "calc(100% - var(--sb-pad) - var(--sb-row) * 2)" }}
                     >
-                      {suitePanelOpen ? (
-                        <IconLayoutSidebarLeftCollapse size={14} stroke={1.75} />
-                      ) : (
-                        <IconLayoutSidebarLeftExpand size={14} stroke={1.75} />
-                      )}
+                      <span className="sb-icon-box">
+                        <IconPlus stroke={1.5} className="size-full" />
+                      </span>
                     </button>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    title={suitePanelOpen ? "Collapse suites" : "Show suites"}
+                    aria-label={suitePanelOpen ? "Collapse suites" : "Show suites"}
+                    aria-expanded={suitePanelOpen}
+                    onClick={toggleSuitePanel}
+                    className="sb-collapse-btn flex items-center justify-center text-[var(--muted)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                  >
+                    <span className="sb-icon-box">
+                      {suitePanelOpen ? (
+                        <IconLayoutSidebarLeftCollapse stroke={1.5} className="size-full" />
+                      ) : (
+                        <IconLayoutSidebarLeftExpand stroke={1.5} className="size-full" />
+                      )}
+                    </span>
+                  </button>
                 </div>
 
                 {!suitePanelOpen ? null : (
                 <>
                 {/* Suite list — scrollable, all test cases + tree share one scroll region */}
-                <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                <div className="min-h-0 flex-1 overflow-x-clip overflow-y-auto p-[var(--sb-pad)]">
                   {/* All test cases */}
                   <button
                     type="button"
                     onClick={() => router.push(`/projects/${projectId}/testcases`)}
-                    className={`mb-1 flex h-8 w-full items-center justify-between rounded-[6px] px-2 text-left text-[13px] transition-colors ${
+                    className={`sb-row relative mb-1 pr-[calc(var(--sb-inset)+var(--sb-icon)+var(--sb-gap))] text-left text-[13px] transition-colors ${
                       !activeSuiteId
                         ? "bg-[var(--brand-soft)] font-medium text-[var(--accent-light)]"
                         : "text-[var(--ink-600)] hover:bg-[var(--surface-secondary)]"
                     }`}
                   >
-                    <span>All test cases</span>
-                    <span className={`font-mono text-[11px] ${!activeSuiteId ? "text-[var(--accent-light)] opacity-70" : "text-[var(--muted)]"}`}>
+                    <span className="min-w-0 flex-1 truncate">All test cases</span>
+                    <span
+                      className={`absolute right-[var(--sb-inset)] top-1/2 -translate-y-1/2 font-mono text-[11px] tabular-nums ${
+                        !activeSuiteId ? "text-[var(--accent-light)] opacity-70" : "text-[var(--muted)]"
+                      }`}
+                    >
                       {repositoryTotalCount}
                     </span>
                   </button>

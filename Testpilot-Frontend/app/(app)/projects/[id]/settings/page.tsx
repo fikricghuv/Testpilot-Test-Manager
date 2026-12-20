@@ -607,23 +607,23 @@ export default function ProjectSettingsPage() {
 
         <div className="flex min-h-0 flex-1 overflow-hidden rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]">
           {/* ── Settings nav rail ── */}
-          <aside className="flex w-[200px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] p-2">
-            <div className="mb-1 px-2.5 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+          <aside className="flex w-[200px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] p-[var(--sb-pad)]">
+            <div className="sb-section-heading text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
               Project settings
             </div>
-            <nav className="flex flex-col gap-0.5">
+            <nav className="sb-nav-group">
               {visibleTabs.map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
                   onClick={() => handleTabChange(tab.key)}
-                  className={`cursor-pointer rounded-[6px] px-2.5 py-2 text-left text-[13px] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.985] ${
+                  className={`sb-row cursor-pointer text-left text-[13px] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] ${
                     activeTab === tab.key
                       ? "bg-[var(--brand-soft)] font-medium text-[var(--accent-light)]"
                       : "text-[var(--ink-600)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
                   }`}
                 >
-                  {tab.label}
+                  <span className="truncate">{tab.label}</span>
                 </button>
               ))}
             </nav>

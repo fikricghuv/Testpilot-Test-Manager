@@ -43,25 +43,29 @@ function NavRow({
   badge?: number;
   onClick: () => void;
 }) {
+  const hasBadge = typeof badge === "number" && badge > 0;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-left text-[13px] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.985] ${
+      className={`sb-row relative text-left text-[13px] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] ${
+        hasBadge ? "pr-[calc(var(--sb-inset)+var(--sb-icon)+var(--sb-gap))]" : ""
+      } ${
         active
           ? "bg-[var(--surface-secondary)] font-medium text-[var(--foreground)]"
           : "text-[var(--muted)] hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)]"
       }`}
     >
-      <Icon
-        size={16}
-        stroke={1.75}
-        className={`shrink-0 transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] ${active ? "text-[var(--foreground)]" : "text-[var(--muted-soft)]"}`}
-      />
+      <span className="sb-icon-box">
+        <Icon
+          stroke={1.5}
+          className={`size-full transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] ${active ? "text-[var(--foreground)]" : "text-[var(--muted-soft)]"}`}
+        />
+      </span>
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {typeof badge === "number" && badge > 0 && (
-        <span className="shrink-0 rounded-[4px] bg-[var(--status-fail-fill)] px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums text-[var(--status-fail-text)]">
+      {hasBadge && (
+        <span className="absolute right-[var(--sb-inset)] top-1/2 flex w-[var(--sb-icon)] -translate-y-1/2 items-center justify-center rounded-[calc(var(--sb-icon)/4)] bg-[var(--status-fail-fill)] font-mono text-[10px] leading-none tabular-nums text-[var(--status-fail-text)]">
           {badge}
         </span>
       )}
@@ -84,11 +88,11 @@ export function ReportsNav({
   xlsxHref: string;
 }) {
   return (
-    <aside className="flex w-[212px] shrink-0 flex-col overflow-hidden border-r border-[var(--border)] bg-[var(--surface)]">
-      <nav aria-label="Reports navigation" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-2.5 py-3.5">
+    <aside className="flex w-[212px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)]">
+      <nav aria-label="Reports navigation" className="sb-nav-scroll flex min-h-0 flex-1 flex-col gap-[var(--sb-section)]">
         <div>
-          <p className="mb-1.5 px-2.5 text-[11px] font-medium text-[var(--muted-soft)]">Reports</p>
-          <div className="space-y-0.5">
+          <p className="sb-section-heading text-[11px] font-medium text-[var(--muted-soft)]">Reports</p>
+          <div className="sb-nav-group">
             {REPORT_ITEMS.map((item) => (
               <NavRow
                 key={item.id}
@@ -102,8 +106,8 @@ export function ReportsNav({
         </div>
 
         <div>
-          <p className="mb-1.5 px-2.5 text-[11px] font-medium text-[var(--muted-soft)]">Signals</p>
-          <div className="space-y-0.5">
+          <p className="sb-section-heading text-[11px] font-medium text-[var(--muted-soft)]">Signals</p>
+          <div className="sb-nav-group">
             <NavRow
               active={activeView === "insights"}
               icon={IconActivity}
@@ -130,28 +134,32 @@ export function ReportsNav({
         * and a menu entry that advertises one is the defect the card reported — not something a
         * href can fix. Recorded for whoever picks the feature up, not quietly disabled.
         */}
-      <div className="shrink-0 border-t border-[var(--border)] px-2.5 py-3">
-        <p className="mb-1.5 px-2.5 text-[11px] font-medium text-[var(--muted-soft)]">Export</p>
-        <div className="space-y-0.5">
+      <div className="shrink-0 border-t border-[var(--border)] p-[var(--sb-pad)]">
+        <p className="sb-section-heading text-[11px] font-medium text-[var(--muted-soft)]">Export</p>
+        <div className="sb-nav-group">
           <a
             href={csvHref}
             target="_blank"
             rel="noreferrer"
             data-testid="reports-nav-export-csv"
-            className="flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)] active:scale-[0.985]"
+            className="sb-row text-[13px] text-[var(--muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)]"
           >
-            <IconTableExport size={16} stroke={1.75} className="shrink-0 text-[var(--muted-soft)]" />
-            <span>Export CSV</span>
+            <span className="sb-icon-box">
+              <IconTableExport stroke={1.5} className="size-full text-[var(--muted-soft)]" />
+            </span>
+            <span className="truncate">Export CSV</span>
           </a>
           <a
             href={xlsxHref}
             target="_blank"
             rel="noreferrer"
             data-testid="reports-nav-export-xlsx"
-            className="flex h-8 w-full items-center gap-2.5 rounded-[6px] px-2.5 text-[13px] text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)] active:scale-[0.985]"
+            className="sb-row text-[13px] text-[var(--muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)]"
           >
-            <IconFileExport size={16} stroke={1.75} className="shrink-0 text-[var(--muted-soft)]" />
-            <span>Export Excel</span>
+            <span className="sb-icon-box">
+              <IconFileExport stroke={1.5} className="size-full text-[var(--muted-soft)]" />
+            </span>
+            <span className="truncate">Export Excel</span>
           </a>
         </div>
       </div>

@@ -2190,22 +2190,22 @@ export function AsistenQaWorkspace({
                   mode === "drawer" ? "hidden w-[220px] sm:flex" : "w-[256px]"
                 }`}
               >
-                {/* Sidebar header — aligned with chat header height */}
-                <div className="flex h-[60px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-3.5">
+                {/* Sidebar header — aligned with --sb-band rhythm */}
+                <div className="flex h-[var(--sb-band)] shrink-0 items-center justify-between gap-[var(--sb-gap)] border-b border-[var(--border)] px-[var(--sb-pad)]">
                   <div className="min-w-0">
-                    <p className="truncate text-[13px] font-semibold text-[var(--foreground)]">{t("side.conversations")}</p>
-                    <p className="font-mono text-[11px] tabular-nums text-[var(--muted-soft)]">
+                    <p className="truncate text-[13px] font-semibold leading-tight text-[var(--foreground)]">{t("side.conversations")}</p>
+                    <p className="font-mono text-[10px] leading-tight tabular-nums text-[var(--muted-soft)]">
                       {t("side.sessions", { n: visibleSessions.length })}
                     </p>
                   </div>
                   <Button size="sm" variant="secondary" disabled={creatingSession} onClick={() => void createSession()}>
-                    <IconPlus size={13} stroke={2} />
+                    <IconPlus size={13} stroke={1.5} />
                     {t("side.new")}
                   </Button>
                 </div>
 
                 {/* Session list — scrollable */}
-                <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-2">
+                <div className="flex min-h-0 flex-1 flex-col gap-0 overflow-x-clip overflow-y-auto p-[var(--sb-pad)]">
                   {visibleSessions.length === 0 && (
                     <p className="px-3 py-8 text-center text-xs text-[var(--muted-soft)]">{t("side.empty")}</p>
                   )}
@@ -2223,7 +2223,7 @@ export function AsistenQaWorkspace({
                             void openSession(session.id);
                           }
                         }}
-                        className={`group flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2.5 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
+                        className={`group flex w-full cursor-pointer items-center gap-[var(--sb-gap)] rounded-[var(--sb-radius)] px-[var(--sb-inset)] py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
                           isActive
                             ? "bg-[var(--surface-secondary)] text-[var(--foreground)]"
                             : "text-[var(--muted)] hover:bg-[var(--surface-secondary)]/60 hover:text-[var(--foreground)]"

@@ -99,8 +99,8 @@ type MenuIconName =
   | "logout" | "chevronLeft" | "sidebarCollapse" | "sidebarExpand" | "key"
   | "dashboard" | "folders" | "account" | "checklist" | "shieldCheck" | "tableCompare" | "clipboardCheck";
 
-function MenuIcon({ name, className = "h-[20px] w-[20px]" }: { name: MenuIconName; className?: string }) {
-  const props = { className, size: 20, stroke: 1.75 } as const;
+function MenuIcon({ name, className = "size-full" }: { name: MenuIconName; className?: string }) {
+  const props = { className, stroke: 1.5 } as const;
   switch (name) {
     case "home":            return <IconHome {...props} />;
     case "sparkles":        return <IconSparkles {...props} />;
@@ -151,25 +151,23 @@ function NavLink({
       href={href}
       title={collapsed ? label : undefined}
       aria-label={label}
-      className={`group relative flex items-center overflow-hidden rounded-[6px] py-2 text-[13px] transition-colors duration-150 ${
-        collapsed
-          ? "justify-center px-2"
-          : nested
-            ? "gap-2 pl-10 pr-3"
-            : "gap-2 pl-3 pr-3"
+      className={`group relative sb-row text-[13px] ${
+        nested ? "sb-row-nested" : ""
       } ${
         active
           ? "testpilot-nav-item testpilot-nav-item-active"
           : "testpilot-nav-item testpilot-nav-item-idle"
       }`}
     >
-      <MenuIcon
-        name={icon}
-        className={`h-[18px] w-[18px] shrink-0 transition-colors duration-150 ${
-          active ? "text-[var(--foreground)]" : "text-[var(--muted)] group-hover:text-[var(--foreground)]"
-        }`}
-      />
-      {collapsed ? <span className="sr-only">{label}</span> : <span className="truncate">{label}</span>}
+      <span className="sb-icon-box">
+        <MenuIcon
+          name={icon}
+          className={`size-full transition-colors duration-150 ${
+            active ? "text-[var(--foreground)]" : "text-[var(--muted)] group-hover:text-[var(--foreground)]"
+          }`}
+        />
+      </span>
+      <span className="sb-label min-w-0 flex-1 truncate">{label}</span>
     </Link>
   );
 }
@@ -178,12 +176,14 @@ function BackToProjects({ collapsed }: { collapsed: boolean }) {
   return (
     <Link
       href="/projects"
-      className={`group flex items-center rounded-[6px] py-2 text-[13px] transition-colors duration-150 testpilot-nav-item testpilot-nav-item-idle ${
-        collapsed ? "justify-center px-2" : "gap-2 pl-3 pr-3"
-      }`}
+      title={collapsed ? "All Projects" : undefined}
+      aria-label="All Projects"
+      className="group sb-row text-[13px] testpilot-nav-item testpilot-nav-item-idle"
     >
-      <MenuIcon name="chevronLeft" className="h-[18px] w-[18px] shrink-0 text-[var(--ink-300)]" />
-      {collapsed ? <span className="sr-only">All Projects</span> : <span className="truncate font-medium">All Projects</span>}
+      <span className="sb-icon-box">
+        <MenuIcon name="chevronLeft" className="size-full text-[var(--ink-300)]" />
+      </span>
+      <span className="sb-label min-w-0 flex-1 truncate font-medium">All Projects</span>
     </Link>
   );
 }
@@ -254,65 +254,48 @@ function SidebarContent() {
 
   return (
     <aside
-      className={`testpilot-sidebar sticky top-0 shrink-0 flex h-screen flex-col border-r ${
-        isCollapsed ? "w-[60px]" : "w-[260px]"
-      }`}
+      data-collapsed={isCollapsed ? "true" : "false"}
+      className="testpilot-sidebar sticky top-0 flex h-screen shrink-0 flex-col border-r"
     >
-      {/*
-        Header. When expanded, the brand lockup sits on the left and the collapse button on the
-        right inside the 64px bar. When collapsed to the 60px icon rail, the header holds only
-        the centered product mark so it keeps clean breathing room, while the expand toggle sits
-        in the rail below aligned with the nav icons.
-      */}
-      <div
-        className={`flex h-16 items-center border-b border-[var(--glass-border)] ${
-          isCollapsed ? "justify-center px-2" : "justify-between gap-2 px-3"
-        }`}
-      >
-        <Link href="/projects" className="flex shrink-0 items-center justify-center" aria-label="RuangQA">
-          {isCollapsed ? (
-            <BrandLogo decorative className="w-8" />
-          ) : (
-            <BrandLogo className="h-9" />
-          )}
+      {/* Header — shares --sb-band midline with TopBar; collapse toggle rides right edge onto spine. */}
+      <div className="relative flex h-[var(--sb-band)] shrink-0 items-center border-b border-[var(--glass-border)] p-[var(--sb-pad)]">
+        <Link
+          href="/projects"
+          className="sb-brand-row flex min-w-0 items-center gap-[var(--sb-gap)] px-[var(--sb-inset)]"
+          aria-label="RuangQA"
+          tabIndex={isCollapsed ? -1 : undefined}
+        >
+          <BrandLogo className="h-6" />
         </Link>
-        {!isCollapsed && (
-          <button
-            type="button"
-            onClick={() => setIsCollapsed(true)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-transparent text-[var(--muted-soft)] transition-colors hover:border-[var(--glass-border)] hover:bg-[var(--glass-surface-muted)] hover:text-[var(--foreground)]"
-            title="Collapse sidebar"
-            aria-label="Collapse sidebar"
-          >
-            <MenuIcon name="sidebarCollapse" className="h-[17px] w-[17px]" />
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setIsCollapsed((v) => !v)}
+          aria-expanded={!isCollapsed}
+          className="sb-collapse-btn flex items-center justify-center border border-transparent text-[var(--muted-soft)] transition-colors hover:border-[var(--glass-border)] hover:bg-[var(--glass-surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+          title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          <span className="sb-icon-box">
+            <MenuIcon
+              name={isCollapsed ? "sidebarExpand" : "sidebarCollapse"}
+              className="size-full"
+            />
+          </span>
+        </button>
       </div>
 
       <WorkspaceSwitcher isCollapsed={isCollapsed} />
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-3 overflow-y-auto px-2.5 pb-3 pt-3">
-        {isCollapsed && (
-          <button
-            type="button"
-            onClick={() => setIsCollapsed(false)}
-            className="testpilot-nav-item testpilot-nav-item-idle flex w-full items-center justify-center rounded-[6px] px-2 py-2 text-[var(--muted)] transition-colors duration-150 hover:text-[var(--foreground)]"
-            title="Expand sidebar"
-            aria-label="Expand sidebar"
-          >
-            <MenuIcon name="sidebarExpand" className="h-[18px] w-[18px] shrink-0" />
-          </button>
-        )}
-
+      <nav className="sb-nav-scroll flex flex-1 flex-col gap-[var(--sb-section)]">
         {/* Workspace top-level mode */}
         {showWorkspaceNav && (
-          <div className="space-y-3">
+          <div className="flex flex-col gap-[var(--sb-section)]">
             <div>
-              {!isCollapsed && (
-                <p className="mb-1 px-3 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-300)]">Overview</p>
-              )}
-              <div className="space-y-0.5">
+              <p className="sb-section-heading text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-300)]">
+                Overview
+              </p>
+              <div className="sb-nav-group">
                 <NavLink href="/dashboard" label="Dashboard" icon="dashboard" active={pathname === "/dashboard"} collapsed={isCollapsed} />
                 <NavLink href="/projects" label="Projects" icon="folders" active={pathname === "/projects"} collapsed={isCollapsed} />
                 <NavLink href="/weekly-report" label="Weekly Report" icon="clipboardCheck" active={isPathActive("/weekly-report")} collapsed={isCollapsed} />
@@ -327,19 +310,17 @@ function SidebarContent() {
 
         {/* Project mode */}
         {showProjectNav && (
-          <div className="space-y-3">
-            <div className="space-y-0.5">
+          <div className="flex flex-col gap-[var(--sb-section)]">
+            <div className="sb-nav-group">
               <BackToProjects collapsed={isCollapsed} />
             </div>
 
             {projectNavSections.map(({ section, items }) => (
               <div key={section}>
-                {!isCollapsed && (
-                  <p className="mb-1 px-3 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-300)]">
-                    {section}
-                  </p>
-                )}
-                <div className="space-y-0.5">
+                <p className="sb-section-heading text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-300)]">
+                  {section}
+                </p>
+                <div className="sb-nav-group">
                   {items
                     .filter((item) => {
                       if (item.href === "performance" && !showPerformanceMenu) return false;
@@ -356,7 +337,7 @@ function SidebarContent() {
                       <div key={href || label}>
                         <NavLink href={fullHref} label={label} icon={icon} active={active} collapsed={isCollapsed} />
                         {!isCollapsed && isParentOpen && children ? (
-                          <div className="mt-0.5 space-y-0.5">
+                          <div className="sb-nav-group">
                             {children.map((child) => {
                               const childHref = `${projectPathPrefix}/${child.href}`;
                               const childActive =
@@ -392,7 +373,7 @@ function SidebarContent() {
        * to live here too, but they're duplicates of the top-right user menu (TopBar.tsx) now that
        * it exists, so they were removed from this second location rather than kept in both places.
        */}
-      <div className="space-y-1 border-t border-[var(--glass-border)] p-2.5">
+      <div className="flex h-[var(--sb-band)] shrink-0 items-center border-t border-[var(--glass-border)] p-[var(--sb-pad)]">
         {!isInProject && (
           <NavLink
             href="/settings"

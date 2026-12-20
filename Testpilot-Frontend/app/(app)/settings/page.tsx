@@ -135,11 +135,11 @@ function WorkspaceSettingsContent() {
 
         <div className="flex min-h-0 flex-1 overflow-hidden rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]">
           {/* ── Settings nav rail ── */}
-          <aside className="flex w-[200px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] p-2">
-            <div className="mb-1 px-2.5 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+          <aside className="flex w-[200px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] p-[var(--sb-pad)]">
+            <div className="sb-section-heading text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
               Workspace
             </div>
-            <nav className="flex flex-col gap-0.5">
+            <nav className="sb-nav-group">
               {visibleTabs
                 .filter((tab) => tab.key !== "admins")
                 .map((tab) => (
@@ -147,33 +147,33 @@ function WorkspaceSettingsContent() {
                     key={tab.key}
                     type="button"
                     onClick={() => handleTabChange(tab.key)}
-                    className={`cursor-pointer rounded-[6px] px-2.5 py-2 text-left text-[13px] transition-colors ${
+                    className={`sb-row cursor-pointer text-left text-[13px] transition-colors ${
                       activeTab === tab.key
                         ? "bg-[var(--brand-soft)] font-medium text-[var(--accent-light)]"
                         : "text-[var(--ink-600)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
                     }`}
                   >
-                    {tab.label}
+                    <span className="truncate">{tab.label}</span>
                   </button>
                 ))}
             </nav>
 
             {isPlatformAdmin && (
               <>
-                <div className="mb-1 mt-4 px-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
+                <div className="sb-section-heading mt-[var(--sb-section)] text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--muted)]">
                   Admin
                 </div>
-                <nav className="flex flex-col gap-0.5">
+                <nav className="sb-nav-group">
                   <button
                     type="button"
                     onClick={() => handleTabChange("admins")}
-                    className={`cursor-pointer rounded-[6px] px-2.5 py-2 text-left text-[13px] transition-colors ${
+                    className={`sb-row cursor-pointer text-left text-[13px] transition-colors ${
                       activeTab === "admins"
                         ? "bg-[var(--brand-soft)] font-medium text-[var(--accent-light)]"
                         : "text-[var(--ink-600)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
                     }`}
                   >
-                    Manage Admins
+                    <span className="truncate">Manage Admins</span>
                   </button>
                 </nav>
               </>

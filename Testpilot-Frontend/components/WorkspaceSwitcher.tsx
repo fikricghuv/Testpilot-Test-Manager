@@ -101,33 +101,27 @@ export default function WorkspaceSwitcher({ isCollapsed }: { isCollapsed: boolea
   }
 
   return (
-    <div ref={menuRef} className="relative border-b border-[var(--glass-border)] px-2.5 py-2">
+    <div ref={menuRef} className="relative border-b border-[var(--glass-border)] p-[var(--sb-pad)]">
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`flex w-full items-center gap-2 rounded-xl border border-transparent px-1.5 py-1.5 text-left transition-colors hover:border-[var(--glass-border)] hover:bg-[var(--glass-surface-muted)] ${
-          isCollapsed ? "justify-center" : ""
-        }`}
+        title={isCollapsed ? active.name : undefined}
+        className="sb-row border border-transparent text-left transition-colors hover:border-[var(--glass-border)] hover:bg-[var(--glass-surface-muted)]"
         aria-label="Switch workspace"
       >
-        {/* Seeded on the workspace id so each workspace keeps its own mark — part of 10198836413. */}
+        {/* Proportional monogram box (--sb-icon × --sb-icon, radius --sb-icon / 4) centered on spine. */}
         <span
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-xs font-semibold text-white"
+          className="sb-icon-box rounded-[calc(var(--sb-icon)/4)] text-[length:calc(var(--sb-icon)*0.625)] font-semibold leading-none text-white"
           style={{ backgroundColor: avatarColor(active.id || active.name) }}
         >
           {active.name.slice(0, 1).toUpperCase()}
         </span>
-        {!isCollapsed && (
-          <>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-medium text-[var(--foreground)]">{active.name}</span>
-              <span className="block truncate text-[11px] text-[var(--muted)]">
-                {roleLabel(active.role)} · {planLabel(active.plan)}
-              </span>
-            </span>
-            <IconChevronDown className="h-[14px] w-[14px] shrink-0 text-[var(--muted-soft)]" />
-          </>
-        )}
+        <span className="sb-label flex min-w-0 flex-1 items-center gap-[var(--sb-gap)]">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13px] font-medium leading-tight text-[var(--foreground)]">{active.name}</span>
+          </span>
+          <IconChevronDown stroke={1.5} className="h-[var(--sb-icon)] w-[var(--sb-icon)] shrink-0 text-[var(--muted-soft)]" />
+        </span>
       </button>
 
       {isOpen && (

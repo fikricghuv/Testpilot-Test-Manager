@@ -1557,47 +1557,62 @@ function KnowledgeBasePageInner() {
 
         <div className="flex min-h-0 flex-1 overflow-hidden rounded-r-xl border border-l-0 border-[var(--border)] bg-[var(--surface)]">
           {/* ── Folder tree panel ── */}
-          <aside className={`flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-[var(--motion-fast)] ease-[var(--ease-out)] ${treePanelOpen ? "w-[260px]" : "w-[38px]"}`}>
+          <aside
+            data-collapsed={treePanelOpen ? "false" : "true"}
+            className={`flex shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+              treePanelOpen ? "w-[var(--sidebar-width)]" : "w-[var(--sidebar-width-icon)]"
+            }`}
+          >
             <nav className="flex min-h-0 flex-1 flex-col">
-              <div className={`flex h-10 shrink-0 items-center border-b border-[var(--border)] px-3 ${treePanelOpen ? "justify-between" : "justify-center"}`}>
-                {treePanelOpen && (
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--ink-600)]">
-                    <IconFolders size={14} stroke={1.75} className="text-[var(--accent-light)]" />
-                    Folders
-                    {summary && (
-                      <span className="rounded-full bg-[var(--brand-soft)] px-1.5 py-px font-mono text-[10px] font-normal normal-case text-[var(--accent-light)]">
-                        {summary.folders}
-                      </span>
-                    )}
-                  </p>
-                )}
-                <div className="flex items-center gap-0.5">
-                  {treePanelOpen && (
-                    <button
-                      type="button"
-                      title="New folder"
-                      onClick={() => { setCreateFolderParent(selectedFolderId); setCreateFolderOpen(true); }}
-                      className="flex h-6 w-6 items-center justify-center rounded text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)] active:scale-[0.97]"
-                    >
-                      <IconPlus size={14} stroke={2.5} />
-                    </button>
+              <div className="relative flex h-[var(--sb-band)] shrink-0 items-center border-b border-[var(--border)] p-[var(--sb-pad)]">
+                <p
+                  className={`sb-row min-w-0 flex-1 pr-[calc(var(--sb-row)*2)] text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--ink-600)] transition-opacity duration-150 ease-out ${
+                    treePanelOpen ? "opacity-100" : "pointer-events-none opacity-0"
+                  }`}
+                >
+                  <span className="sb-icon-box">
+                    <IconFolders stroke={1.5} className="size-full text-[var(--accent-light)]" />
+                  </span>
+                  <span className="truncate">Folders</span>
+                  {summary && (
+                    <span className="rounded-[calc(var(--sb-icon)/4)] bg-[var(--brand-soft)] px-1 font-mono text-[10px] font-normal normal-case tabular-nums text-[var(--accent-light)]">
+                      {summary.folders}
+                    </span>
                   )}
+                </p>
+                {treePanelOpen && (
                   <button
                     type="button"
-                    title={treePanelOpen ? "Collapse folders" : "Show folders"}
-                    onClick={toggleTreePanel}
-                    className="flex h-6 w-6 items-center justify-center rounded text-[var(--muted)] transition-[background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] active:scale-[0.97]"
+                    title="New folder"
+                    aria-label="New folder"
+                    onClick={() => { setCreateFolderParent(selectedFolderId); setCreateFolderOpen(true); }}
+                    className="absolute top-[var(--sb-pad)] flex h-[var(--sb-row)] w-[var(--sb-row)] items-center justify-center rounded-[var(--sb-radius)] text-[var(--muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)]"
+                    style={{ left: "calc(100% - var(--sb-pad) - var(--sb-row) * 2)" }}
                   >
-                    {treePanelOpen ? (
-                      <IconLayoutSidebarLeftCollapse size={14} stroke={1.75} />
-                    ) : (
-                      <IconLayoutSidebarLeftExpand size={14} stroke={1.75} />
-                    )}
+                    <span className="sb-icon-box">
+                      <IconPlus stroke={1.5} className="size-full" />
+                    </span>
                   </button>
-                </div>
+                )}
+                <button
+                  type="button"
+                  title={treePanelOpen ? "Collapse folders" : "Show folders"}
+                  aria-label={treePanelOpen ? "Collapse folders" : "Show folders"}
+                  aria-expanded={treePanelOpen}
+                  onClick={toggleTreePanel}
+                  className="sb-collapse-btn flex items-center justify-center text-[var(--muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                >
+                  <span className="sb-icon-box">
+                    {treePanelOpen ? (
+                      <IconLayoutSidebarLeftCollapse stroke={1.5} className="size-full" />
+                    ) : (
+                      <IconLayoutSidebarLeftExpand stroke={1.5} className="size-full" />
+                    )}
+                  </span>
+                </button>
               </div>
               {treePanelOpen && (
-                <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                <div className="min-h-0 flex-1 overflow-x-clip overflow-y-auto p-[var(--sb-pad)]">
                   {tree && (
                     <FolderTreeNodeRow
                       node={tree}
@@ -1613,9 +1628,12 @@ function KnowledgeBasePageInner() {
                   <button
                     type="button"
                     onClick={() => { setCreateFolderParent(selectedFolderId); setCreateFolderOpen(true); }}
-                    className="mt-2 flex w-full items-center gap-1.5 rounded-[6px] border border-dashed border-[var(--border)] px-3 py-1.5 text-[12px] text-[var(--muted)] transition-[border-color,background-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)] active:scale-[0.98]"
+                    className="sb-row mt-2 border border-dashed border-[var(--border)] text-[12px] text-[var(--muted)] transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--brand-primary)] hover:bg-[var(--brand-soft)] hover:text-[var(--accent-light)]"
                   >
-                    <IconPlus size={13} stroke={2} /> New folder
+                    <span className="sb-icon-box">
+                      <IconPlus stroke={1.5} className="size-full" />
+                    </span>
+                    <span className="truncate">New folder</span>
                   </button>
                 </div>
               )}

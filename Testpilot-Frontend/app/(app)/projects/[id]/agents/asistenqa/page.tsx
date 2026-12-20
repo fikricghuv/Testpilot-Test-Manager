@@ -2005,21 +2005,21 @@ export default function ZyraChatPage() {
               {/* ── Session sidebar ─────────────────────────────────────────── */}
               <aside className="flex w-[260px] shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)] overflow-hidden">
                 {/* Sidebar header */}
-                <div className="flex h-[60px] shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-4">
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--foreground)]">{t("side.conversations")}</p>
-                    <p className="text-[11px] text-[var(--muted)]">
+                <div className="flex h-[var(--sb-band)] shrink-0 items-center justify-between gap-[var(--sb-gap)] border-b border-[var(--border)] px-[var(--sb-pad)]">
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold leading-tight text-[var(--foreground)]">{t("side.conversations")}</p>
+                    <p className="text-[10px] leading-tight text-[var(--muted)]">
                       {t("side.sessions", { n: visibleSessions.length })}
                     </p>
                   </div>
                   <Button size="sm" variant="secondary" disabled={creatingSession} onClick={() => void createSession()}>
-                    <IconPlus size={13} stroke={2} />
+                    <IconPlus size={13} stroke={1.5} />
                     {t("side.new")}
                   </Button>
                 </div>
 
                 {/* Session list — scrollable */}
-                <div className="flex-1 overflow-y-auto p-2 space-y-0.5">
+                <div className="flex min-h-0 flex-1 flex-col gap-0 overflow-x-clip overflow-y-auto p-[var(--sb-pad)]">
                   {visibleSessions.length === 0 && (
                     <p className="px-3 py-8 text-center text-xs text-[var(--muted)]">{t("side.empty")}</p>
                   )}
