@@ -368,7 +368,7 @@ export default function PerformanceTestsPage() {
       ? (project.settings as Record<string, unknown>)
       : {};
   const isPerformanceEnabled =
-    typeof projectSettings.enablePerformance === "boolean" ? projectSettings.enablePerformance : true;
+    typeof projectSettings.enablePerformance === "boolean" ? projectSettings.enablePerformance : false;
 
   if (!isPerformanceEnabled) {
     return (

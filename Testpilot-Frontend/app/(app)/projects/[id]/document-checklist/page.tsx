@@ -17,15 +17,18 @@ import {
 } from "@tabler/icons-react";
 import { useParams } from "@/lib/routeParams";
 import {
+  bulkDeleteDocumentChecklistItems,
   createDocumentChecklistItem,
   deleteDocumentChecklistItem,
   downloadDocumentChecklistPdf,
+  getDocumentChecklistTemplates,
   listDocumentChecklist,
   seedDefaultDocumentChecklist,
   updateDocumentChecklistItem,
   type DocumentChecklistItem,
   type DocumentChecklistScope,
   type DocumentChecklistStatus,
+  type DocumentChecklistTemplateItem,
 } from "@/lib/api";
 import {
   Button,
@@ -100,157 +103,6 @@ function statusStyle(status: DocumentChecklistStatus): string {
   }
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-function exportChecklistPdf({
-  items,
-  projectName,
-  preparedBy,
-  isDeployReady,
-  mandatoryReadyCount,
-  mandatoryTotalCount,
-}: {
-  items: DocumentChecklistItem[];
-  projectName: string;
-  preparedBy: string;
-  isDeployReady: boolean;
-  mandatoryReadyCount: number;
-  mandatoryTotalCount: number;
-}) {
-  const win = window.open("", "_blank", "width=980,height=760");
-  if (!win) {
-    alert("Popup diblokir browser. Izinkan popup untuk mencetak atau menyimpan PDF.");
-    return;
-  }
-
-  const generatedAt = new Date().toLocaleString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  const rows = items
-    .map((item, idx) => {
-      const checkedMark = item.status === "Ready" ? "&#9745;" : item.status === "Not Applicable" ? "&#9744; N/A" : "&#9744;";
-      return `
-        <tr>
-          <td class="center">${idx + 1}</td>
-          <td class="center" style="font-size:12pt;">${checkedMark}</td>
-          <td>
-            <strong>${escapeHtml(item.docName)}</strong>
-            ${item.notes ? `<div class="note">${escapeHtml(item.notes)}</div>` : ""}
-            ${item.docUrl ? `<div class="url">${escapeHtml(item.docUrl)}</div>` : ""}
-          </td>
-          <td>${escapeHtml(item.category)}</td>
-          <td class="center">${item.isMandatory ? "<strong>Mandatory</strong>" : "Optional"}</td>
-          <td>${escapeHtml(item.status)}</td>
-          <td>${escapeHtml(item.picName || "—")}</td>
-          <td>${escapeHtml(item.checkedByName ? `${item.checkedByName}${item.checkedAt ? ` (${formatDate(item.checkedAt)})` : ""}` : "—")}</td>
-        </tr>`;
-    })
-    .join("");
-
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>Komite Deploy Document Checklist - ${escapeHtml(projectName || "Project")}</title>
-  <style>
-    @page { size: A4; margin: 14mm 12mm; }
-    * { box-sizing: border-box; }
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; color: #1e293b; margin: 0; }
-    .header { border-bottom: 2.5px solid #2b4c7e; padding-bottom: 10px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; }
-    .title { font-size: 14pt; font-weight: 700; color: #1e3a5f; margin: 0 0 3px 0; }
-    .sub { font-size: 9pt; color: #475569; margin: 0; }
-    .meta { text-align: right; font-size: 8.5pt; color: #475569; }
-    .verdict { padding: 8px 12px; border-radius: 5px; margin-bottom: 12px; font-weight: 700; font-size: 10pt; border: 1px solid; }
-    .verdict.ready { background: #dcfce7; color: #15803d; border-color: #86efac; }
-    .verdict.pending { background: #fef3c7; color: #b45309; border-color: #fcd34d; }
-    table { width: 100%; border-collapse: collapse; font-size: 8.5pt; margin-bottom: 18px; }
-    th, td { border: 1px solid #cbd5e1; padding: 6px; text-align: left; vertical-align: top; }
-    th { background: #3b6998; color: #ffffff; font-weight: 700; }
-    tr:nth-child(even) td { background: #f8fafc; }
-    .center { text-align: center !important; }
-    .note { font-size: 8pt; color: #475569; margin-top: 2px; }
-    .url { font-size: 7.5pt; color: #2563eb; margin-top: 2px; word-break: break-all; }
-    .signoff { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    .signoff th { background: #f1f5f9; color: #1e293b; text-align: center; }
-    .signoff td { height: 55px; text-align: center; vertical-align: bottom; font-size: 8.5pt; color: #64748b; }
-    @media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div>
-      <h1 class="title">PRE-DEPLOY DOCUMENT READINESS CHECKLIST</h1>
-      <p class="sub">Project: <strong>${escapeHtml(projectName || "Project")}</strong> &middot; Komite Deploy Verification</p>
-    </div>
-    <div class="meta">
-      <div>Generated: ${escapeHtml(generatedAt)}</div>
-      <div>Prepared By: ${escapeHtml(preparedBy || "QA Team")}</div>
-    </div>
-  </div>
-
-  <div class="verdict ${isDeployReady ? "ready" : "pending"}">
-    Deploy Committee Status: ${isDeployReady
-      ? `READY FOR DEPLOY (${mandatoryReadyCount}/${mandatoryTotalCount} Mandatory Docs Ready)`
-      : `NOT READY (${mandatoryReadyCount}/${mandatoryTotalCount} Mandatory Docs Ready)`
-    }
-  </div>
-
-  <table>
-    <thead>
-      <tr>
-        <th class="center" style="width:26px;">#</th>
-        <th class="center" style="width:34px;">Done</th>
-        <th>Document Name &amp; Notes</th>
-        <th style="width:110px;">Fase</th>
-        <th class="center" style="width:70px;">Req.</th>
-        <th style="width:78px;">Status</th>
-        <th style="width:110px;">Pemilik / PIC</th>
-        <th style="width:105px;">Verified By</th>
-      </tr>
-    </thead>
-    <tbody>${rows}</tbody>
-  </table>
-
-  <table class="signoff">
-    <thead>
-      <tr>
-        <th>Prepared By (QA)</th>
-        <th>Reviewed By (Tech Lead / PM)</th>
-        <th>Approved By (Deploy Committee)</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td>Name / Date: ____________________</td>
-        <td>Name / Date: ____________________</td>
-        <td>Name / Date: ____________________</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <script>
-    setTimeout(function () { window.focus(); window.print(); }, 180);
-  </script>
-</body>
-</html>`;
-
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-}
-
 export default function DocumentChecklistPage() {
   const params = useParams();
   const projectId = params.id as string;
@@ -270,7 +122,7 @@ export default function DocumentChecklistPage() {
     const gov = obj.qaGovernance;
     return gov && typeof gov === "object" ? (gov as Record<string, unknown>) : {};
   }, [project?.settings]);
-  const { currentUser, workspace } = useAppData();
+  const { workspace } = useAppData();
 
   const [items, setItems] = useState<DocumentChecklistItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -349,8 +201,12 @@ export default function DocumentChecklistPage() {
     const wsRaw = workspace?.settings;
     try {
       const wsObj = typeof wsRaw === "string" ? JSON.parse(wsRaw) : wsRaw;
-      if (wsObj && typeof wsObj === "object" && typeof (wsObj as Record<string, any>).qaOperations?.securityTeamEmail === "string") {
-        wsEmail = (wsObj as Record<string, any>).qaOperations.securityTeamEmail;
+      const qaOps =
+        wsObj && typeof wsObj === "object"
+          ? (wsObj as { qaOperations?: { securityTeamEmail?: unknown } }).qaOperations
+          : undefined;
+      if (typeof qaOps?.securityTeamEmail === "string") {
+        wsEmail = qaOps.securityTeamEmail;
       }
     } catch {
       // ignore
@@ -364,8 +220,18 @@ export default function DocumentChecklistPage() {
   }
   const [deleting, setDeleting] = useState(false);
 
-  // Load template confirm
+  // Bulk select, status update & delete
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkStatusValue, setBulkStatusValue] = useState<DocumentChecklistStatus>("Ready");
+  const [bulkUpdatingStatus, setBulkUpdatingStatus] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+
+  // Load template preview & selection
   const [confirmSeedScope, setConfirmSeedScope] = useState<DocumentChecklistScope | null>(null);
+  const [templateMap, setTemplateMap] = useState<Record<string, DocumentChecklistTemplateItem[]> | null>(null);
+  const [templateLoading, setTemplateLoading] = useState(false);
+  const [selectedTemplateDocs, setSelectedTemplateDocs] = useState<Set<string>>(() => new Set());
 
   const loadChecklist = useCallback(async () => {
     try {
@@ -490,11 +356,45 @@ export default function DocumentChecklistPage() {
     }
   };
 
-  const handleSeedDefaults = async (scope: DocumentChecklistScope = selectedScope) => {
+  const existingDocNameSet = useMemo(
+    () => new Set(items.map((item) => item.docName.trim().toLowerCase())),
+    [items]
+  );
+
+  const openTemplatePreview = async (scope: DocumentChecklistScope) => {
+    setConfirmSeedScope(scope);
+    let source = templateMap;
+    if (!source) {
+      setTemplateLoading(true);
+      try {
+        const res = await getDocumentChecklistTemplates(projectId);
+        source = res.templates ?? {};
+        setTemplateMap(source);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to load template preview.");
+        setConfirmSeedScope(null);
+        return;
+      } finally {
+        setTemplateLoading(false);
+      }
+    }
+    const list = source[scope] ?? [];
+    const defaultSelected = new Set(
+      list
+        .filter((item) => !existingDocNameSet.has(item.docName.trim().toLowerCase()))
+        .map((item) => item.docName)
+    );
+    setSelectedTemplateDocs(defaultSelected);
+  };
+
+  const handleSeedDefaults = async (
+    scope: DocumentChecklistScope = selectedScope,
+    selectedDocNames?: string[]
+  ) => {
     setSeeding(true);
     setError(null);
     try {
-      await seedDefaultDocumentChecklist(projectId, scope);
+      await seedDefaultDocumentChecklist(projectId, scope, selectedDocNames);
       await loadChecklist();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load template.");
@@ -508,12 +408,59 @@ export default function DocumentChecklistPage() {
     setDeleting(true);
     try {
       await deleteDocumentChecklistItem(projectId, deletingItem.id);
+      setSelectedIds((prev) => {
+        if (!prev.has(deletingItem.id)) return prev;
+        const next = new Set(prev);
+        next.delete(deletingItem.id);
+        return next;
+      });
       setDeletingItem(null);
       await loadChecklist();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete document item.");
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleBulkStatusUpdate = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setBulkUpdatingStatus(true);
+    setError(null);
+    const idSet = new Set(ids);
+    const prev = items;
+    setItems((curr) =>
+      curr.map((item) => (idSet.has(item.id) ? { ...item, status: bulkStatusValue } : item))
+    );
+    try {
+      await Promise.all(
+        ids.map((id) => updateDocumentChecklistItem(projectId, id, { status: bulkStatusValue }))
+      );
+      setSelectedIds(new Set());
+      await loadChecklist();
+    } catch (err) {
+      setItems(prev);
+      setError(err instanceof Error ? err.message : "Failed to update status for selected documents.");
+    } finally {
+      setBulkUpdatingStatus(false);
+    }
+  };
+
+  const confirmBulkDelete = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    setBulkDeleting(true);
+    setError(null);
+    try {
+      await bulkDeleteDocumentChecklistItems(projectId, ids);
+      setSelectedIds(new Set());
+      setBulkDeleteOpen(false);
+      await loadChecklist();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete selected document items.");
+    } finally {
+      setBulkDeleting(false);
     }
   };
 
@@ -687,7 +634,7 @@ export default function DocumentChecklistPage() {
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <Button variant="primary" onClick={() => setConfirmSeedScope(selectedScope)} disabled={seeding}>
+            <Button variant="primary" onClick={() => void openTemplatePreview(selectedScope)} disabled={seeding}>
               {seeding ? <IconLoader2 size={15} className="animate-spin" /> : <IconSparkles size={15} />}
               Load Template ({PROJECT_SCOPES.find((s) => s.id === selectedScope)?.label})
             </Button>
@@ -752,49 +699,132 @@ export default function DocumentChecklistPage() {
                   ))}
                 </Select>
               </div>
-              <Button variant="secondary" size="sm" onClick={() => setConfirmSeedScope(selectedScope)} disabled={seeding}>
+              <Button variant="secondary" size="sm" onClick={() => void openTemplatePreview(selectedScope)} disabled={seeding}>
                 {seeding ? <IconLoader2 size={14} className="animate-spin" /> : <IconSparkles size={14} />}
                 Load Template
               </Button>
             </div>
           </div>
 
+          {selectedIds.size > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm">
+              <div className="flex items-center gap-3">
+                <span className="font-medium tabular-nums text-[var(--foreground)]">
+                  {selectedIds.size} dokumen dipilih
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set())}
+                  className="cursor-pointer text-xs text-[var(--muted)] transition-colors hover:text-[var(--foreground)] hover:underline"
+                >
+                  Batal pilih
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <div className="w-[152px]">
+                    <Select
+                      aria-label="Bulk status target"
+                      value={bulkStatusValue}
+                      onChange={(e) => setBulkStatusValue(e.target.value as DocumentChecklistStatus)}
+                      disabled={bulkUpdatingStatus || bulkDeleting}
+                      className="text-[12.5px]"
+                    >
+                      {DOC_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void handleBulkStatusUpdate()}
+                    disabled={bulkUpdatingStatus || bulkDeleting}
+                  >
+                    {bulkUpdatingStatus && <IconLoader2 size={14} className="animate-spin" />}
+                    Ubah Status
+                  </Button>
+                </div>
+                <span aria-hidden="true" className="h-4 w-px bg-[var(--border)]" />
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => setBulkDeleteOpen(true)}
+                  disabled={bulkDeleting || bulkUpdatingStatus}
+                >
+                  <IconTrash size={14} />
+                  Hapus ({selectedIds.size})
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Checklist table */}
-          <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-[var(--border)] bg-[var(--surface-secondary)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
-                  <th className="w-10 px-3 py-2.5 text-center">No</th>
-                  <th className="w-12 px-3 py-2.5 text-center">Done</th>
+                <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--muted)]">
+                  <th className="w-10 px-3 py-2.5 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all visible documents"
+                      checked={filteredItems.length > 0 && filteredItems.every((item) => selectedIds.has(item.id))}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSelectedIds((prev) => {
+                          const next = new Set(prev);
+                          if (checked) {
+                            for (const item of filteredItems) next.add(item.id);
+                          } else {
+                            for (const item of filteredItems) next.delete(item.id);
+                          }
+                          return next;
+                        });
+                      }}
+                      className="h-4 w-4 cursor-pointer accent-[var(--brand-primary)]"
+                    />
+                  </th>
+                  <th className="w-10 px-2.5 py-2.5 text-center tabular-nums">No</th>
                   <th className="w-[180px] px-3.5 py-2.5">Fase</th>
-                  <th className="min-w-[230px] px-3.5 py-2.5">Dokumen</th>
+                  <th className="min-w-[240px] px-3.5 py-2.5">Dokumen</th>
                   <th className="w-[165px] px-3.5 py-2.5">Pemilik / PIC</th>
                   <th className="w-[100px] px-3.5 py-2.5">Req.</th>
-                  <th className="w-[135px] px-3.5 py-2.5">Status</th>
-                  <th className="w-[68px] px-3 py-2.5 text-center">Link</th>
+                  <th className="w-[140px] px-3.5 py-2.5">Status</th>
+                  <th className="w-[64px] px-3 py-2.5 text-center">Link</th>
                   <th className="w-[80px] px-3 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {filteredItems.map((item, idx) => {
-                  const isReady = item.status === "Ready";
+                  const isSelected = selectedIds.has(item.id);
                   return (
-                    <tr key={item.id} className="transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:bg-[var(--surface-secondary)]/30">
-                      <td className="px-3 py-2.5 text-center align-top font-mono text-xs text-[var(--muted-soft)]">
-                        {idx + 1}
-                      </td>
+                    <tr
+                      key={item.id}
+                      className={`transition-colors duration-[var(--motion-fast)] ease-[var(--ease-out)] ${
+                        isSelected ? "bg-[var(--surface-secondary)]" : "hover:bg-[var(--surface-secondary)]/40"
+                      }`}
+                    >
                       <td className="px-3 py-2.5 text-center align-top">
-                        <button
-                          type="button"
-                          onClick={() => void handleQuickStatusChange(item, isReady ? "Pending" : "Ready")}
-                          aria-label={isReady ? `Mark ${item.docName} as Pending` : `Mark ${item.docName} as Ready`}
-                          className={`inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border transition-[background-color,border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.95] ${isReady
-                              ? "border-[var(--success-foreground,#15803D)] bg-[var(--success-foreground,#15803D)] text-white"
-                              : "border-[var(--border-strong)] bg-[var(--background)] hover:border-[var(--brand-primary)]"
-                            }`}
-                        >
-                          {isReady && <IconCheck size={13} stroke={2.5} />}
-                        </button>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${item.docName}`}
+                          checked={isSelected}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setSelectedIds((prev) => {
+                              const next = new Set(prev);
+                              if (checked) next.add(item.id);
+                              else next.delete(item.id);
+                              return next;
+                            });
+                          }}
+                          className="mt-0.5 h-4 w-4 cursor-pointer accent-[var(--brand-primary)]"
+                        />
+                      </td>
+                      <td className="px-2.5 py-2.5 text-center align-top text-xs tabular-nums text-[var(--muted-soft)]">
+                        {idx + 1}
                       </td>
                       <td className="px-3.5 py-2.5 align-top">
                         <span className="inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] font-medium text-[var(--foreground)]">
@@ -1090,35 +1120,208 @@ export default function DocumentChecklistPage() {
 
       <ConfirmModal
         open={deletingItem !== null}
-        title="Delete document item?"
-        message={`"${deletingItem?.docName ?? ""}" will be removed from this project's deploy checklist.`}
-        confirmLabel="Delete"
+        title="Hapus dokumen ini?"
+        message={`Dokumen "${deletingItem?.docName ?? ""}" akan dihapus dari checklist project ini. File asli di luar checklist tidak ikut terhapus.`}
+        confirmLabel="Ya, Hapus"
+        cancelLabel="Batal"
+        confirmVariant="destructive"
         loading={deleting}
-        loadingLabel="Deleting…"
+        loadingLabel="Menghapus…"
         onConfirm={() => void confirmDelete()}
-        onCancel={() => setDeletingItem(null)}
+        onCancel={() => {
+          if (!deleting) setDeletingItem(null);
+        }}
       />
 
-      <ConfirmModal
-        open={confirmSeedScope !== null}
-        title="Load template dokumen?"
-        message={(() => {
-          const meta = PROJECT_SCOPES.find((s) => s.id === confirmSeedScope);
-          return `Template "${meta?.label ?? ""}" (${meta?.badge ?? ""}) akan ditambahkan ke checklist project ini. Item yang sudah ada tidak akan tertimpa.`;
-        })()}
-        confirmLabel="Ya, Load Template"
-        loading={seeding}
-        loadingLabel="Memuat template…"
-        onConfirm={async () => {
-          if (!confirmSeedScope) return;
-          const scopeToLoad = confirmSeedScope;
-          await handleSeedDefaults(scopeToLoad);
-          setConfirmSeedScope(null);
+      <Modal
+        open={bulkDeleteOpen}
+        onClose={() => {
+          if (!bulkDeleting) setBulkDeleteOpen(false);
         }}
-        onCancel={() => {
+        title={`Konfirmasi hapus ${selectedIds.size} dokumen`}
+        className="max-w-lg"
+      >
+        {(() => {
+          const selectedItems = items.filter((item) => selectedIds.has(item.id));
+          return (
+            <div className="space-y-4">
+              <p className="text-sm text-[var(--muted)]">
+                Dokumen berikut akan dihapus dari checklist project ini. Tindakan ini tidak menghapus file asli di luar checklist.
+              </p>
+              <div className="max-h-56 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/30 p-3">
+                <ul className="space-y-1.5 text-sm">
+                  {selectedItems.map((item) => (
+                    <li key={item.id} className="flex items-start justify-between gap-2">
+                      <span className="font-medium text-[var(--foreground)]">{item.docName}</span>
+                      <span className="shrink-0 text-[11px] text-[var(--muted-soft)]">{item.category}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={bulkDeleting}
+                  onClick={() => setBulkDeleteOpen(false)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={bulkDeleting || selectedIds.size === 0}
+                  onClick={() => void confirmBulkDelete()}
+                >
+                  {bulkDeleting && <IconLoader2 size={14} className="animate-spin" />}
+                  {bulkDeleting ? "Menghapus…" : `Ya, Hapus ${selectedIds.size} Dokumen`}
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+
+      <Modal
+        open={confirmSeedScope !== null}
+        onClose={() => {
           if (!seeding) setConfirmSeedScope(null);
         }}
-      />
+        title={(() => {
+          const meta = PROJECT_SCOPES.find((s) => s.id === confirmSeedScope);
+          return `Pilih dokumen dari template "${meta?.label ?? ""}"`;
+        })()}
+        className="max-w-2xl"
+      >
+        {(() => {
+          const list = confirmSeedScope && templateMap ? templateMap[confirmSeedScope] ?? [] : [];
+          const newItems = list.filter((t) => !existingDocNameSet.has(t.docName.trim().toLowerCase()));
+          const grouped = new Map<string, DocumentChecklistTemplateItem[]>();
+          for (const entry of list) {
+            const group = grouped.get(entry.category) ?? [];
+            group.push(entry);
+            grouped.set(entry.category, group);
+          }
+
+          return (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted)]">
+                <span>
+                  Centang dokumen yang ingin ditambahkan. Item yang sudah ada otomatis dilewati.
+                </span>
+                {newItems.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTemplateDocs(new Set(newItems.map((i) => i.docName)))}
+                      className="cursor-pointer font-medium text-[var(--brand-primary)] hover:underline"
+                    >
+                      Pilih semua
+                    </button>
+                    <span aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTemplateDocs(new Set())}
+                      className="cursor-pointer font-medium text-[var(--muted)] hover:text-[var(--foreground)] hover:underline"
+                    >
+                      Kosongkan
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {templateLoading ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-sm text-[var(--muted)]">
+                  <IconLoader2 size={16} className="animate-spin" />
+                  Memuat daftar dokumen template…
+                </div>
+              ) : (
+                <div className="max-h-[50vh] space-y-4 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/30 p-3">
+                  {Array.from(grouped.entries()).map(([category, groupItems]) => (
+                    <div key={category}>
+                      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
+                        {category}
+                      </p>
+                      <div className="space-y-1">
+                        {groupItems.map((entry) => {
+                          const exists = existingDocNameSet.has(entry.docName.trim().toLowerCase());
+                          const checked = selectedTemplateDocs.has(entry.docName);
+                          return (
+                            <label
+                              key={entry.docName}
+                              className={`flex items-start gap-2.5 rounded-md px-2 py-1.5 text-sm ${
+                                exists
+                                  ? "cursor-not-allowed opacity-55"
+                                  : "cursor-pointer hover:bg-[var(--surface-secondary)]"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                disabled={exists || seeding}
+                                checked={exists ? false : checked}
+                                onChange={(e) => {
+                                  const isChecked = e.target.checked;
+                                  setSelectedTemplateDocs((prev) => {
+                                    const next = new Set(prev);
+                                    if (isChecked) next.add(entry.docName);
+                                    else next.delete(entry.docName);
+                                    return next;
+                                  });
+                                }}
+                                className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="font-medium text-[var(--foreground)]">{entry.docName}</span>
+                                <span className="ml-2 text-[11px] text-[var(--muted)]">
+                                  {entry.picName}
+                                  {entry.isMandatory ? " · Wajib" : " · Opsional"}
+                                </span>
+                                {exists && (
+                                  <span className="ml-2 rounded bg-[var(--surface-secondary)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted-soft)]">
+                                    Sudah ada
+                                  </span>
+                                )}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-xs text-[var(--muted)]">
+                  {selectedTemplateDocs.size} dari {newItems.length} dokumen baru dipilih
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={seeding}
+                    onClick={() => setConfirmSeedScope(null)}
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={seeding || templateLoading || selectedTemplateDocs.size === 0}
+                    onClick={async () => {
+                      if (!confirmSeedScope) return;
+                      await handleSeedDefaults(confirmSeedScope, Array.from(selectedTemplateDocs));
+                      setConfirmSeedScope(null);
+                    }}
+                  >
+                    {seeding && <IconLoader2 size={14} className="animate-spin" />}
+                    {seeding ? "Memuat…" : `Load ${selectedTemplateDocs.size} Dokumen`}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
     </StandardPageLayout>
   );
 }

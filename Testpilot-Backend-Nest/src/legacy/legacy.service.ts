@@ -19,6 +19,7 @@ import { isCoverageAnalysisRequest, notificationLinks, notificationMessages, run
 import { runInZyraLanguage, zyraReplyLanguage } from "./zyra-language-context";
 import { zyraCompletedActivityEntries } from "./zyra-reply-guards";
 import { ZyraChatSessionService } from "./zyra-chat-session.service";
+import { buildRuangQaProductGuideContext, wantsRuangQaProductGuide } from "./ruangqa-product-guide";
 import { AutomationAgentsService } from "../automation-agents/automation-agents.service";
 import { PerformanceTestsService } from "../performance-tests/performance-tests.service";
 import { DataValidationService } from "../data-validation/data-validation.service";
@@ -4608,6 +4609,8 @@ export class LegacyService implements OnModuleInit {
     const wantsReportsOp = LegacyService.wantsReportsContext(message);
     const wantsKnowledgeOp = capabilities.knowledgeBase && LegacyService.wantsKnowledgeContext(message);
     const wantsWorkspaceOp = LegacyService.wantsWorkspaceContext(message);
+    const wantsProductGuide = wantsRuangQaProductGuide(message);
+    const productGuideContext = wantsProductGuide ? buildRuangQaProductGuideContext(message) : "";
     const wantsQaAssessmentOp = capabilities.qaAssessment && /\b(qa\s*assessment|assessment|handover|risk\s*level|final\s*risk|final\s*severity|severity|impact\s*area|pic\s*qa|qa\s*lead|notes?\s*reason|observasi\s*awal)\b/i.test(message);
     const hasGroundingContext =
       knowledgeForChat.length > 0 ||
@@ -4837,6 +4840,7 @@ export class LegacyService implements OnModuleInit {
       ...(reportsContext ? ["Reports & Insights live metrics (use exact figures; do not invent numbers):", reportsContext, ""] : []),
       ...(knowledgeOpsContext ? ["Knowledge Base structure, documents, AI memory & trash snapshot:", knowledgeOpsContext, ""] : []),
       ...(workspaceContext ? ["Ruang QA workspace overview (members, activity log, agent tasks, custom fields/tags, integrations, dashboard):", workspaceContext, ""] : []),
+      ...(productGuideContext ? ["Ruang QA product & UI guide (use this accurately when explaining menus, fields, roles, or workflows — do not invent menu names or fields):", productGuideContext, ""] : []),
       "Recent chat (each assistant turn is annotated with what it actually wrote to the repository —",
       "trust the annotation over the wording of the reply, which may describe testcases that were never saved):",
       this.zyraTranscript(chronologicalHistory),

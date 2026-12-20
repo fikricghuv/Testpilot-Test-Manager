@@ -49,6 +49,7 @@ import {
   FieldLabel,
 } from "@/components/ui";
 import { ProjectIconPicker, type ProjectIconValue } from "@/components/ProjectIconPicker";
+import { OPTIONAL_MODULES, resolveModuleFlags, type ProjectModuleFlags } from "@/lib/projectModules";
 import { avatarColor } from "@/lib/avatarColors";
 import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
@@ -98,13 +99,6 @@ type SettingsTab = "general" | "qaGovernance" | "testRuns" | "members" | "apiTok
 type ProjectMember = { userId: string; email: string; name: string; role: string; joinedAt: string };
 type WorkspaceMember = { userId: string; email: string; name: string; role: string; joinedAt: string };
 
-const PLATFORM_ROLES = [
-  { value: "owner", label: "Admin" },
-  { value: "manager", label: "Department Head" },
-  { value: "team_lead", label: "Team Lead" },
-  { value: "qa_engineer", label: "Tester" },
-] as const;
-
 function normalizeRole(role: string): "owner" | "manager" | "team_lead" | "qa_engineer" {
   const n = (role ?? "").trim().toLowerCase().replace(/-/g, "_").replace(/ /g, "_");
   if (n === "owner" || n === "admin") return "owner";
@@ -140,18 +134,9 @@ export default function ProjectSettingsPage() {
   const [testcaseIdPrefix, setTestcaseIdPrefix] = useState(() =>
     normalizeTestcaseIdPrefix(String(parseProjectSettings(project.settings).testcaseIdPrefix || project.key || "TC"))
   );
-  const [enablePerformance, setEnablePerformance] = useState<boolean>(() => {
-    const val = parseProjectSettings(project.settings).enablePerformance;
-    return typeof val === "boolean" ? val : true;
-  });
-  const [enableAiEval, setEnableAiEval] = useState<boolean>(() => {
-    const val = parseProjectSettings(project.settings).enableAiEval;
-    return typeof val === "boolean" ? val : true;
-  });
-  const [enableDataValidation, setEnableDataValidation] = useState<boolean>(() => {
-    const val = parseProjectSettings(project.settings).enableDataValidation;
-    return typeof val === "boolean" ? val : true;
-  });
+  const [moduleFlags, setModuleFlags] = useState<ProjectModuleFlags>(() =>
+    resolveModuleFlags(parseProjectSettings(project.settings))
+  );
   const [workflowStageInput, setWorkflowStageInput] = useState<ProjectWorkflowStage | "auto">(() =>
     project.workflowStageMode === "manual" && project.workflowStage
       ? (project.workflowStage as ProjectWorkflowStage)
@@ -234,9 +219,6 @@ export default function ProjectSettingsPage() {
   // members logic) because the Custom Fields tab needs the role check to decide whether
   // to even appear — unlike every other tab, which stays visible with only in-tab actions
   // gated, this one must be absent (not just read-only) for non-owner/manager roles.
-  const currentUserRole = currentUserId
-    ? normalizeRole(projectMembers.find((m) => m.userId === currentUserId)?.role ?? "qa_engineer")
-    : "qa_engineer";
   const canManageCustomFields = true;
   const canEditProjectSettings = true;
   const visibleTabs = useMemo<Array<{ key: SettingsTab; label: string }>>(
@@ -374,9 +356,7 @@ export default function ProjectSettingsPage() {
       const nextSettings: ProjectSettingsPayload = {
         ...currentSettings,
         testcaseIdPrefix: normalizeTestcaseIdPrefix(testcaseIdPrefix) || "TC",
-        enablePerformance,
-        enableAiEval,
-        enableDataValidation,
+        ...moduleFlags,
         testRunEnvironments: environmentsToSave.map((item) => ({
           name: item.name.trim(),
           url: item.url.trim(),
@@ -407,9 +387,7 @@ export default function ProjectSettingsPage() {
       setTestRunEnvironments(normalizeTestRunEnvironments(refreshedSettings.testRunEnvironments));
       const savedIcon = extractProjectIcon(refreshedSettings);
       setIcon({ color: savedIcon?.color ?? null, glyph: savedIcon?.glyph ?? null });
-      setEnablePerformance(typeof refreshedSettings.enablePerformance === "boolean" ? refreshedSettings.enablePerformance : true);
-      setEnableAiEval(typeof refreshedSettings.enableAiEval === "boolean" ? refreshedSettings.enableAiEval : true);
-      setEnableDataValidation(typeof refreshedSettings.enableDataValidation === "boolean" ? refreshedSettings.enableDataValidation : true);
+      setModuleFlags(resolveModuleFlags(refreshedSettings));
       setGovDefaultPod(String(refreshedSettings.qaGovernance?.defaultPod || ""));
       setGovDefaultScope(
         refreshedSettings.qaGovernance?.defaultScope === "cr_trd" ||
@@ -760,49 +738,27 @@ export default function ProjectSettingsPage() {
                 <Field>
                   <FieldLabel>Optional Modules</FieldLabel>
                   <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/40 p-3">
-                    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={enablePerformance}
-                        onChange={(e) => setEnablePerformance(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
-                      />
-                      <span>
-                        <span className="font-medium text-[var(--foreground)]">Performance</span>
-                        <span className="block text-xs text-[var(--muted)]">
-                          Tampilkan menu Performance testing di sidebar project ini.
+                    {OPTIONAL_MODULES.map((mod) => (
+                      <label key={mod.key} className="flex cursor-pointer items-start gap-2.5 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={moduleFlags[mod.key]}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setModuleFlags((prev) => ({ ...prev, [mod.key]: checked }));
+                          }}
+                          className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                        />
+                        <span>
+                          <span className="font-medium text-[var(--foreground)]">{mod.label}</span>
+                          <span className="block text-xs text-[var(--muted)]">{mod.description}</span>
                         </span>
-                      </span>
-                    </label>
-                    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={enableAiEval}
-                        onChange={(e) => setEnableAiEval(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
-                      />
-                      <span>
-                        <span className="font-medium text-[var(--foreground)]">AI Eval</span>
-                        <span className="block text-xs text-[var(--muted)]">
-                          Tampilkan menu AI Eval di sidebar project ini.
-                        </span>
-                      </span>
-                    </label>
-                    <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={enableDataValidation}
-                        onChange={(e) => setEnableDataValidation(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
-                      />
-                      <span>
-                        <span className="font-medium text-[var(--foreground)]">Data Validation</span>
-                        <span className="block text-xs text-[var(--muted)]">
-                          Tampilkan menu Data Validation di sidebar project ini.
-                        </span>
-                      </span>
-                    </label>
+                      </label>
+                    ))}
                   </div>
+                  <p className="mt-1 text-[11px] text-[var(--muted)]">
+                    Menu wajib selalu tampil: Project home, Activity stream, QA Assessment, Bugs, Doc Checklist, Release Readiness, dan Project settings.
+                  </p>
                 </Field>
                 <Button type="submit" disabled={saving}>
                   {saving ? "Saving…" : "Save"}

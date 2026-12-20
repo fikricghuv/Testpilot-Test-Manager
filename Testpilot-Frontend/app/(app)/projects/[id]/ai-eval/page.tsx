@@ -427,7 +427,7 @@ export default function ProjectAiEvalPage() {
       ? (project.settings as Record<string, unknown>)
       : {};
   const isAiEvalEnabled =
-    typeof projectSettings.enableAiEval === "boolean" ? projectSettings.enableAiEval : true;
+    typeof projectSettings.enableAiEval === "boolean" ? projectSettings.enableAiEval : false;
 
   if (!isAiEvalEnabled) {
     return (

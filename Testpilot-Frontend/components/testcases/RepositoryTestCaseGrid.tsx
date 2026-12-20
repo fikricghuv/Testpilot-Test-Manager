@@ -93,6 +93,7 @@ const COMPACT_COLUMNS: GridColumnDef[] = [
   { key: "title", label: "Scenario / Test Case", isText: true, multiline: true, minWidth: 180 },
   { key: "suiteId", label: "Suite", isText: false, minWidth: 110 },
   { key: "testLayer", label: "Type Layer", isText: false, minWidth: 95 },
+  { key: "scenarioType", label: "Scenario Type", isText: false, minWidth: 120 },
   { key: "type", label: "Type", isText: false, minWidth: 100 },
   { key: "priority", label: "Priority", isText: false, minWidth: 80 },
   { key: "status", label: "Status", isText: false, minWidth: 95 },

@@ -878,18 +878,22 @@ export class TestcasesService {
       id: string;
       external_id: string | null;
       title: string | null;
+      component: string | null;
       preconditions: string | null;
       steps: unknown;
       priority: string | null;
       type: string | null;
+      scenario_type: string | null;
       status: string | null;
       automation_status: string | null;
     }>(
       `${suiteSubtreeCteSql}SELECT testcases.id, testcases.external_id, testcases.title,
+              COALESCE(testcases.component, '') AS component,
               COALESCE(testcases.preconditions, '') AS preconditions,
               testcases.steps,
               COALESCE(testcases.priority, '') AS priority,
               COALESCE(testcases.type, '') AS type,
+              COALESCE(testcases.scenario_type, '') AS scenario_type,
               COALESCE(testcases.status, '') AS status,
               COALESCE(testcases.automation_status, '') AS automation_status
        FROM testcases
@@ -899,6 +903,101 @@ export class TestcasesService {
        ORDER BY ${orderBySql}`,
       values
     );
+
+    const tcIds = casesRes.rows.map((r) => r.id);
+    const latestExecByTc = new Map<
+      string,
+      { status: string; actualResult: string; environment: string; buildVersion: string; executedAt: string | null }
+    >();
+    const defectsByTc = new Map<string, string[]>();
+    const defectSeen = new Set<string>();
+    const defectCounts = { critical: 0, high: 0, medium: 0, low: 0 };
+    let latestEnvironment = "";
+    let latestBuildVersion = "";
+    let latestTestDate: string | null = null;
+
+    if (tcIds.length > 0) {
+      const execRes = await this.db
+        .query<{
+          testcase_id: string;
+          status: string | null;
+          actual_result: string | null;
+          environment: string | null;
+          build_version: string | null;
+          executed_at: string | null;
+        }>(
+          `SELECT DISTINCT ON (ci.testcase_id)
+                  ci.testcase_id,
+                  e.status,
+                  e.actual_result,
+                  c.environment,
+                  c.build_version,
+                  COALESCE(e.executed_at, e.updated_at)::text AS executed_at
+           FROM executions e
+           JOIN cycle_items ci ON ci.id = e.cycle_item_id
+           JOIN cycles c ON c.id = ci.cycle_id
+           WHERE ci.testcase_id = ANY($1::uuid[])
+             AND e.deleted_at IS NULL
+             AND ci.deleted_at IS NULL
+             AND c.deleted_at IS NULL
+           ORDER BY ci.testcase_id, COALESCE(e.executed_at, e.updated_at) DESC NULLS LAST`,
+          [tcIds]
+        )
+        .catch(() => ({ rows: [] }));
+
+      for (const ex of execRes.rows) {
+        latestExecByTc.set(ex.testcase_id, {
+          status: ex.status || "",
+          actualResult: ex.actual_result || "",
+          environment: ex.environment || "",
+          buildVersion: ex.build_version || "",
+          executedAt: ex.executed_at || null,
+        });
+        if (!latestEnvironment && ex.environment) latestEnvironment = ex.environment;
+        if (!latestBuildVersion && ex.build_version) latestBuildVersion = ex.build_version;
+        if (ex.executed_at && (!latestTestDate || ex.executed_at > latestTestDate)) {
+          latestTestDate = ex.executed_at;
+        }
+      }
+
+      const bugRes = await this.db
+        .query<{
+          bug_id: string;
+          testcase_id: string;
+          external_id: string | null;
+          title: string | null;
+          severity: string | null;
+        }>(
+          `SELECT b.id AS bug_id,
+                  bl.testcase_id,
+                  b.external_id,
+                  b.title,
+                  b.severity
+           FROM bug_links bl
+           JOIN bugs b ON b.id = bl.bug_id
+           WHERE bl.testcase_id = ANY($1::uuid[])
+             AND bl.deleted_at IS NULL
+             AND b.deleted_at IS NULL`,
+          [tcIds]
+        )
+        .catch(() => ({ rows: [] }));
+
+      for (const bug of bugRes.rows) {
+        const label = bug.external_id || bug.title || "BUG";
+        const list = defectsByTc.get(bug.testcase_id) ?? [];
+        if (!list.includes(label)) list.push(label);
+        defectsByTc.set(bug.testcase_id, list);
+
+        if (!defectSeen.has(bug.bug_id)) {
+          defectSeen.add(bug.bug_id);
+          const sev = String(bug.severity || "").trim().toLowerCase();
+          if (sev === "critical") defectCounts.critical += 1;
+          else if (sev === "high") defectCounts.high += 1;
+          else if (sev === "medium") defectCounts.medium += 1;
+          else if (sev === "low") defectCounts.low += 1;
+        }
+      }
+    }
 
     const cases: TestSuitePdfCaseItem[] = casesRes.rows.map((row) => {
       const parsedSteps = this.legacy.safeSteps(row.steps);
@@ -913,15 +1012,24 @@ export class TestcasesService {
         })
         .filter((s) => s.action || s.expectedResult);
 
+      const latestExec = latestExecByTc.get(row.id);
+
       return {
         externalId: row.external_id || "",
         title: row.title || "",
+        moduleName: row.component || suite.name || "",
         preconditions: row.preconditions || "",
+        testData: "",
         steps: formattedSteps,
         priority: row.priority || "",
-        type: row.type || "",
+        type: row.scenario_type || row.type || "",
         status: row.status || "",
         automationStatus: row.automation_status || "",
+        actualResult: latestExec?.actualResult || "",
+        executionResult: latestExec?.status || "",
+        defectLinks: defectsByTc.get(row.id) ?? [],
+        evidence: "",
+        notes: "",
       };
     });
 
@@ -964,6 +1072,14 @@ export class TestcasesService {
       year: "numeric",
     });
 
+    const testDateLabel = latestTestDate
+      ? new Date(latestTestDate).toLocaleDateString("id-ID", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
+      : exportedAtLabel;
+
     const html = buildTestSuiteCasesPdfHtml({
       projectName,
       suiteName: suite.name || "Test Suite",
@@ -971,6 +1087,11 @@ export class TestcasesService {
       selectionNote,
       includePo,
       poName,
+      environment: latestEnvironment,
+      buildVersion: latestBuildVersion,
+      testingType: typeof query.testingType === "string" ? query.testingType.trim() : "",
+      testDateLabel,
+      defectCounts,
       cases,
       steps: sigSteps,
     });
@@ -978,21 +1099,21 @@ export class TestcasesService {
     const buffer = await renderPdfFromHtml({
       html,
       landscape: true,
-      footerTemplate: `<div style="width:100%;font-size:8px;color:#64748b;padding:0 11mm;display:flex;justify-content:space-between;"><span>Test Cases — ${escHtml(suite.name || "Test Suite")}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
-      margin: { top: "10mm", bottom: "13mm", left: "11mm", right: "11mm" },
+      footerTemplate: `<div style="width:100%;font-size:7.5px;color:#64748b;padding:0 7mm;display:flex;justify-content:space-between;"><span>${escHtml(projectName)} · ${escHtml(suite.name || "Test Suite")}</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
+      margin: { top: "8mm", bottom: "11mm", left: "7mm", right: "7mm" },
     });
 
-    const safeSuiteSlug = String(suite.name || "suite")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "suite";
+    const safeSuiteName = String(suite.name || "Suite")
+      .replace(/[\\/:*?"<>|]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() || "Suite";
 
     void this.legacy.logProjectActivity(projectId, uid, "exported_pdf", "suite", suite.id, suite.name, {
       count: cases.length,
     });
 
     return {
-      fileName: `testcases-${safeSuiteSlug}.pdf`,
+      fileName: `Test Scenario - ${safeSuiteName}.pdf`,
       buffer,
     };
   }

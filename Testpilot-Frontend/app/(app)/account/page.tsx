@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconPencil, IconTrash, IconUpload } from "@tabler/icons-react";
+import { IconPencil, IconShieldCheck, IconTrash, IconUpload } from "@tabler/icons-react";
 import { changePassword, getUserErrorMessage, updateProfile } from "@/lib/api";
-import { Button, Card, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, Input, Modal, PasswordInput, PhoneInput } from "@/components/ui";
+import { Button, ConfirmModal, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, Input, Modal, PasswordInput, PhoneInput } from "@/components/ui";
 import { AccountPageSkeleton } from "@/components/skeletons";
+import { avatarColor } from "@/lib/avatarColors";
 import {
   MOBILE_NUMBER_MAX_LENGTH,
   normalizeMobileNumber,
@@ -33,6 +34,7 @@ export default function AccountPage() {
   const [signatureError, setSignatureError] = useState("");
   const [signatureSuccess, setSignatureSuccess] = useState("");
   const [sigTab, setSigTab] = useState<"upload" | "draw">("upload");
+  const [confirmClearSigOpen, setConfirmClearSigOpen] = useState(false);
   const sigCanvasRef = useRef<HTMLCanvasElement>(null);
   const sigDrawingRef = useRef(false);
   const sigHasStrokesRef = useRef(false);
@@ -107,6 +109,17 @@ export default function AccountPage() {
 
   function startEditingMobile() {
     setIsEditingMobile(true);
+  }
+
+  function cancelProfileEditing() {
+    setFirstNameDraft(firstName);
+    setLastNameDraft(lastName);
+    setMobileNumberDraft(mobileNumber);
+    setIsEditingFirstName(false);
+    setIsEditingLastName(false);
+    setIsEditingMobile(false);
+    setProfileError("");
+    setProfileSuccess(false);
   }
 
   async function handleProfileSubmit(e: React.FormEvent) {
@@ -265,6 +278,7 @@ export default function AccountPage() {
       setSignatureDataUrl(null);
       setSignatureDraft(null);
       clearSigCanvas();
+      setConfirmClearSigOpen(false);
       setSignatureSuccess("Tanda tangan berhasil dihapus.");
       refetchCurrentUser();
     } catch (err) {
@@ -367,106 +381,122 @@ export default function AccountPage() {
     return <AccountPageSkeleton />;
   }
 
+  const fullName = [firstName, lastName].filter(Boolean).join(" ").trim();
+  const displayName = fullName || email || "Pengguna";
+  const initials = fullName
+    ? [firstName[0], lastName[0]].filter(Boolean).join("").toUpperCase() || fullName.slice(0, 2).toUpperCase()
+    : (email || "U").slice(0, 2).toUpperCase();
+  const avatarSeed = currentUser?.userId || email || fullName || "?";
+
   return (
-    <div className="mx-auto max-w-2xl space-y-5 p-6">
-      <div>
-        <h1 className="text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[var(--foreground)]">My Account</h1>
-        <p className="mt-1 text-[13px] text-[var(--muted-soft)]">Manage your personal account settings.</p>
+    <div className="mx-auto w-full max-w-3xl px-6 py-8">
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-6 py-6 sm:px-8 sm:py-7">
+      {/* Identity header — flat, quiet, puts the person first */}
+      <div className="flex items-center gap-4 border-b border-[var(--border)] pb-6">
+        <div
+          aria-hidden="true"
+          className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-sm font-semibold text-white"
+          style={{ backgroundColor: avatarColor(avatarSeed) }}
+        >
+          {initials}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[var(--foreground)]">
+            {displayName}
+          </h1>
+          <p className="mt-0.5 truncate text-[13px] text-[var(--muted)]">{email}</p>
+        </div>
       </div>
 
-      <Card className="p-5 space-y-4">
+      {/* Section 1: Profil */}
+      <section className="grid grid-cols-1 gap-6 border-b border-[var(--border)] py-6 md:grid-cols-[200px_1fr]">
         <div>
-          <h2 className="text-base font-semibold text-[var(--foreground)]">Profile</h2>
+          <h2 className="text-[14px] font-semibold text-[var(--foreground)]">Profil</h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--muted)]">
+            Nama dan nomor kontak yang tampil di komentar, test run, dan laporan.
+          </p>
         </div>
-        {/*
-          * Basecamp 10212498688 — the profile showed nothing but the email. First name, Last name and
-          * Mobile number are collected at signup, invite registration, and (via the one-time
-          * /complete-profile step) passwordless OTP sign-in — see SignupService, AuthService.me/
-          * completeProfile, and app/complete-profile/page.tsx. They're also editable here afterward
-          * through PATCH /api/auth/me, for anyone who mistyped at signup or wants to update them.
-          *
-          * No profile picture field here: avatar_url exists on the users table but is intentionally
-          * not exposed through this screen — the top-right avatar and every other avatar in the app
-          * show initials only.
-          */}
-        <form onSubmit={handleProfileSubmit} className="space-y-4">
-          <Field>
-            <FieldLabel htmlFor="account-first-name">First Name</FieldLabel>
-            <div className="flex items-center gap-2">
-              <Input
-                id="account-first-name"
-                ref={firstNameInputRef}
-                type="text"
-                value={firstNameDraft}
-                onChange={(e) => {
-                  setFirstNameDraft(e.target.value);
-                  if (profileError) setProfileError("");
-                  setProfileSuccess(false);
-                }}
-                placeholder="Your first name"
-                readOnly={!isEditingFirstName}
-                disabled={profileSaving}
-                maxLength={SIGNUP_NAME_MAX_LENGTH}
-                className={!isEditingFirstName ? "cursor-default bg-[var(--surface-secondary)]" : undefined}
-              />
-              {!isEditingFirstName && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  onClick={startEditingFirstName}
-                  disabled={profileSaving}
-                  title="Edit first name"
-                  aria-label="Edit first name"
-                  className="shrink-0"
-                >
-                  <IconPencil size={14} stroke={1.75} />
-                </Button>
-              )}
-            </div>
-          </Field>
 
-          <Field>
-            <FieldLabel htmlFor="account-last-name">Last Name</FieldLabel>
-            <div className="flex items-center gap-2">
-              <Input
-                id="account-last-name"
-                ref={lastNameInputRef}
-                type="text"
-                value={lastNameDraft}
-                onChange={(e) => {
-                  setLastNameDraft(e.target.value);
-                  if (profileError) setProfileError("");
-                  setProfileSuccess(false);
-                }}
-                placeholder="Your last name"
-                readOnly={!isEditingLastName}
-                disabled={profileSaving}
-                maxLength={SIGNUP_NAME_MAX_LENGTH}
-                className={!isEditingLastName ? "cursor-default bg-[var(--surface-secondary)]" : undefined}
-              />
-              {!isEditingLastName && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  onClick={startEditingLastName}
+        <form onSubmit={handleProfileSubmit} className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field>
+              <FieldLabel htmlFor="account-first-name">Nama Depan</FieldLabel>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  id="account-first-name"
+                  ref={firstNameInputRef}
+                  type="text"
+                  value={firstNameDraft}
+                  onChange={(e) => {
+                    setFirstNameDraft(e.target.value);
+                    if (profileError) setProfileError("");
+                    setProfileSuccess(false);
+                  }}
+                  placeholder="Nama depan"
+                  readOnly={!isEditingFirstName}
                   disabled={profileSaving}
-                  title="Edit last name"
-                  aria-label="Edit last name"
-                  className="shrink-0"
-                >
-                  <IconPencil size={14} stroke={1.75} />
-                </Button>
-              )}
-            </div>
-          </Field>
+                  maxLength={SIGNUP_NAME_MAX_LENGTH}
+                  className={!isEditingFirstName ? "cursor-default bg-[var(--surface-secondary)]" : undefined}
+                />
+                {!isEditingFirstName && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon"
+                    onClick={startEditingFirstName}
+                    disabled={profileSaving}
+                    title="Edit nama depan"
+                    aria-label="Edit nama depan"
+                    className="shrink-0"
+                  >
+                    <IconPencil size={14} stroke={1.5} />
+                  </Button>
+                )}
+              </div>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="account-last-name">Nama Belakang</FieldLabel>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  id="account-last-name"
+                  ref={lastNameInputRef}
+                  type="text"
+                  value={lastNameDraft}
+                  onChange={(e) => {
+                    setLastNameDraft(e.target.value);
+                    if (profileError) setProfileError("");
+                    setProfileSuccess(false);
+                  }}
+                  placeholder="Nama belakang"
+                  readOnly={!isEditingLastName}
+                  disabled={profileSaving}
+                  maxLength={SIGNUP_NAME_MAX_LENGTH}
+                  className={!isEditingLastName ? "cursor-default bg-[var(--surface-secondary)]" : undefined}
+                />
+                {!isEditingLastName && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon"
+                    onClick={startEditingLastName}
+                    disabled={profileSaving}
+                    title="Edit nama belakang"
+                    aria-label="Edit nama belakang"
+                    className="shrink-0"
+                  >
+                    <IconPencil size={14} stroke={1.5} />
+                  </Button>
+                )}
+              </div>
+            </Field>
+          </div>
 
           <Field>
             <FieldLabel htmlFor="account-mobile-number">
-              Mobile Number <span className="font-normal text-[var(--muted-soft)]">(Optional)</span>
+              Nomor Telepon <span className="font-normal text-[var(--muted-soft)]">(opsional)</span>
             </FieldLabel>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <PhoneInput
                 id="account-mobile-number"
                 value={mobileNumberDraft}
@@ -487,11 +517,11 @@ export default function AccountPage() {
                   size="icon"
                   onClick={startEditingMobile}
                   disabled={profileSaving}
-                  title="Edit mobile number"
-                  aria-label="Edit mobile number"
+                  title="Edit nomor telepon"
+                  aria-label="Edit nomor telepon"
                   className="shrink-0"
                 >
-                  <IconPencil size={14} stroke={1.75} />
+                  <IconPencil size={14} stroke={1.5} />
                 </Button>
               )}
             </div>
@@ -509,96 +539,113 @@ export default function AccountPage() {
             />
           </Field>
 
-          <Field>
-            <FieldLabel htmlFor="account-password">Password</FieldLabel>
-            <div className="flex items-center gap-2">
-              <Input
-                id="account-password"
-                type="text"
-                value="••••••••••••"
-                readOnly
-                disabled
-                className="cursor-default bg-[var(--surface-secondary)] tracking-widest"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={openChangePassword}
-              className="w-fit text-[13px] font-medium text-[var(--accent-light)] hover:underline"
-            >
-              {hasPassword ? "Change password" : "Set a password"}
-            </button>
-          </Field>
-
           {profileError && <FieldError>{profileError}</FieldError>}
           {profileSuccess && !profileError && (
-            <p className="text-[13px] text-[var(--success-foreground)]">Profile updated.</p>
+            <p className="text-[13px] text-[var(--success-foreground)]">Profil berhasil diperbarui.</p>
           )}
 
-          <div className="flex justify-end">
-            <Button type="submit" disabled={profileSaving || !anyFieldEditing}>
-              {profileSaving ? "Saving…" : "Save Profile"}
-            </Button>
-          </div>
+          {anyFieldEditing && (
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={profileSaving}
+                onClick={cancelProfileEditing}
+              >
+                Batal
+              </Button>
+              <Button type="submit" disabled={profileSaving}>
+                {profileSaving ? "Menyimpan…" : "Simpan Profil"}
+              </Button>
+            </div>
+          )}
         </form>
-      </Card>
+      </section>
 
-      <Card className="p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-base font-semibold text-[var(--foreground)]">Tanda Tangan Digital (TTD)</h2>
-            <p className="mt-0.5 text-[12.5px] text-[var(--muted-soft)]">
-              Digunakan untuk auto-sign pada dokumen (Release Readiness, QA Test Plan, dll.) bersama Nama Lengkap Anda:{" "}
-              <strong className="text-[var(--foreground)]">
-                {[firstName, lastName].filter(Boolean).join(" ") || email || "—"}
-              </strong>
-            </p>
+      {/* Section 2: Keamanan */}
+      <section className="grid grid-cols-1 gap-6 border-b border-[var(--border)] py-6 md:grid-cols-[200px_1fr]">
+        <div>
+          <h2 className="text-[14px] font-semibold text-[var(--foreground)]">Keamanan</h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--muted)]">
+            Kelola kata sandi untuk masuk ke akun Ruang QA Anda.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5">
+          <div className="flex items-center gap-3 min-w-0">
+            <IconShieldCheck size={18} stroke={1.5} className="shrink-0 text-[var(--muted)]" />
+            <div className="min-w-0">
+              <p className="text-[13.5px] font-medium text-[var(--foreground)]">Password</p>
+              <p className="text-[12px] text-[var(--muted)]">
+                {hasPassword
+                  ? "Password aktif. Mengubah password akan mengeluarkan semua sesi Anda."
+                  : "Anda belum mengatur password (masuk menggunakan kode OTP)."}
+              </p>
+            </div>
           </div>
-          {signatureDataUrl && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() => void handleClearSavedSignature()}
-              disabled={signatureSaving}
-            >
-              <IconTrash size={14} />
-              Hapus TTD
-            </Button>
-          )}
+          <Button type="button" variant="secondary" size="sm" onClick={openChangePassword}>
+            {hasPassword ? "Ubah Password" : "Atur Password"}
+          </Button>
+        </div>
+      </section>
+
+      {/* Section 3: Tanda Tangan Digital */}
+      <section className="grid grid-cols-1 gap-6 pt-6 md:grid-cols-[200px_1fr]">
+        <div>
+          <h2 className="text-[14px] font-semibold text-[var(--foreground)]">Tanda Tangan Digital</h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--muted)]">
+            Dipakai untuk auto-sign dokumen seperti Release Readiness dan QA Test Plan atas nama{" "}
+            <strong className="font-medium text-[var(--foreground)]">{displayName}</strong>.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 border-b border-[var(--border)] pb-2">
-          <button
-            type="button"
-            onClick={() => setSigTab("upload")}
-            className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-              sigTab === "upload"
-                ? "bg-[var(--brand-soft)] text-[var(--accent-light)]"
-                : "text-[var(--muted)] hover:text-[var(--foreground)]"
-            }`}
-          >
-            Upload Gambar (PNG/JPG)
-          </button>
-          <button
-            type="button"
-            onClick={() => setSigTab("draw")}
-            className={`cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors ${
-              sigTab === "draw"
-                ? "bg-[var(--brand-soft)] text-[var(--accent-light)]"
-                : "text-[var(--muted)] hover:text-[var(--foreground)]"
-            }`}
-          >
-            Gambar di Canvas
-          </button>
-        </div>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)]">
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setSigTab("upload")}
+                className={`cursor-pointer border-b-2 pb-2 text-[13px] font-medium transition-colors ${
+                  sigTab === "upload"
+                    ? "border-[var(--foreground)] text-[var(--foreground)]"
+                    : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+                }`}
+              >
+                Upload Gambar
+              </button>
+              <button
+                type="button"
+                onClick={() => setSigTab("draw")}
+                className={`cursor-pointer border-b-2 pb-2 text-[13px] font-medium transition-colors ${
+                  sigTab === "draw"
+                    ? "border-[var(--foreground)] text-[var(--foreground)]"
+                    : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+                }`}
+              >
+                Gambar di Canvas
+              </button>
+            </div>
+            {signatureDataUrl && (
+              <button
+                type="button"
+                onClick={() => setConfirmClearSigOpen(true)}
+                disabled={signatureSaving}
+                className="mb-1.5 inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] font-medium text-[var(--error-foreground)] transition-colors hover:underline disabled:opacity-50"
+              >
+                <IconTrash size={14} stroke={1.5} />
+                Hapus TTD
+              </button>
+            )}
+          </div>
 
-        {sigTab === "upload" ? (
-          <div className="space-y-3">
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface-secondary)]/40 px-4 py-5 text-center hover:border-[var(--brand-primary)]">
-              <IconUpload size={20} className="text-[var(--muted)]" />
+          {sigTab === "upload" ? (
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--surface-secondary)]/30 px-4 py-6 text-center transition-colors hover:border-[var(--foreground)]">
+              <IconUpload size={18} stroke={1.5} className="text-[var(--muted)]" />
               <span className="text-[13px] font-medium text-[var(--foreground)]">
-                Pilih file PNG atau JPG (maks 2 MB, mendukung background transparan)
+                Pilih file PNG atau JPG
+              </span>
+              <span className="text-[12px] text-[var(--muted)]">
+                Maksimal 2 MB · mendukung background transparan
               </span>
               <input
                 type="file"
@@ -607,54 +654,70 @@ export default function AccountPage() {
                 className="hidden"
               />
             </label>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-white">
-              <canvas
-                ref={sigCanvasRef}
-                width={520}
-                height={160}
-                onPointerDown={handleSigPointerDown}
-                onPointerMove={handleSigPointerMove}
-                onPointerUp={handleSigPointerUp}
-                onPointerLeave={handleSigPointerUp}
-                className="h-40 w-full touch-none cursor-crosshair"
-              />
+          ) : (
+            <div className="space-y-2">
+              <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-white">
+                <canvas
+                  ref={sigCanvasRef}
+                  width={520}
+                  height={160}
+                  onPointerDown={handleSigPointerDown}
+                  onPointerMove={handleSigPointerMove}
+                  onPointerUp={handleSigPointerUp}
+                  onPointerLeave={handleSigPointerUp}
+                  className="h-36 w-full touch-none cursor-crosshair"
+                />
+              </div>
+              <div className="flex justify-end">
+                <Button type="button" variant="secondary" size="sm" onClick={clearSigCanvas}>
+                  Bersihkan Canvas
+                </Button>
+              </div>
             </div>
-            <div className="flex justify-end">
-              <Button type="button" variant="secondary" size="sm" onClick={clearSigCanvas}>
-                Bersihkan Canvas
-              </Button>
+          )}
+
+          {signatureDraft && (
+            <div className="space-y-1.5">
+              <p className="text-[12px] font-medium text-[var(--muted)]">Preview</p>
+              <div className="flex h-24 items-center justify-center rounded-lg border border-[var(--border)] bg-white p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={signatureDraft} alt="Preview tanda tangan" className="max-h-18 max-w-full object-contain" />
+              </div>
             </div>
+          )}
+
+          {signatureError && <FieldError>{signatureError}</FieldError>}
+          {signatureSuccess && !signatureError && (
+            <p className="text-[13px] text-[var(--success-foreground)]">{signatureSuccess}</p>
+          )}
+
+          <div className="flex justify-end pt-1">
+            <Button
+              type="button"
+              onClick={() => void handleSaveSignature()}
+              disabled={signatureSaving || !signatureDraft || signatureDraft === signatureDataUrl}
+            >
+              {signatureSaving ? "Menyimpan…" : "Simpan TTD"}
+            </Button>
           </div>
-        )}
-
-        {signatureDraft && (
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-[var(--muted)]">Preview TTD:</div>
-            <div className="flex h-24 items-center justify-center rounded-lg border border-[var(--border)] bg-white p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={signatureDraft} alt="Preview tanda tangan" className="max-h-20 max-w-full object-contain" />
-            </div>
-          </div>
-        )}
-
-        {signatureError && <FieldError>{signatureError}</FieldError>}
-        {signatureSuccess && !signatureError && (
-          <p className="text-[13px] text-[var(--success-foreground)]">{signatureSuccess}</p>
-        )}
-
-        <div className="flex justify-end">
-          <Button
-            type="button"
-            onClick={() => void handleSaveSignature()}
-            disabled={signatureSaving || !signatureDraft || signatureDraft === signatureDataUrl}
-          >
-            {signatureSaving ? "Menyimpan…" : "Simpan TTD"}
-          </Button>
         </div>
-      </Card>
+      </section>
+      </div>
+
+      <ConfirmModal
+        open={confirmClearSigOpen}
+        title="Hapus tanda tangan tersimpan?"
+        message="Tanda tangan digital yang tersimpan akan dihapus dari akun Anda. Anda bisa mengunggah atau menggambarnya lagi kapan saja."
+        confirmLabel="Ya, Hapus"
+        cancelLabel="Batal"
+        confirmVariant="destructive"
+        loading={signatureSaving}
+        loadingLabel="Menghapus…"
+        onConfirm={() => void handleClearSavedSignature()}
+        onCancel={() => {
+          if (!signatureSaving) setConfirmClearSigOpen(false);
+        }}
+      />
 
       <Modal
         open={isChangePasswordOpen}

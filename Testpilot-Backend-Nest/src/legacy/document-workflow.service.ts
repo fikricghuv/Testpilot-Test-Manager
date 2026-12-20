@@ -11,7 +11,7 @@ import {
 import { isUuid, toCamel, type Body } from "./legacy.helpers";
 import { LegacyService } from "./legacy.service";
 
-interface ChecklistTemplateItem {
+export interface ChecklistTemplateItem {
   docName: string;
   category: string;
   picName: string;
@@ -261,11 +261,29 @@ export class DocumentWorkflowService {
     return created;
   }
 
-  async seedDefaultDocumentChecklist(projectId: string, userId: string | null | undefined, scope?: string) {
+  async getDocumentChecklistTemplates(projectId: string, userId: string | null | undefined) {
+    const uid = this.requireUser(userId);
+    await this.legacy.requireProjectAccess(uid, projectId);
+    return { templates: DOCUMENT_CHECKLIST_TEMPLATES };
+  }
+
+  async seedDefaultDocumentChecklist(
+    projectId: string,
+    userId: string | null | undefined,
+    scope?: string,
+    selectedDocNames?: string[]
+  ) {
     const uid = this.requireUser(userId);
     await this.legacy.requireProjectAccess(uid, projectId);
     const scopeKey = scope && DOCUMENT_CHECKLIST_TEMPLATES[scope] ? scope : "new_project";
-    const templateItems = DOCUMENT_CHECKLIST_TEMPLATES[scopeKey];
+    const allTemplateItems = DOCUMENT_CHECKLIST_TEMPLATES[scopeKey];
+    const allowSet =
+      Array.isArray(selectedDocNames)
+        ? new Set(selectedDocNames.map((name) => String(name || "").trim().toLowerCase()).filter(Boolean))
+        : null;
+    const templateItems = allowSet
+      ? allTemplateItems.filter((item) => allowSet.has(item.docName.trim().toLowerCase()))
+      : allTemplateItems;
 
     const existingRes = await this.db.query<{ doc_name: string; position: number }>(
       `SELECT doc_name, position FROM project_document_checklists WHERE project_id = $1 AND deleted_at IS NULL`,
@@ -369,6 +387,41 @@ export class DocumentWorkflowService {
       void this.legacy.logProjectActivity(projectId, uid, "deleted", "document_checklist", itemId, res.rows[0].doc_name, {});
     }
     return { ok: true };
+  }
+
+  async bulkDeleteDocumentChecklistItems(
+    projectId: string,
+    userId: string | null | undefined,
+    itemIds: unknown
+  ) {
+    const uid = this.requireUser(userId);
+    await this.legacy.requireProjectAccess(uid, projectId);
+    const validIds = Array.isArray(itemIds)
+      ? Array.from(new Set(itemIds.map((id) => String(id || "").trim()).filter((id) => isUuid(id))))
+      : [];
+    if (validIds.length === 0) {
+      throw new BadRequestException("Select at least one valid checklist item to delete.");
+    }
+    const res = await this.db.query<{ id: string; doc_name: string }>(
+      `UPDATE project_document_checklists
+       SET deleted_at = now(), updated_at = now()
+       WHERE project_id = $1 AND id = ANY($2::uuid[]) AND deleted_at IS NULL
+       RETURNING id, doc_name`,
+      [projectId, validIds]
+    );
+    const deleted = res.rows.length;
+    if (deleted > 0) {
+      void this.legacy.logProjectActivity(
+        projectId,
+        uid,
+        "deleted",
+        "document_checklist",
+        projectId,
+        `${deleted} document checklist item(s)`,
+        { count: deleted, docNames: res.rows.map((r) => r.doc_name).slice(0, 10) }
+      );
+    }
+    return { ok: true, deleted };
   }
 
   async getReleaseReadiness(projectId: string, userId: string | null | undefined) {

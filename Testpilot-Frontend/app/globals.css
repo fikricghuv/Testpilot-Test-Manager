@@ -501,6 +501,8 @@
 
   .testpilot-sidebar,
   .sb-section-heading,
+  .sb-section-body,
+  .sb-section-chevron,
   .sb-brand-row,
   .sb-label {
     transition: none;
@@ -748,25 +750,29 @@ button[class*="bg-[var(--surface-tertiary)]"] {
   }
 }
 
-/* ── Auth branding-panel decorations (login/signup split shell) ───── */
-@keyframes testpilot-auth-orb-1 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(30px, -20px) scale(1.1); }
-}
-@keyframes testpilot-auth-orb-2 {
-  0%, 100% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(-20px, 30px) scale(0.9); }
-}
+/* ── Auth split-shell motion (Hallmark v2.0.0 · project motion tokens) ───── */
 @keyframes testpilot-auth-fade-slide {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-.auth-orb-1 { animation: testpilot-auth-orb-1 8s ease-in-out infinite; }
-.auth-orb-2 { animation: testpilot-auth-orb-2 10s ease-in-out infinite; }
-.auth-fade-slide { animation: testpilot-auth-fade-slide 0.3s ease both; }
+.auth-fade-slide {
+  animation: testpilot-auth-fade-slide 280ms var(--ease-out) both;
+}
+.auth-accent-line {
+  background: var(--status-pass-dot);
+  transform-origin: left center;
+  animation: testpilot-auth-accent-draw 520ms var(--ease-out) 120ms both;
+}
+@keyframes testpilot-auth-accent-draw {
+  from { transform: scaleX(0); opacity: 0.4; }
+  to { transform: scaleX(1); opacity: 1; }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-orb-1, .auth-orb-2, .auth-fade-slide { animation: none; }
+  .auth-fade-slide,
+  .auth-accent-line {
+    animation: none;
+  }
 }
 
 /* Full-bleed override: a page whose root carries `.tc-fullbleed` fills the whole
@@ -917,6 +923,84 @@ a.group:hover > .testpilot-card {
   white-space: nowrap;
   overflow: hidden;
   transition: opacity 150ms ease-out;
+}
+
+.sb-section-toggle {
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: var(--sb-radius);
+  cursor: pointer;
+  text-align: left;
+  transition: color 150ms ease-out, background-color 150ms ease-out, opacity 150ms ease-out;
+}
+
+.sb-section-toggle:hover {
+  color: var(--foreground);
+  background-color: var(--surface-secondary);
+}
+
+.sb-section-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--brand-primary);
+}
+
+.sb-section-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sb-icon);
+  height: var(--sb-icon);
+  flex-shrink: 0;
+  color: var(--muted-soft);
+  transform: rotate(0deg);
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease-out;
+}
+
+.sb-section-toggle[aria-expanded="false"] .sb-section-chevron {
+  transform: rotate(-90deg);
+}
+
+@media (hover: hover) {
+  .sb-section-chevron {
+    opacity: 0;
+  }
+  .sb-section-toggle:hover .sb-section-chevron,
+  .sb-section-toggle:focus-visible .sb-section-chevron {
+    opacity: 1;
+  }
+  .sb-section-toggle[aria-expanded="false"] .sb-section-chevron {
+    opacity: 0.7;
+  }
+}
+
+.sb-section-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sb-section-body[data-open="false"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 150ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 150ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sb-section-body-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* When the main sidebar is collapsed to the 48px icon rail, keep all icons reachable. */
+.testpilot-sidebar[data-collapsed="true"] .sb-section-body {
+  grid-template-rows: 1fr;
+  opacity: 1;
 }
 
 .testpilot-sidebar[data-collapsed="true"] .sb-section-heading {

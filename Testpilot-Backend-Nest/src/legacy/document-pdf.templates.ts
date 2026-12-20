@@ -124,18 +124,17 @@ export function buildQaAssessmentPdfHtml(
   <title>QA Assessment — ${escHtml(projectName || "Project")}</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; line-height: 1.4; color: #111827; margin: 0; }
-    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22px; gap: 12px; }
-    .brand-left { display: flex; align-items: center; gap: 8px; min-width: 155px; }
-    .brand-left-text { font-size: 10.5pt; font-weight: 700; line-height: 1.15; color: #111827; }
-    .doc-title { text-align: center; font-size: 13.5pt; font-weight: 700; letter-spacing: 0.4px; margin: 0; flex: 1; }
-    .brand-right { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 155px; }
-    .section-heading { font-size: 10pt; font-weight: 700; margin: 0 0 6px 26px; text-transform: uppercase; }
-    table.assessment { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 9.5pt; }
-    table.assessment td { border: 1px solid #111827; padding: 6px 9px; vertical-align: top; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 9.5pt; line-height: 1.4; color: #000000; margin: 0; }
+    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; gap: 12px; }
+    .brand-left { display: flex; align-items: center; width: 140px; flex-shrink: 0; }
+    .doc-title { text-align: center; font-size: 13.5pt; font-weight: 700; letter-spacing: 0.3px; margin: 0; flex: 1; color: #000000; }
+    .brand-right-spacer { width: 140px; flex-shrink: 0; }
+    .section-heading { font-size: 10pt; font-weight: 700; margin: 0 0 6px 32px; text-transform: uppercase; color: #000000; }
+    table.assessment { width: 100%; border-collapse: collapse; margin-bottom: 26px; font-size: 9.5pt; }
+    table.assessment td { border: 1px solid #000000; padding: 6px 9px; vertical-align: top; color: #000000; }
     table.assessment td.label { width: 33%; font-weight: 700; }
-    .city-date { text-align: center; font-family: "Times New Roman", Times, Georgia, serif; font-size: 11.5pt; margin: 28px 0 24px 0; }
-    .sig-grid { display: flex; justify-content: space-around; text-align: center; font-family: "Times New Roman", Times, Georgia, serif; font-size: 11pt; margin-top: 8px; }
+    .city-date { text-align: center; font-family: "Times New Roman", Times, Georgia, serif; font-size: 12pt; margin: 28px 0 28px 0; color: #000000; }
+    .sig-grid { display: flex; justify-content: space-around; text-align: center; font-family: "Times New Roman", Times, Georgia, serif; font-size: 11.5pt; margin-top: 10px; color: #000000; }
     .sig-col { width: 42%; }
     .sig-name { font-weight: 700; text-decoration: underline; margin-top: 4px; }
     .sig-role { margin-top: 2px; }
@@ -144,24 +143,10 @@ export function buildQaAssessmentPdfHtml(
 <body>
   <div class="header">
     <div class="brand-left">
-      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-        <rect x="2" y="2" width="28" height="28" rx="6" fill="#111827" />
-        <path d="M9 17.5C13 11.5 21 9.5 25 11.5C21.5 13 17.5 16.5 15 22.5L9 17.5Z" fill="#dc2626" />
-        <circle cx="11.5" cy="11" r="2.2" fill="#ffffff" />
-      </svg>
-      <div class="brand-left-text">Danantara<br/>Indonesia</div>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 957.2 252" style="height:30px;width:auto;display:block;" role="img" aria-label="Danantara Indonesia" data-name="Layer 2"><g data-name="Layer 1"><g style="font-weight:700;font-size:152.003px;font-family:&quot;Neue Haas Grotesk Display Pro&quot;;-inkscape-font-specification:&quot;Neue Haas Grotesk Display Pro Bold&quot;;fill:#000;stroke-width:51.3012;stop-color:#000"><path d="M288 86h15.8q13 0 20-7.9 6.8-8 6.8-23 0-15.1-7-23.8-7-8.8-19.5-8.8h-16zm-26.9 22.7V0h46.4q22.6 0 36.4 15 13.9 15.1 13.9 40 0 29.4-18.9 43.8-13.2 9.9-33.1 9.9zm127.8 2q-12 0-19.3-6.3-7.3-6.2-7.3-17.5 0-11.8 8-17.1 7.8-5.5 21.8-7.3 11.4-1.4 15.5-3 4.3-1.9 4.3-5.7 0-8.4-10.6-8.4-11.4 0-12.7 10h-22.8q.5-11.5 9.5-19 9-7.7 25.8-7.7 16.7 0 25.2 6.4 10 7.2 10 22.2v39.2q0 9.3 2.6 11.1v1h-24q-1.5-2-2.6-8.6h-.3q-7.4 10.7-23 10.7m7.8-15.9q7 0 11.3-3.8 4.4-3.9 4.4-10.1v-9.3q-3.6 1.8-12.8 4.1-7.4 1.7-10.5 4-3 2.2-3 6.5 0 8.6 10.6 8.6m51.4 13.9V30.9h23.9v10.6h.4q9-13 24-13 12.7 0 19.8 8.3 7.3 8 7.3 21.3v50.6h-24.8V63q0-6.4-3.2-10-3-3.9-9-3.9t-9.8 4.6q-3.8 4.6-3.8 11.9v43zm109.6 2q-12 0-19.3-6.3-7.3-6.2-7.3-17.5 0-11.8 8-17.1 7.8-5.5 21.8-7.3 11.4-1.4 15.5-3 4.3-1.9 4.3-5.7 0-8.4-10.7-8.4-11.4 0-12.6 10h-22.8q.5-11.5 9.4-19 9.2-7.7 25.9-7.7t25.2 6.4q9.9 7.2 9.9 22.2v39.2q0 9.3 2.7 11.1v1h-24q-1.5-2-2.6-8.6h-.3q-7.4 10.7-23 10.7m7.8-15.9q7 0 11.3-3.8 4.4-3.9 4.4-10.1v-9.3q-3.7 1.8-12.8 4.1-7.4 1.7-10.5 4-3 2.2-3 6.5 0 8.6 10.6 8.6m51.4 13.9V30.9H641v10.6h.4q9-13 24-13 12.6 0 19.8 8.3 7.3 8 7.3 21.3v50.6h-24.8V63q0-6.4-3.2-10-3-3.9-9-3.9t-9.8 4.6q-3.8 4.6-3.8 11.9v43zm116 .9q-11.9 0-18.4-4.7-6.4-4.9-6.4-16.7V46.4H698V30.9h10.3V6.2h24.2V31h14.1v15.5h-14.1v36.4q0 4.3 2 6 2.4 1.6 6.6 1.6h3.2l2.3-.1v18q-4.3 1.3-13.5 1.3m47 1q-12 0-19.4-6.2-7.3-6.2-7.3-17.5 0-11.8 8-17.1 7.9-5.5 21.8-7.3 11.4-1.4 15.5-3 4.3-1.9 4.3-5.7 0-8.4-10.6-8.4-11.4 0-12.7 10H757q.5-11.5 9.5-19 9-7.7 25.8-7.7 16.7 0 25.2 6.4 10 7.2 10 22.2v39.2q0 9.3 2.7 11.1v1h-24q-1.6-2-2.6-8.6h-.4q-7.4 10.7-23 10.7m7.8-15.9q7 0 11.3-3.8 4.4-3.9 4.4-10.1v-9.3q-3.6 1.8-12.8 4.1-7.4 1.7-10.5 4-3 2.2-3 6.5 0 8.6 10.6 8.6m51.4 13.9V30.9H863V43h.5q7.9-13.4 21.3-13.4 3.5 0 4.8.6v21.3h-.6q-11.5-1.6-18.2 4.1-6.7 5.7-6.7 18.1v35zm79 2q-12 0-19.4-6.3-7.3-6.2-7.3-17.5 0-11.8 8-17.1 7.8-5.5 21.8-7.3 11.4-1.4 15.5-3 4.3-1.9 4.3-5.7 0-8.4-10.7-8.4-11.4 0-12.6 10h-22.8q.5-11.5 9.4-19 9.2-7.7 25.9-7.7t25.2 6.4q9.9 7.2 9.9 22.2v39.2q0 9.3 2.7 11.1v1h-24q-1.5-2-2.6-8.6h-.3q-7.4 10.7-23 10.7m7.8-15.9q7 0 11.3-3.8 4.4-3.9 4.4-10.1v-9.3q-3.7 1.8-12.8 4.1-7.4 1.7-10.5 4-3 2.2-3 6.5 0 8.6 10.6 8.6" aria-label="Danantara" style="fill:#000" transform="matrix(.99132 0 0 1.0247 -2.6 0)"/></g><g style="font-weight:700;font-size:152.899px;font-family:&quot;Neue Haas Grotesk Display Pro&quot;;-inkscape-font-specification:&quot;Neue Haas Grotesk Display Pro Bold&quot;;fill:#000;stroke-width:51.6033;stop-color:#000"><path d="M262.8 242V132.5h27v109.3zm40.5 0v-78.4h24v10.7h.5q9-13 24.1-13 12.7 0 20 8.3 7.3 8.1 7.3 21.4v51h-25v-46q0-6.4-3.2-10-3-3.9-9-3.9-6.1 0-10 4.6-3.8 4.6-3.8 12v43.2zm117.9 2.4q-15.3 0-24.8-11.2-9.4-11.2-9.4-30.4 0-18.4 9.4-29.8 9.7-11.7 24.8-11.7 14 0 21.9 11.2h.4v-39.9h25v109.3h-24v-10.5h-.2q-7.7 13-23.1 13m6.4-19.8q7.7 0 12.1-6 4.4-6 4.4-15.8 0-10.3-4-16.4-4.2-6.2-12.2-6.2-7.3 0-11.6 6-4.1 6.2-4.1 16.3 0 10.2 4.1 16.2t11.3 6m78.8-4.5q4.2 6.4 12.2 6.4 8 0 12.2-6.4 4.5-6.4 4.5-17.3 0-10.8-4.5-17.2-4.3-6.6-12.2-6.6-8 0-12.2 6.4-4.3 6.4-4.3 17.4 0 10.9 4.3 17.3m42.5 12.4q-11.5 11.8-30.1 11.8-18.7 0-30.3-11.8-11.6-11.8-11.6-29.7t11.6-29.6q11.6-11.8 30.3-11.8 18.6 0 30 11.8 11.7 11.7 11.7 29.6 0 18-11.6 29.7m20 9.3v-78.3h24v10.7h.5q9-13 24.1-13 12.7 0 19.9 8.3 7.3 8.1 7.3 21.4v51h-24.9v-46q0-6.4-3.2-10-3-3.9-9-3.9-6.1 0-10 4.6-3.8 4.6-3.8 12v43.2zm125.4 2.3q-19 0-30.4-11.6-11.4-11.8-11.4-30 0-17.7 11.2-29.5 11.3-11.8 29-11.8 16.1 0 26.8 9.8 14 12.9 13.8 38.1H677q1.2 8.1 5.7 12.7 4.4 4.4 11.9 4.4 9.6 0 13-7.8h24.3q-2.8 11.3-13.2 18.5-10.2 7.2-24.4 7.2m-17.1-49.8H708q-.6-7-4.7-11.2-4-4.1-10-4.1-13.4 0-16.1 15.3m97.8 50q-17.1 0-27.4-7.4-10-7.5-10.7-20.5h23.6q1.4 11.7 14.4 11.7 5.6 0 8.8-2 3.4-2.2 3.4-5.8 0-1.3-.3-2.2-.3-.9-1-1.7l-1.6-1.3q-.6-.6-2-1.1l-2.5-1-2.9-.5q-1.8-.5-2.9-.6-1-.4-3.3-.7l-3.4-.6q-4.9-.7-8.2-1.5-3.4-1-7.5-2.7-4-1.9-6.6-4.2-2.5-2.4-4.1-6.4-1.7-4.1-1.7-9.5 0-11.9 9.6-18.5t24.2-6.6q16.3 0 25.3 6.8 9 6.5 10 18.3h-23q-1.2-9.2-12.5-9.2-4.9 0-8 1.9-2.8 1.8-2.8 5.3 0 1 .3 1.7.3.8.9 1.4l1.4 1q.7.5 2 1l2 .7 2.8.7 3 .6q1.2.1 3.2.6l3.2.4 8.5 1.7q3.4.8 7.8 2.8 4.6 1.8 7.2 4.4 2.6 2.5 4.4 6.9 2 4.3 2 10 0 12.6-9.9 19.3-9.8 6.8-25.7 6.8m43.7-2.5v-78.3h25V242zm0-89.1v-20.2h25v20.2zm60 91.1q-12.1 0-19.4-6.3-7.4-6.2-7.4-17.5 0-12 8-17.3 8-5.5 22-7.4 11.5-1.3 15.6-3 4.3-1.9 4.3-5.7 0-8.4-10.7-8.4-11.5 0-12.7 10.1h-23q.5-11.6 9.5-19.3 9.2-7.6 26-7.6t25.4 6.4q10 7.2 10 22.3v39.5q0 9.3 2.7 11.2v1h-24.2q-1.5-2.1-2.6-8.7h-.3q-7.5 10.7-23.2 10.7m8-15.9q7 0 11.2-3.8 4.5-4 4.5-10.3v-9.3q-3.7 1.9-12.9 4.1-7.5 1.7-10.5 4t-3 6.6q0 8.7 10.6 8.7" style="fill:#000" transform="matrix(.98792 0 0 1.02654 -3.4 1.2)"/></g><path d="M211.5 119v18.7c0 60.8-49.3 110-110.1 110H0V9h101.4c60.8 0 110 49.3 110 110.1"/><path d="M185.8 144.6c-6-8.4-18.1-7.4-18.1-7.4-48.2 0-65.4 50.2-65.4 50.2l-41.6-36.8.2-.3c.3-.3 24.6-35.4 95.3-35.4 7 0 13.9.8 20.6 2 3 .7 6 1.9 8.4 3.8 11.6 9.3.6 24 .6 24" style="fill:#fff"/><path d="M173.3 110.3c-5.6-.9-11.3-1.3-17.1-1.3-71.3 0-97.2 33.6-100 37.7l-43.5-38.5s42.5-24.9 106.1-24.9c37.2 0 50.1 14.7 54.5 27" style="fill:red"/></g></svg>
     </div>
     <h1 class="doc-title">QA ASSESSMENT</h1>
-    <div class="brand-right">
-      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-        <rect x="2" y="2" width="28" height="28" rx="6" fill="#00529c" />
-        <path d="M9 8h8.5a4.5 4.5 0 0 1 0 9H9V8zm0 9h9.5a4.5 4.5 0 0 1 0 9H9v-9z" fill="none" stroke="#ffffff" stroke-width="2.4" />
-      </svg>
-      <div style="text-align:left;line-height:1.1;">
-        <div style="font-size:13pt;font-weight:800;color:#00529c;letter-spacing:0.3px;">BRI</div>
-        <div style="font-size:8pt;font-weight:600;color:#00529c;">Insurance</div>
-      </div>
-    </div>
+    <div class="brand-right-spacer" aria-hidden="true"></div>
   </div>
   <p class="section-heading">HASIL REVIEW &amp; ASSESSMENT QA</p>
   <table class="assessment">
@@ -765,12 +750,19 @@ export function buildQaTestPlanPdfHtml(
 export interface TestSuitePdfCaseItem {
   externalId: string;
   title: string;
+  moduleName?: string;
   preconditions: string;
+  testData?: string;
   steps: Array<{ action: string; expectedResult: string }>;
   priority: string;
   type: string;
   status: string;
   automationStatus: string;
+  actualResult?: string;
+  executionResult?: string;
+  defectLinks?: string[];
+  evidence?: string;
+  notes?: string;
 }
 
 function formatSignatureDateLabel(raw: string | null | undefined): string {
@@ -784,6 +776,87 @@ function formatSignatureDateLabel(raw: string | null | undefined): string {
   });
 }
 
+export type TestScenarioTemplateKey = "smoke" | "internal" | "uat" | "regression" | "deployment";
+
+export const TEST_SCENARIO_TEMPLATES: Record<
+  TestScenarioTemplateKey,
+  { label: string; title: string; subtitle: string }
+> = {
+  smoke: {
+    label: "Smoke Test",
+    title: "QA SMOKE TEST SCENARIO",
+    subtitle: "Validasi fungsi utama / critical flow sebelum testing dilanjutkan",
+  },
+  internal: {
+    label: "Internal Test",
+    title: "QA INTERNAL TEST SCENARIO",
+    subtitle: "Validasi menyeluruh fungsi, flow, integrasi, dan end-to-end pada modul yang dikembangkan sesuai scope development.",
+  },
+  uat: {
+    label: "User Acceptance Testing (UAT)",
+    title: "QA USER ACCEPTANCE TESTING (UAT) SCENARIO",
+    subtitle: "Validasi business process dan acceptance terhadap requirement/user need",
+  },
+  regression: {
+    label: "Regression Test",
+    title: "QA REGRESSION TEST SCENARIO",
+    subtitle: "Validasi existing function/impacted area setelah perubahan atau fixing",
+  },
+  deployment: {
+    label: "Deployment Test",
+    title: "QA DEPLOYMENT TEST SCENARIO",
+    subtitle: "Validasi fungsi utama dan impacted area setelah deployment.",
+  },
+};
+
+export function resolveTestScenarioTemplate(rawType?: string, suiteName?: string): {
+  key: TestScenarioTemplateKey;
+  label: string;
+  title: string;
+  subtitle: string;
+} {
+  const matchFrom = (text: string): TestScenarioTemplateKey | null => {
+    const t = text.trim().toLowerCase();
+    if (!t) return null;
+    if (/\b(uat|user\s*acceptance)\b/.test(t)) return "uat";
+    if (/\b(deploy|deployment|post[- ]?deploy)\b/.test(t)) return "deployment";
+    if (/\b(regression|regresi)\b/.test(t)) return "regression";
+    if (/\b(internal)\b/.test(t)) return "internal";
+    if (/\b(smoke)\b/.test(t)) return "smoke";
+    return null;
+  };
+  const key = matchFrom(String(rawType || "")) ?? matchFrom(String(suiteName || "")) ?? "smoke";
+  return { key, ...TEST_SCENARIO_TEMPLATES[key] };
+}
+
+function resultBadgeMeta(raw: string | undefined): { label: string; cls: string } {
+  const norm = String(raw || "").trim().toLowerCase();
+  if (norm === "passed" || norm === "pass") return { label: "Passed", cls: "res-pass" };
+  if (norm === "failed" || norm === "fail") return { label: "Failed", cls: "res-fail" };
+  if (norm === "blocked") return { label: "Blocked", cls: "res-blocked" };
+  if (norm === "retest") return { label: "Retest", cls: "res-retest" };
+  if (norm === "skipped") return { label: "Skipped", cls: "res-skipped" };
+  return { label: "Not Run", cls: "res-notrun" };
+}
+
+const PDF_LONG_TEXT_LIMIT = 900;
+
+function formatLongCellHtml(raw: string | undefined): string {
+  const text = String(raw || "").trim();
+  if (!text) return "";
+  const isTruncated = text.length > PDF_LONG_TEXT_LIMIT;
+  const display = isTruncated ? text.slice(0, PDF_LONG_TEXT_LIMIT).trimEnd() : text;
+  const looksLikePayload = /\{\s*"/.test(display) || /\[\s*\{/.test(display) || /https?:\/\/\S{40,}/.test(display);
+  const bodyHtml = escHtml(display);
+  const suffix = isTruncated
+    ? `<div class="trunc-note">… (+ ${text.length - PDF_LONG_TEXT_LIMIT} karakter, lihat lengkap di RuangQA)</div>`
+    : "";
+  if (looksLikePayload) {
+    return `<div class="payload-box">${bodyHtml}</div>${suffix}`;
+  }
+  return `<div class="pre-text">${bodyHtml}</div>${suffix}`;
+}
+
 export function buildTestSuiteCasesPdfHtml(opts: {
   projectName: string;
   suiteName: string;
@@ -791,229 +864,463 @@ export function buildTestSuiteCasesPdfHtml(opts: {
   selectionNote?: string;
   includePo?: boolean;
   poName?: string;
+  environment?: string;
+  buildVersion?: string;
+  testingType?: string;
+  testDateLabel?: string;
+  referenceBrd?: string;
+  defectCounts?: { critical: number; high: number; medium: number; low: number };
   cases: TestSuitePdfCaseItem[];
   steps: SignatureStepForPdf[];
 }): string {
-  const { projectName, suiteName, exportedAtLabel, selectionNote, includePo, poName, cases, steps } = opts;
+  const {
+    projectName,
+    suiteName,
+    exportedAtLabel,
+    selectionNote,
+    includePo,
+    poName,
+    environment,
+    buildVersion,
+    testingType,
+    testDateLabel,
+    referenceBrd,
+    defectCounts,
+    cases,
+    steps,
+  } = opts;
 
   const pembuatStep = steps.find((s) => s.slotKey === "pembuat" && s.status === "signed");
   const mengetahuiStep = steps.find((s) => s.slotKey === "mengetahui" && s.status === "signed");
-
+  const pembuatName = signedName(steps, "pembuat", "");
+  const mengetahuiName = signedName(steps, "mengetahui", "");
   const pembuatDate = formatSignatureDateLabel(pembuatStep?.signedAt);
   const mengetahuiDate = formatSignatureDateLabel(mengetahuiStep?.signedAt);
   const showPoSlot = Boolean(includePo || poName?.trim());
   const signColWidth = showPoSlot ? "33.33%" : "50%";
 
+  let passedCount = 0;
+  let failedCount = 0;
+  let blockedCount = 0;
+  let notRunCount = 0;
+  for (const tc of cases) {
+    const res = resultBadgeMeta(tc.executionResult).label;
+    if (res === "Passed") passedCount += 1;
+    else if (res === "Failed") failedCount += 1;
+    else if (res === "Blocked" || res === "Retest") blockedCount += 1;
+    else notRunCount += 1;
+  }
+  const totalCount = cases.length;
+  const executedCount = passedCount + failedCount + blockedCount;
+  const progressPct = totalCount > 0 ? Math.round((executedCount / totalCount) * 100) : 0;
+  const passRatePct = executedCount > 0 ? Math.round((passedCount / executedCount) * 100) : 0;
+
+  const criticalCount = defectCounts?.critical ?? 0;
+  const highCount = defectCounts?.high ?? 0;
+  const mediumCount = defectCounts?.medium ?? 0;
+  const lowCount = defectCounts?.low ?? 0;
+  const totalDefects = criticalCount + highCount + mediumCount + lowCount;
+
   const rowsHtml =
     cases.length > 0
       ? cases
           .map((tc, idx) => {
-            const stepsHtml =
+            const actionLines =
               tc.steps.length > 0
-                ? `<ol class="step-list">${tc.steps
-                    .map(
-                      (st) =>
-                        `<li><div>${escHtml(st.action || "-")}</div>${
-                          st.expectedResult
-                            ? `<div class="expected"><span class="expected-lbl">Expected:</span> ${escHtml(st.expectedResult)}</div>`
-                            : ""
-                        }</li>`
-                    )
+                ? `<ol class="cell-list">${tc.steps
+                    .map((st) => `<li>${formatLongCellHtml(st.action || "-")}</li>`)
                     .join("")}</ol>`
                 : `<span class="muted">-</span>`;
-
-            const metaLines = [
-              tc.priority ? `<div><span class="meta-k">Priority:</span> ${escHtml(tc.priority)}</div>` : "",
-              tc.type ? `<div><span class="meta-k">Type:</span> ${escHtml(tc.type)}</div>` : "",
-              tc.status ? `<div><span class="meta-k">Status:</span> ${escHtml(tc.status)}</div>` : "",
-              tc.automationStatus ? `<div><span class="meta-k">Auto:</span> ${escHtml(tc.automationStatus)}</div>` : "",
-            ]
-              .filter(Boolean)
-              .join("");
-
+            const expectedItems = tc.steps.map((st) => st.expectedResult).filter(Boolean);
+            const expectedHtml =
+              expectedItems.length > 1
+                ? `<ol class="cell-list">${expectedItems.map((ex) => `<li>${formatLongCellHtml(ex)}</li>`).join("")}</ol>`
+                : expectedItems.length === 1
+                  ? formatLongCellHtml(expectedItems[0])
+                  : `<span class="muted">-</span>`;
+            const badge = resultBadgeMeta(tc.executionResult);
+            const defectText =
+              tc.defectLinks && tc.defectLinks.length > 0
+                ? tc.defectLinks.map((d) => escHtml(d)).join("<br/>")
+                : "";
             return `<tr>
-              <td class="center">${idx + 1}</td>
-              <td class="mono">${escHtml(tc.externalId || "-")}</td>
-              <td class="title-cell">${escHtml(tc.title || "-")}</td>
-              <td class="pre-cell">${tc.preconditions ? escHtml(tc.preconditions) : `<span class="muted">-</span>`}</td>
-              <td>${stepsHtml}</td>
-              <td class="meta-cell">${metaLines || `<span class="muted">-</span>`}</td>
+              <td class="center num">${idx + 1}</td>
+              <td>${escHtml(tc.moduleName || suiteName)}</td>
+              <td class="strong">${escHtml(tc.title || "-")}</td>
+              <td class="id-cell">${escHtml(tc.externalId || "-")}</td>
+              <td>${tc.preconditions ? formatLongCellHtml(tc.preconditions) : ""}</td>
+              <td>${tc.testData ? formatLongCellHtml(tc.testData) : ""}</td>
+              <td>${actionLines}</td>
+              <td class="center">${escHtml(tc.type || "Positive")}</td>
+              <td>${expectedHtml}</td>
+              <td>${tc.actualResult ? formatLongCellHtml(tc.actualResult) : ""}</td>
+              <td class="center"><span class="res-badge ${badge.cls}">${badge.label}</span></td>
+              <td class="id-cell">${defectText}</td>
+              <td>${tc.evidence ? escHtml(tc.evidence) : ""}</td>
+              <td>${tc.notes ? escHtml(tc.notes) : ""}</td>
             </tr>`;
           })
           .join("")
-      : `<tr><td colspan="6" class="empty-row">Tidak ada test case pada scope ini.</td></tr>`;
+      : `<tr><td colspan="14" class="empty-row">Tidak ada test case pada suite / filter ini.</td></tr>`;
 
-  return `<!doctype html>
-<html>
+  const scenarioTemplate = resolveTestScenarioTemplate(testingType, suiteName);
+  const bannerTitle = scenarioTemplate.title;
+  const bannerSubtitle = scenarioTemplate.subtitle;
+
+  return `<!DOCTYPE html>
+<html lang="id">
 <head>
-  <meta charset="utf-8" />
-  <title>Test Cases — ${escHtml(suiteName)}</title>
+  <meta charset="UTF-8" />
+  <title>${escHtml(bannerTitle)} - ${escHtml(suiteName)}</title>
   <style>
-    @page { size: A4 landscape; margin: 10mm 11mm 13mm 11mm; }
+    @page { size: A4 landscape; margin: 8mm 7mm 11mm 7mm; }
     * { box-sizing: border-box; }
     body {
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 9px;
-      line-height: 1.38;
-      color: #111827;
       margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 7pt;
+      line-height: 1.32;
+      color: #0f172a;
+      background: #ffffff;
     }
-    .doc-header {
-      border: 1px solid #cbd5e1;
-      border-top: 3px solid #1e3a5f;
-      border-radius: 4px;
-      padding: 9px 12px;
-      margin-bottom: 10px;
-      background: #f8fafc;
+    .banner {
+      background: #1b365d;
+      color: #ffffff;
+      text-align: center;
+      padding: 8px 14px 7px;
+      border: 1px solid #132844;
     }
-    .doc-title-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      margin-bottom: 6px;
-    }
-    .doc-title {
-      font-size: 13px;
+    .banner-title {
+      font-size: 11.5pt;
       font-weight: 700;
-      color: #1e3a5f;
-      letter-spacing: 0.3px;
-      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
     }
-    .doc-badge {
-      font-size: 8.5px;
-      font-weight: 700;
-      color: #1e3a5f;
-      background: #e2e8f0;
-      padding: 2px 7px;
-      border-radius: 3px;
+    .banner-sub {
+      margin-top: 2px;
+      font-size: 7.2pt;
+      font-style: italic;
+      color: #dbeafe;
     }
-    .meta-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      font-size: 8.5px;
-      color: #334155;
+    .top-grid {
+      display: table;
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      margin-top: 6px;
+      margin-bottom: 7px;
     }
-    .meta-item strong { color: #0f172a; }
-    table.tc-table {
+    .top-col-meta {
+      display: table-cell;
+      width: 56%;
+      vertical-align: top;
+      padding-right: 6px;
+    }
+    .top-col-status {
+      display: table-cell;
+      width: 22%;
+      vertical-align: top;
+      padding-right: 6px;
+    }
+    .top-col-defect {
+      display: table-cell;
+      width: 22%;
+      vertical-align: top;
+    }
+    table.kv-table,
+    table.summary-table {
       width: 100%;
       border-collapse: collapse;
       table-layout: fixed;
     }
-    table.tc-table thead { display: table-header-group; }
-    table.tc-table th {
-      background: #1e3a5f;
-      color: #ffffff;
-      font-weight: 700;
-      font-size: 8.5px;
-      text-align: left;
-      padding: 5px 6px;
-      border: 1px solid #1e3a5f;
-    }
-    table.tc-table th.center, table.tc-table td.center { text-align: center; }
-    table.tc-table td {
+    table.kv-table td {
       border: 1px solid #cbd5e1;
-      padding: 5px 6px;
-      vertical-align: top;
-      word-wrap: break-word;
+      padding: 3.5px 6px;
+      font-size: 6.7pt;
+      vertical-align: middle;
       overflow-wrap: break-word;
     }
-    table.tc-table tbody tr:nth-child(even) td { background: #f8fafc; }
-    table.tc-table tbody tr { break-inside: avoid; page-break-inside: avoid; }
-    .mono { font-family: "Courier New", monospace; font-weight: 700; color: #1e3a5f; font-size: 8.5px; }
-    .title-cell { font-weight: 600; color: #0f172a; }
-    .pre-cell { white-space: pre-wrap; color: #334155; }
-    .meta-cell { font-size: 8px; line-height: 1.45; }
-    .meta-k { color: #64748b; font-weight: 600; }
-    .muted { color: #94a3b8; }
-    .empty-row { text-align: center; color: #64748b; padding: 18px; }
-    ol.step-list {
-      margin: 0;
-      padding-left: 14px;
+    table.kv-table td.k {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: #1e293b;
+      width: 21%;
     }
-    ol.step-list li {
-      margin-bottom: 3px;
+    table.kv-table td.v {
+      background: #ffffff;
+      color: #0f172a;
+      width: 29%;
     }
-    ol.step-list li:last-child { margin-bottom: 0; }
-    .expected {
-      margin-top: 1px;
-      color: #0f766e;
-      font-size: 8.3px;
+    table.summary-table th {
+      background: #1b365d;
+      color: #ffffff;
+      border: 1px solid #132844;
+      padding: 3.5px 5px;
+      font-size: 6.4pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      text-align: left;
     }
-    .expected-lbl {
+    table.summary-table th.num,
+    table.summary-table td.num {
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    table.summary-table td {
+      border: 1px solid #cbd5e1;
+      padding: 3px 5px;
+      font-size: 6.6pt;
+      background: #ffffff;
+    }
+    table.summary-table td.lbl {
+      font-weight: 600;
+      color: #1e293b;
+    }
+    table.summary-table td.metric-hi {
+      background: #f1f5f9;
       font-weight: 700;
     }
+    table.tc-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 6.4pt;
+    }
+    table.tc-table thead { display: table-header-group; }
+    table.tc-table tr { break-inside: auto; page-break-inside: auto; }
+    .pre-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .payload-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 5.5pt;
+      line-height: 1.28;
+      white-space: pre-wrap;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 2px;
+      padding: 2.5px 3.5px;
+      margin-top: 1px;
+      color: #0f172a;
+    }
+    .trunc-note {
+      margin-top: 2px;
+      font-size: 5.4pt;
+      font-style: italic;
+      color: #64748b;
+    }
+    table.tc-table th {
+      background: #1b365d;
+      color: #ffffff;
+      border: 1px solid #132844;
+      padding: 5px 4px;
+      font-size: 6.2pt;
+      font-weight: 700;
+      text-align: left;
+      vertical-align: middle;
+      line-height: 1.2;
+      overflow-wrap: break-word;
+    }
+    table.tc-table th.center { text-align: center; }
+    table.tc-table td {
+      border: 1px solid #cbd5e1;
+      padding: 4.5px 4px;
+      vertical-align: top;
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+    table.tc-table tbody tr:nth-child(even) td { background: #f8fafc; }
+    table.tc-table td.center { text-align: center; }
+    table.tc-table td.num {
+      font-variant-numeric: tabular-nums;
+      color: #475569;
+      font-weight: 600;
+    }
+    table.tc-table td.strong { font-weight: 600; color: #0f172a; }
+    table.tc-table td.id-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 5.9pt;
+      color: #334155;
+    }
+    .cell-list { margin: 0; padding-left: 11px; }
+    .cell-list li { margin-bottom: 1.5px; }
+    .cell-list li:last-child { margin-bottom: 0; }
+    .muted { color: #94a3b8; }
+    .empty-row { text-align: center; padding: 16px !important; color: #64748b; }
+    .res-badge {
+      display: inline-block;
+      padding: 1.5px 5px;
+      border-radius: 3px;
+      font-size: 5.9pt;
+      font-weight: 700;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .res-pass { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .res-fail { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+    .res-blocked { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .res-retest { background: #e0f2fe; color: #075985; border-color: #7dd3fc; }
+    .res-skipped { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+    .res-notrun { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
     .sign-section {
-      margin-top: 16px;
+      margin-top: 10px;
+      width: ${showPoSlot ? "62%" : "44%"};
+      max-width: ${showPoSlot ? "175mm" : "125mm"};
       break-inside: avoid;
       page-break-inside: avoid;
     }
-    .sign-section-title {
-      font-size: 9px;
+    .sign-banner {
+      background: #1b365d;
+      color: #ffffff;
+      text-align: left;
+      padding: 3px 8px;
+      font-size: 6.3pt;
       font-weight: 700;
-      color: #1e3a5f;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
-      letter-spacing: 0.3px;
-      margin-bottom: 6px;
+      border: 1px solid #132844;
+      border-bottom: none;
     }
     table.sign-table {
       width: 100%;
       border-collapse: collapse;
+      table-layout: fixed;
+    }
+    table.sign-table th {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      padding: 4px 8px;
+      font-size: 6.8pt;
+      font-weight: 700;
+      color: #1e293b;
+      text-align: center;
     }
     table.sign-table td {
       border: 1px solid #cbd5e1;
-      padding: 8px 12px;
-      text-align: center;
-      vertical-align: top;
+      padding: 4px 8px;
+      font-size: 6.6pt;
+      vertical-align: middle;
       background: #ffffff;
+      overflow-wrap: break-word;
     }
-    .sign-role {
-      font-size: 9px;
-      font-weight: 700;
+    table.sign-table td.sk {
+      background: #f8fafc;
+      font-weight: 600;
       color: #334155;
-      margin-bottom: 4px;
+      white-space: nowrap;
     }
-    .sign-name {
-      font-size: 9.5px;
-      font-weight: 700;
-      color: #0f172a;
-      border-top: 1px solid #94a3b8;
-      display: inline-block;
-      min-width: 170px;
-      padding-top: 3px;
-      margin-top: 4px;
-    }
-    .sign-sub {
-      font-size: 8px;
-      color: #64748b;
-      margin-top: 2px;
+    .sig-box {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
     }
   </style>
 </head>
 <body>
-  <div class="doc-header">
-    <div class="doc-title-row">
-      <div class="doc-title">Test Case Specification — ${escHtml(suiteName)}</div>
-      <div class="doc-badge">Total: ${cases.length} Test Case</div>
+  <div class="banner">
+    <div class="banner-title">${escHtml(bannerTitle)}</div>
+    <div class="banner-sub">${escHtml(bannerSubtitle)}${selectionNote ? ` · ${escHtml(selectionNote)}` : ""}</div>
+  </div>
+
+  <div class="top-grid">
+    <div class="top-col-meta">
+      <table class="kv-table">
+        <tr>
+          <td class="k">Project / CR / Adhoc / Hotfix</td>
+          <td class="v">${escHtml(projectName)}</td>
+          <td class="k">Testing Type</td>
+          <td class="v">${escHtml(scenarioTemplate.label)}</td>
+        </tr>
+        <tr>
+          <td class="k">PIC QA</td>
+          <td class="v">${escHtml(pembuatName || "-")}</td>
+          <td class="k">Test Date</td>
+          <td class="v">${escHtml(testDateLabel || exportedAtLabel)}</td>
+        </tr>
+        <tr>
+          <td class="k">Environment</td>
+          <td class="v">${escHtml(environment || "-")}</td>
+          <td class="k">Reference BRD / CR</td>
+          <td class="v">${escHtml(referenceBrd || "-")}</td>
+        </tr>
+        <tr>
+          <td class="k">Application / Module</td>
+          <td class="v">${escHtml(suiteName)}</td>
+          <td class="k">Reviewer / QA Lead</td>
+          <td class="v">${escHtml(mengetahuiName || "-")}</td>
+        </tr>
+        <tr>
+          <td class="k">Build / Version</td>
+          <td class="v">${escHtml(buildVersion || "-")}</td>
+          <td class="k">Review Date</td>
+          <td class="v">${escHtml(mengetahuiDate || "-")}</td>
+        </tr>
+      </table>
     </div>
-    <div class="meta-grid">
-      <div class="meta-item"><strong>Project:</strong> ${escHtml(projectName)}</div>
-      <div class="meta-item"><strong>Test Suite:</strong> ${escHtml(suiteName)}</div>
-      <div class="meta-item"><strong>Tanggal Export:</strong> ${escHtml(exportedAtLabel)}</div>
-      ${selectionNote ? `<div class="meta-item"><strong>Scope:</strong> ${escHtml(selectionNote)}</div>` : ""}
+
+    <div class="top-col-status">
+      <table class="summary-table">
+        <thead>
+          <tr>
+            <th>Status Summary</th>
+            <th class="num" style="width:36%;">Count</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="lbl">Passed</td><td class="num">${passedCount}</td></tr>
+          <tr><td class="lbl">Failed</td><td class="num">${failedCount}</td></tr>
+          <tr><td class="lbl">Blocked / Pending</td><td class="num">${blockedCount}</td></tr>
+          <tr><td class="lbl">Not Run</td><td class="num">${notRunCount}</td></tr>
+          <tr><td class="lbl metric-hi">Execution Progress</td><td class="num metric-hi">${progressPct}%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="top-col-defect">
+      <table class="summary-table">
+        <thead>
+          <tr>
+            <th colspan="4">Defect Summary</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="lbl" style="width:34%;">Critical</td><td class="num" style="width:16%;">${criticalCount}</td>
+            <td class="lbl" style="width:34%;">High</td><td class="num" style="width:16%;">${highCount}</td>
+          </tr>
+          <tr>
+            <td class="lbl">Medium</td><td class="num">${mediumCount}</td>
+            <td class="lbl">Low</td><td class="num">${lowCount}</td>
+          </tr>
+          <tr>
+            <td class="lbl metric-hi">Total Defect</td><td class="num metric-hi">${totalDefects}</td>
+            <td class="lbl metric-hi">Pass Rate</td><td class="num metric-hi">${passRatePct}%</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   </div>
 
   <table class="tc-table">
     <thead>
       <tr>
-        <th class="center" style="width:32px;">No</th>
-        <th style="width:76px;">ID</th>
-        <th style="width:165px;">Title</th>
-        <th style="width:135px;">Preconditions</th>
-        <th>Test Steps &amp; Expected Result</th>
-        <th style="width:105px;">Attributes</th>
+        <th class="center" style="width:2.3%;">No</th>
+        <th style="width:7%;">Module / Menu / Endpoint</th>
+        <th style="width:8.5%;">Scenario / Test Case</th>
+        <th style="width:7%;">Test Case ID</th>
+        <th style="width:6.2%;">Pre-Condition</th>
+        <th style="width:6%;">Test Data</th>
+        <th style="width:15%;">Test Steps</th>
+        <th class="center" style="width:4.2%;">Test Type</th>
+        <th style="width:13.5%;">Expected Result</th>
+        <th style="width:12%;">Actual Result</th>
+        <th class="center" style="width:5%;">Result</th>
+        <th style="width:5%;">Defect ID / Link</th>
+        <th style="width:4.3%;">Evidence</th>
+        <th style="width:4%;">Notes</th>
       </tr>
     </thead>
     <tbody>
@@ -1022,32 +1329,38 @@ export function buildTestSuiteCasesPdfHtml(opts: {
   </table>
 
   <div class="sign-section">
-    <div class="sign-section-title">Lembar Pengesahan</div>
+    <div class="sign-banner">Approval / Sign-Off</div>
     <table class="sign-table">
-      <tr>
-        <td style="width:${signColWidth}">
-          <div class="sign-role">Pembuat (Tester)</div>
-          ${renderSigImg(steps, "pembuat", 56, 50)}
-          <div class="sign-name">${escHtml(signedName(steps, "pembuat", "________________________"))}</div>
-          <div class="sign-sub">${pembuatDate ? `Ditandatangani: ${escHtml(pembuatDate)}` : "Menunggu tanda tangan"}</div>
-        </td>
-        <td style="width:${signColWidth}">
-          <div class="sign-role">Mengetahui / Menyetujui (Lead QA)</div>
-          ${renderSigImg(steps, "mengetahui", 56, 50)}
-          <div class="sign-name">${escHtml(signedName(steps, "mengetahui", "________________________"))}</div>
-          <div class="sign-sub">${mengetahuiDate ? `Ditandatangani: ${escHtml(mengetahuiDate)}` : "Menunggu tanda tangan"}</div>
-        </td>
-        ${
-          showPoSlot
-            ? `<td style="width:${signColWidth}">
-          <div class="sign-role">Menyetujui (Project Owner)</div>
-          <div style="height:56px;">&nbsp;</div>
-          <div class="sign-name">${escHtml(poName?.trim() || "________________________")}</div>
-          <div class="sign-sub">Tanda tangan manual / e-sign</div>
-        </td>`
-            : ""
-        }
-      </tr>
+      <thead>
+        <tr>
+          <th colspan="2" style="width:${signColWidth};">Prepared by</th>
+          <th colspan="2" style="width:${signColWidth};">Reviewed by</th>
+          ${showPoSlot ? `<th colspan="2" style="width:${signColWidth};">Approved by</th>` : ""}
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="sk" style="width:${showPoSlot ? "11%" : "16%"};">QA Member</td>
+          <td>${escHtml(pembuatName || "-")}</td>
+          <td class="sk" style="width:${showPoSlot ? "11%" : "16%"};">QA Lead</td>
+          <td>${escHtml(mengetahuiName || "-")}</td>
+          ${showPoSlot ? `<td class="sk" style="width:11%;">PO</td><td>${escHtml(poName?.trim() || "-")}</td>` : ""}
+        </tr>
+        <tr>
+          <td class="sk">Name / Sign</td>
+          <td><div class="sig-box">${renderSigImg(steps, "pembuat", 32, 32)}</div></td>
+          <td class="sk">Name / Sign</td>
+          <td><div class="sig-box">${renderSigImg(steps, "mengetahui", 32, 32)}</div></td>
+          ${showPoSlot ? `<td class="sk">Name / Sign</td><td><div class="sig-box">&nbsp;</div></td>` : ""}
+        </tr>
+        <tr>
+          <td class="sk">Date</td>
+          <td>${escHtml(pembuatDate || "-")}</td>
+          <td class="sk">Date</td>
+          <td>${escHtml(mengetahuiDate || "-")}</td>
+          ${showPoSlot ? `<td class="sk">Date</td><td>-</td>` : ""}
+        </tr>
+      </tbody>
     </table>
   </div>
 </body>

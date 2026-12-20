@@ -33,6 +33,14 @@ import {
   Textarea,
 } from "@/components/ui";
 import { ProjectsDirectorySkeleton } from "@/components/skeletons";
+import {
+  DEFAULT_PROJECT_PRESET,
+  OPTIONAL_MODULES,
+  PROJECT_PRESETS,
+  getPresetModules,
+  type ProjectModuleFlags,
+  type ProjectPresetKey,
+} from "@/lib/projectModules";
 import { ProjectIconPicker, type ProjectIconValue } from "@/components/ProjectIconPicker";
 import { ListWorkspaceLayout, PageHeader } from "@/components/workflows";
 import { useAppData } from "@/components/app/AppDataProvider";
@@ -404,16 +412,16 @@ function ProjectsPageContent() {
   const [createKey, setCreateKey] = useState("");
   const [createDescription, setCreateDescription] = useState("");
   const [createIcon, setCreateIcon] = useState<ProjectIconValue>(EMPTY_ICON);
-  const [createEnablePerformance, setCreateEnablePerformance] = useState(false);
-  const [createEnableAiEval, setCreateEnableAiEval] = useState(false);
-  const [createEnableDataValidation, setCreateEnableDataValidation] = useState(false);
+  const [createPreset, setCreatePreset] = useState<ProjectPresetKey>(DEFAULT_PROJECT_PRESET);
+  const [createModules, setCreateModules] = useState<ProjectModuleFlags>(() =>
+    getPresetModules(DEFAULT_PROJECT_PRESET)
+  );
   const [createLoading, setCreateLoading] = useState(false);
   const [createError, setCreateError] = useState("");
   const [createNameError, setCreateNameError] = useState("");
   const [createKeyError, setCreateKeyError] = useState("");
   const [createDescriptionError, setCreateDescriptionError] = useState("");
   const [createIconGlyphError, setCreateIconGlyphError] = useState("");
-  const [workspaceRole, setWorkspaceRole] = useState<string>("");
   const canCreateProject = true;
 
   useEffect(() => {
@@ -454,7 +462,6 @@ function ProjectsPageContent() {
      * dashboard/testcases), so a revisit within this SPA session shows real numbers immediately
      * instead of every card's "—" placeholders while listProjectsOverview() is in flight again.
      */
-    setWorkspaceRole((workspace?.role || "").toLowerCase());
     const baseList: ProjectWithStats[] = appProjects.map((p) => ({
       ...p,
       projectType: (p.projectType || "testpilot") as ProjectType,
@@ -501,9 +508,8 @@ function ProjectsPageContent() {
     setCreateKey("");
     setCreateDescription("");
     setCreateIcon(EMPTY_ICON);
-    setCreateEnablePerformance(false);
-    setCreateEnableAiEval(false);
-    setCreateEnableDataValidation(false);
+    setCreatePreset(DEFAULT_PROJECT_PRESET);
+    setCreateModules(getPresetModules(DEFAULT_PROJECT_PRESET));
     setCreateError("");
     // Field-level validation errors have to go too, or reopening the modal shows a complaint about
     // input the user can no longer see.
@@ -548,18 +554,15 @@ function ProjectsPageContent() {
         description: createDescription.trim() || undefined,
         projectType: "testpilot",
         icon: { color: createIcon.color, glyph: createIcon.glyph?.trim() || null },
-        enablePerformance: createEnablePerformance,
-        enableAiEval: createEnableAiEval,
-        enableDataValidation: createEnableDataValidation,
+        ...createModules,
       });
       setCreateOpen(false);
       setCreateName("");
       setCreateKey("");
       setCreateDescription("");
       setCreateIcon(EMPTY_ICON);
-      setCreateEnablePerformance(false);
-      setCreateEnableAiEval(false);
-      setCreateEnableDataValidation(false);
+      setCreatePreset(DEFAULT_PROJECT_PRESET);
+      setCreateModules(getPresetModules(DEFAULT_PROJECT_PRESET));
       setCreateError("");
       setCreateNameError("");
       setCreateKeyError("");
@@ -728,54 +731,55 @@ function ProjectsPageContent() {
             {createDescriptionError && <FieldError>{createDescriptionError}</FieldError>}
           </Field>
           <Field>
+            <FieldLabel>Project Preset</FieldLabel>
+            <select
+              value={createPreset}
+              onChange={(e) => {
+                const next = e.target.value as ProjectPresetKey;
+                setCreatePreset(next);
+                if (next !== "custom") {
+                  setCreateModules(getPresetModules(next));
+                }
+              }}
+              disabled={createLoading}
+              className="h-9 w-full rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] text-[var(--foreground)] outline-none focus-visible:border-[var(--brand-primary)]"
+            >
+              {PROJECT_PRESETS.map((preset) => (
+                <option key={preset.key} value={preset.key}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              {PROJECT_PRESETS.find((p) => p.key === createPreset)?.description}
+            </p>
+          </Field>
+          <Field>
             <FieldLabel>Optional Modules</FieldLabel>
-            <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/40 p-3">
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-                <input
-                  type="checkbox"
-                  checked={createEnablePerformance}
-                  onChange={(e) => setCreateEnablePerformance(e.target.checked)}
-                  disabled={createLoading}
-                  className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
-                />
-                <span>
-                  <span className="font-medium text-[var(--foreground)]">Performance</span>
-                  <span className="block text-xs text-[var(--muted)]">
-                    Tampilkan menu Performance testing (k6 / load testing) pada project ini.
+            <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/40 p-3">
+              {OPTIONAL_MODULES.map((mod) => (
+                <label key={mod.key} className="flex cursor-pointer items-start gap-2.5 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={createModules[mod.key]}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setCreatePreset("custom");
+                      setCreateModules((prev) => ({ ...prev, [mod.key]: checked }));
+                    }}
+                    disabled={createLoading}
+                    className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
+                  />
+                  <span>
+                    <span className="font-medium text-[var(--foreground)]">{mod.label}</span>
+                    <span className="block text-xs text-[var(--muted)]">{mod.description}</span>
                   </span>
-                </span>
-              </label>
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-                <input
-                  type="checkbox"
-                  checked={createEnableAiEval}
-                  onChange={(e) => setCreateEnableAiEval(e.target.checked)}
-                  disabled={createLoading}
-                  className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
-                />
-                <span>
-                  <span className="font-medium text-[var(--foreground)]">AI Eval</span>
-                  <span className="block text-xs text-[var(--muted)]">
-                    Tampilkan menu AI Eval untuk evaluasi model &amp; prompt pada project ini.
-                  </span>
-                </span>
-              </label>
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm">
-                <input
-                  type="checkbox"
-                  checked={createEnableDataValidation}
-                  onChange={(e) => setCreateEnableDataValidation(e.target.checked)}
-                  disabled={createLoading}
-                  className="mt-0.5 h-4 w-4 accent-[var(--brand-primary)]"
-                />
-                <span>
-                  <span className="font-medium text-[var(--foreground)]">Data Validation</span>
-                  <span className="block text-xs text-[var(--muted)]">
-                    Tampilkan menu Data Validation untuk validasi &amp; perbandingan data pada project ini.
-                  </span>
-                </span>
-              </label>
+                </label>
+              ))}
             </div>
+            <p className="mt-1 text-[11px] text-[var(--muted)]">
+              Menu wajib selalu tampil: Project home, Activity stream, QA Assessment, Bugs, Doc Checklist, Release Readiness, dan Project settings.
+            </p>
           </Field>
           {createError && <FieldError>{createError}</FieldError>}
           <div className="flex justify-end gap-2">

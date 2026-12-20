@@ -1977,7 +1977,7 @@ export class IntegrationsLegacyService {
       id,
       key: notionPageKey(id),
       summary: "Selected Notion page",
-      description: "Page details were not available from the local cache, but the selected page was included for Zyra context.",
+      description: "Page details were not available from the local cache, but the selected page was included for Asisten QA context.",
       status: ""
     });
   }

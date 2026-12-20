@@ -29,6 +29,13 @@ export interface ProjectSummary {
   role: string;
   createdAt: string;
   icon: ProjectIcon | null;
+  enableRequirements?: boolean;
+  enableTestCases?: boolean;
+  enableTestPlans?: boolean;
+  enableTestRuns?: boolean;
+  enableReports?: boolean;
+  enableKnowledgeBase?: boolean;
+  enableAgents?: boolean;
   enablePerformance?: boolean;
   enableAiEval?: boolean;
   enableDataValidation?: boolean;
@@ -101,6 +108,13 @@ export async function createProject(data: {
   description?: string;
   projectType?: ProjectType;
   icon?: { color?: string | null; glyph?: string | null } | null;
+  enableRequirements?: boolean;
+  enableTestCases?: boolean;
+  enableTestPlans?: boolean;
+  enableTestRuns?: boolean;
+  enableReports?: boolean;
+  enableKnowledgeBase?: boolean;
+  enableAgents?: boolean;
   enablePerformance?: boolean;
   enableAiEval?: boolean;
   enableDataValidation?: boolean;

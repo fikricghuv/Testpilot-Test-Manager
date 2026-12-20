@@ -1224,12 +1224,26 @@ export class WorkspaceProjectsService {
       const parsedSettings = parseSettings(row.settings);
       const icon = parsedSettings.icon as ProjectIcon | undefined;
       camelRow.icon = icon && (icon.color || icon.glyph) ? { color: icon.color ?? null, glyph: icon.glyph ?? null } : null;
+      camelRow.enableRequirements =
+        typeof parsedSettings.enableRequirements === "boolean" ? parsedSettings.enableRequirements : true;
+      camelRow.enableTestCases =
+        typeof parsedSettings.enableTestCases === "boolean" ? parsedSettings.enableTestCases : true;
+      camelRow.enableTestPlans =
+        typeof parsedSettings.enableTestPlans === "boolean" ? parsedSettings.enableTestPlans : true;
+      camelRow.enableTestRuns =
+        typeof parsedSettings.enableTestRuns === "boolean" ? parsedSettings.enableTestRuns : true;
+      camelRow.enableReports =
+        typeof parsedSettings.enableReports === "boolean" ? parsedSettings.enableReports : true;
+      camelRow.enableKnowledgeBase =
+        typeof parsedSettings.enableKnowledgeBase === "boolean" ? parsedSettings.enableKnowledgeBase : true;
+      camelRow.enableAgents =
+        typeof parsedSettings.enableAgents === "boolean" ? parsedSettings.enableAgents : true;
       camelRow.enablePerformance =
-        typeof parsedSettings.enablePerformance === "boolean" ? parsedSettings.enablePerformance : true;
+        typeof parsedSettings.enablePerformance === "boolean" ? parsedSettings.enablePerformance : false;
       camelRow.enableAiEval =
-        typeof parsedSettings.enableAiEval === "boolean" ? parsedSettings.enableAiEval : true;
+        typeof parsedSettings.enableAiEval === "boolean" ? parsedSettings.enableAiEval : false;
       camelRow.enableDataValidation =
-        typeof parsedSettings.enableDataValidation === "boolean" ? parsedSettings.enableDataValidation : true;
+        typeof parsedSettings.enableDataValidation === "boolean" ? parsedSettings.enableDataValidation : false;
       delete camelRow.settings;
       return camelRow;
     });
@@ -1473,6 +1487,13 @@ export class WorkspaceProjectsService {
     const requestedBase = explicitKey || projectKey(name);
     const initialSettings: Record<string, unknown> = {};
     if (icon && (icon.color || icon.glyph)) initialSettings.icon = icon;
+    if (typeof body.enableRequirements === "boolean") initialSettings.enableRequirements = body.enableRequirements;
+    if (typeof body.enableTestCases === "boolean") initialSettings.enableTestCases = body.enableTestCases;
+    if (typeof body.enableTestPlans === "boolean") initialSettings.enableTestPlans = body.enableTestPlans;
+    if (typeof body.enableTestRuns === "boolean") initialSettings.enableTestRuns = body.enableTestRuns;
+    if (typeof body.enableReports === "boolean") initialSettings.enableReports = body.enableReports;
+    if (typeof body.enableKnowledgeBase === "boolean") initialSettings.enableKnowledgeBase = body.enableKnowledgeBase;
+    if (typeof body.enableAgents === "boolean") initialSettings.enableAgents = body.enableAgents;
     if (typeof body.enablePerformance === "boolean") initialSettings.enablePerformance = body.enablePerformance;
     if (typeof body.enableAiEval === "boolean") initialSettings.enableAiEval = body.enableAiEval;
     if (typeof body.enableDataValidation === "boolean") initialSettings.enableDataValidation = body.enableDataValidation;

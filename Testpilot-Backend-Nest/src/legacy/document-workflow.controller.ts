@@ -21,13 +21,32 @@ export class DocumentWorkflowController {
     return this.documentWorkflow.createDocumentChecklistItem(projectId, req.userId, body);
   }
 
+  @Get("/api/projects/:projectId/document-checklist/templates")
+  getDocumentChecklistTemplates(@Req() req: AuthenticatedRequest, @Param("projectId") projectId: string) {
+    return this.documentWorkflow.getDocumentChecklistTemplates(projectId, req.userId);
+  }
+
   @Post("/api/projects/:projectId/document-checklist/seed-defaults")
   seedDefaultDocumentChecklist(
     @Req() req: AuthenticatedRequest,
     @Param("projectId") projectId: string,
     @Body() body: Record<string, any> = {}
   ) {
-    return this.documentWorkflow.seedDefaultDocumentChecklist(projectId, req.userId, body?.scope);
+    return this.documentWorkflow.seedDefaultDocumentChecklist(
+      projectId,
+      req.userId,
+      body?.scope,
+      Array.isArray(body?.selectedDocNames) ? body.selectedDocNames : undefined
+    );
+  }
+
+  @Post("/api/projects/:projectId/document-checklist/bulk-delete")
+  bulkDeleteDocumentChecklistItems(
+    @Req() req: AuthenticatedRequest,
+    @Param("projectId") projectId: string,
+    @Body() body: Record<string, any> = {}
+  ) {
+    return this.documentWorkflow.bulkDeleteDocumentChecklistItems(projectId, req.userId, body?.itemIds);
   }
 
   @Patch("/api/projects/:projectId/document-checklist/:itemId")

@@ -17,6 +17,7 @@ import {
   IconUsers,
   IconPlug,
   IconLogout,
+  IconChevronDown,
   IconChevronLeft,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
@@ -33,6 +34,9 @@ import {
 import { BrandLogo } from "@/components/BrandLogo";
 import WorkspaceSwitcher from "@/components/WorkspaceSwitcher";
 import { useAppData } from "@/components/app/AppDataProvider";
+import { readStoredValue, writeStoredValue } from "@/lib/storage";
+
+const COLLAPSED_SECTIONS_KEY = "ruangqa.sidebar.collapsedSections";
 
 type NavItemConfig = {
   href: string;
@@ -196,37 +200,76 @@ function SidebarContent() {
   const isInProject = Boolean(projectId);
   const projectPathPrefix = projectId ? `/projects/${projectId}` : "/projects";
 
-  const isOnTestCasesRepo = Boolean(pathname?.match(/^\/projects\/[^/]+\/testcases\/?$/));
-  const [isCollapsed, setIsCollapsed] = useState(() => isOnTestCasesRepo);
-  const wasOnTestCasesRepoRef = useRef(isOnTestCasesRepo);
-  const prevCollapsedBeforeRepoRef = useRef<boolean | null>(null);
+  const hasInnerSidebar = Boolean(
+    pathname &&
+      (
+        /^\/projects\/[^/]+\/testcases\/?$/.test(pathname) ||
+        /^\/projects\/[^/]+\/knowledge-base\/?$/.test(pathname) ||
+        /^\/projects\/[^/]+\/reports\/?$/.test(pathname) ||
+        /^\/projects\/[^/]+\/settings(?:\/.*)?$/.test(pathname) ||
+        /^\/projects\/[^/]+\/agents\/asistenqa\/?$/.test(pathname) ||
+        /^\/settings(?:\/.*)?$/.test(pathname)
+      )
+  );
+  const [isCollapsed, setIsCollapsed] = useState(() => hasInnerSidebar);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const wasOnInnerSidebarRef = useRef(hasInnerSidebar);
+  const prevCollapsedBeforeInnerRef = useRef<boolean | null>(null);
 
   useEffect(() => {
-    const wasOnRepo = wasOnTestCasesRepoRef.current;
-    if (isOnTestCasesRepo && !wasOnRepo) {
-      prevCollapsedBeforeRepoRef.current = isCollapsed;
+    const raw = readStoredValue(COLLAPSED_SECTIONS_KEY);
+    if (!raw) return;
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        queueMicrotask(() => setCollapsedSections(parsed as Record<string, boolean>));
+      }
+    } catch {
+      // ignore invalid stored JSON
+    }
+  }, []);
+
+  const toggleSection = (section: string) => {
+    setCollapsedSections((prev) => {
+      const next = { ...prev, [section]: !prev[section] };
+      writeStoredValue(COLLAPSED_SECTIONS_KEY, JSON.stringify(next));
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const wasOnInner = wasOnInnerSidebarRef.current;
+    if (hasInnerSidebar && !wasOnInner) {
+      prevCollapsedBeforeInnerRef.current = isCollapsed;
       setIsCollapsed(true);
-    } else if (!isOnTestCasesRepo && wasOnRepo) {
-      if (prevCollapsedBeforeRepoRef.current !== null) {
-        setIsCollapsed(prevCollapsedBeforeRepoRef.current);
-        prevCollapsedBeforeRepoRef.current = null;
+    } else if (!hasInnerSidebar && wasOnInner) {
+      if (prevCollapsedBeforeInnerRef.current !== null) {
+        setIsCollapsed(prevCollapsedBeforeInnerRef.current);
+        prevCollapsedBeforeInnerRef.current = null;
       }
     }
-    wasOnTestCasesRepoRef.current = isOnTestCasesRepo;
-    // Intentionally react only to entering/leaving the Test case repository route so the user
-    // can still manually expand or collapse the sidebar while on the page.
+    wasOnInnerSidebarRef.current = hasInnerSidebar;
+    // Intentionally react only to entering/leaving pages with an inner sidebar so the user
+    // can still manually expand or collapse the main sidebar while on the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOnTestCasesRepo]);
-  const { workspace, currentUser, projects } = useAppData();
+  }, [hasInnerSidebar]);
+  const { currentUser, projects } = useAppData();
   const isPlatformAdmin = Boolean(currentUser?.isPlatformAdmin);
   const activeProject = projectId
     ? projects.find(
         (p) => p.id === projectId || p.key?.toLowerCase() === projectId.toLowerCase()
       )
     : undefined;
-  const showPerformanceMenu = activeProject?.enablePerformance !== false;
-  const showAiEvalMenu = activeProject?.enableAiEval !== false;
-  const showDataValidationMenu = activeProject?.enableDataValidation !== false;
+  const showRequirementsMenu = activeProject?.enableRequirements !== false;
+  const showTestCasesMenu = activeProject?.enableTestCases !== false;
+  const showTestPlansMenu = activeProject?.enableTestPlans !== false;
+  const showTestRunsMenu = activeProject?.enableTestRuns !== false;
+  const showReportsMenu = activeProject?.enableReports !== false;
+  const showKnowledgeBaseMenu = activeProject?.enableKnowledgeBase !== false;
+  const showAgentsMenu = activeProject?.enableAgents !== false;
+  const showPerformanceMenu = activeProject?.enablePerformance === true;
+  const showAiEvalMenu = activeProject?.enableAiEval === true;
+  const showDataValidationMenu = activeProject?.enableDataValidation === true;
 
   const isInSettings = Boolean(pathname?.startsWith("/settings"));
 
@@ -315,55 +358,91 @@ function SidebarContent() {
               <BackToProjects collapsed={isCollapsed} />
             </div>
 
-            {projectNavSections.map(({ section, items }) => (
+            {projectNavSections.map(({ section, items }) => {
+              const visibleItems = items.filter((item) => {
+                if (item.href === "requirements" && !showRequirementsMenu) return false;
+                if (item.href === "testcases" && !showTestCasesMenu) return false;
+                if (item.href === "plans" && !showTestPlansMenu) return false;
+                if (item.href === "cycles" && !showTestRunsMenu) return false;
+                if (item.href === "reports" && !showReportsMenu) return false;
+                if (item.href === "knowledge-base" && !showKnowledgeBaseMenu) return false;
+                if (item.href === "agents" && !showAgentsMenu) return false;
+                if (item.href === "performance" && !showPerformanceMenu) return false;
+                if (item.href === "ai-eval" && !showAiEvalMenu) return false;
+                if (item.href === "data-validation" && !showDataValidationMenu) return false;
+                return true;
+              });
+              if (visibleItems.length === 0) return null;
+              const isSectionOpen = !collapsedSections[section];
+              const sectionHasActiveItem = visibleItems.some((item) => {
+                const fullHref = item.href ? `${projectPathPrefix}/${item.href}` : projectPathPrefix;
+                return item.href === "" ? isOnProjectRoot : isPathActive(fullHref);
+              });
+              return (
               <div key={section}>
-                <p className="sb-section-heading text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-300)]">
-                  {section}
-                </p>
-                <div className="sb-nav-group">
-                  {items
-                    .filter((item) => {
-                      if (item.href === "performance" && !showPerformanceMenu) return false;
-                      if (item.href === "ai-eval" && !showAiEvalMenu) return false;
-                      if (item.href === "data-validation" && !showDataValidationMenu) return false;
-                      return true;
-                    })
-                    .map(({ href, label, icon, children }) => {
-                    const fullHref = href ? `${projectPathPrefix}/${href}` : projectPathPrefix;
-                    const active = href === "" ? isOnProjectRoot : isPathActive(fullHref);
-                    const isParentOpen = Boolean(children && active);
+                <button
+                  type="button"
+                  onClick={() => toggleSection(section)}
+                  aria-expanded={isSectionOpen}
+                  className={`sb-section-heading sb-section-toggle text-[11px] font-medium uppercase tracking-[0.06em] ${
+                    !isSectionOpen && sectionHasActiveItem ? "text-[var(--foreground)]" : "text-[var(--ink-300)]"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5 truncate">
+                    <span className="truncate">{section}</span>
+                    {!isSectionOpen && sectionHasActiveItem && (
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-primary)]"
+                      />
+                    )}
+                  </span>
+                  <span className="sb-section-chevron" aria-hidden="true">
+                    <IconChevronDown stroke={1.5} className="size-full" />
+                  </span>
+                </button>
+                <div className="sb-section-body" data-open={isSectionOpen ? "true" : "false"}>
+                  <div className="sb-section-body-inner">
+                    <div className="sb-nav-group">
+                      {visibleItems.map(({ href, label, icon, children }) => {
+                        const fullHref = href ? `${projectPathPrefix}/${href}` : projectPathPrefix;
+                        const active = href === "" ? isOnProjectRoot : isPathActive(fullHref);
+                        const isParentOpen = Boolean(children && active);
 
-                    return (
-                      <div key={href || label}>
-                        <NavLink href={fullHref} label={label} icon={icon} active={active} collapsed={isCollapsed} />
-                        {!isCollapsed && isParentOpen && children ? (
-                          <div className="sb-nav-group">
-                            {children.map((child) => {
-                              const childHref = `${projectPathPrefix}/${child.href}`;
-                              const childActive =
-                                child.href === "agents"
-                                  ? pathname === childHref
-                                  : isPathActive(childHref);
-                              return (
-                                <NavLink
-                                  key={child.href}
-                                  href={childHref}
-                                  label={child.label}
-                                  icon={child.icon}
-                                  active={childActive}
-                                  collapsed={isCollapsed}
-                                  nested
-                                />
-                              );
-                            })}
+                        return (
+                          <div key={href || label}>
+                            <NavLink href={fullHref} label={label} icon={icon} active={active} collapsed={isCollapsed} />
+                            {!isCollapsed && isParentOpen && children ? (
+                              <div className="sb-nav-group">
+                                {children.map((child) => {
+                                  const childHref = `${projectPathPrefix}/${child.href}`;
+                                  const childActive =
+                                    child.href === "agents"
+                                      ? pathname === childHref
+                                      : isPathActive(childHref);
+                                  return (
+                                    <NavLink
+                                      key={child.href}
+                                      href={childHref}
+                                      label={child.label}
+                                      icon={child.icon}
+                                      active={childActive}
+                                      collapsed={isCollapsed}
+                                      nested
+                                    />
+                                  );
+                                })}
+                              </div>
+                            ) : null}
                           </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </nav>

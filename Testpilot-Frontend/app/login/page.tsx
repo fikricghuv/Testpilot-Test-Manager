@@ -18,7 +18,7 @@ import { Button, ErrorBanner, Field, FieldError, FieldHint, FieldLabel, Input, P
 import { validateEmailValue } from "@/lib/validation";
 
 function unreachableDestinationMessage(target: string): string {
-  return `Signed in, but we could not open ${target}. Sign in again to continue.`;
+  return `Berhasil masuk, tetapi halaman ${target} tidak dapat dibuka. Silakan masuk kembali.`;
 }
 
 function LoginForm() {
@@ -99,7 +99,7 @@ function LoginForm() {
         router.replace(target);
       })
       .catch(() => setCheckingSetup(false));
-  }, [router, redirect]);
+  }, [router, redirect, inviteEmail, isInviteEmailLocked]);
 
   /*
    * A deadline on the loading screen, so it is never a terminal state.
@@ -125,7 +125,7 @@ function LoginForm() {
       setError(
         pendingTarget
           ? unreachableDestinationMessage(pendingTarget)
-          : "Signing you in is taking longer than expected. Sign in again to continue.",
+          : "Proses masuk memakan waktu lebih lama dari biasanya. Silakan masuk kembali.",
       );
       setCheckingSetup(false);
     }, pendingTarget ? 2_500 : 6_000);
@@ -147,7 +147,7 @@ function LoginForm() {
     // Login only needs a non-empty password — full complexity rules (validatePasswordValue) belong
     // to signup/reset, where the password is being *set*. Re-checking them here would reject a
     // correct password on an older account created before a rule was tightened.
-    const passwordValidationError = !otpMode && !password.trim() ? "Password is required" : "";
+    const passwordValidationError = !otpMode && !password.trim() ? "Password wajib diisi" : "";
     if (emailValidationError || passwordValidationError) {
       setEmailError(emailValidationError);
       setPasswordError(passwordValidationError);
@@ -171,27 +171,31 @@ function LoginForm() {
         router.refresh();
       }
     } catch (err) {
-      setError(getUserErrorMessage(err, "Sign in failed."));
+      setError(getUserErrorMessage(err, "Gagal masuk. Periksa email dan password Anda."));
     } finally {
       setLoading(false);
     }
   }
 
   if (checkingSetup) {
-    return <AuthFormSkeleton fields={2} showModeToggle label="Loading sign in…" />;
+    return <AuthFormSkeleton fields={2} showModeToggle label="Memuat halaman masuk…" />;
   }
 
   return (
     <AuthSplitShell>
       <div className="auth-fade-slide">
-        <div className="mb-1 text-[22px] font-bold tracking-tight text-[var(--foreground)]">Welcome back</div>
-        <p className="mb-7 text-[13px] text-[var(--muted)]">
-          {otpMode ? "Sign in with a one-time code" : "Sign in to your workspace"}
-        </p>
+        <div className="mb-7">
+          <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.025em] text-[var(--foreground)]">
+            Masuk ke RuangQA
+          </h2>
+          <p className="mt-1.5 text-[13.5px] text-[var(--muted)]">
+            {otpMode ? "Masuk dengan kode sekali pakai lewat email" : "Gunakan email dan password akun Anda"}
+          </p>
+        </div>
 
         {passwordChanged && (
           <p className="mb-5 rounded-lg border border-[var(--success)] bg-[var(--success-soft)] px-3 py-2 text-[13px] text-[var(--success-foreground)]">
-            Password changed. Sign in with your new password.
+            Password berhasil diganti. Silakan masuk dengan password baru Anda.
           </p>
         )}
 
@@ -219,13 +223,13 @@ function LoginForm() {
                 setEmail(value);
                 if (emailError && !validateEmailValue(value)) setEmailError("");
               }}
-              placeholder="you@company.com"
+              placeholder="nama@perusahaan.com"
               disabled={loading || isInviteEmailLocked}
               aria-invalid={Boolean(emailError)}
             />
             {emailError && <FieldError>{emailError}</FieldError>}
             {isInviteEmailLocked && (
-              <FieldHint>This invitation can only be accepted with this email address.</FieldHint>
+              <FieldHint>Undangan ini hanya dapat diterima dengan alamat email tersebut.</FieldHint>
             )}
           </Field>
 
@@ -234,7 +238,7 @@ function LoginForm() {
               <div className="flex items-center justify-between">
                 <FieldLabel htmlFor="password">Password *</FieldLabel>
                 <Link href="/forgot-password" className="text-xs font-medium text-[var(--brand-primary)] hover:underline">
-                  Forgot password?
+                  Lupa password?
                 </Link>
               </div>
               <PasswordInput
@@ -246,16 +250,16 @@ function LoginForm() {
                   setPassword(value);
                   if (passwordError && value.trim()) setPasswordError("");
                 }}
-                placeholder="Your password"
+                placeholder="Password Anda"
                 disabled={loading}
                 aria-invalid={Boolean(passwordError)}
               />
               {passwordError && <FieldError>{passwordError}</FieldError>}
-              <FieldHint>Use the password created during initial setup.</FieldHint>
+              <FieldHint>Gunakan password yang Anda buat saat pendaftaran awal.</FieldHint>
             </Field>
           )}
 
-          {otpMode && <FieldHint>We&apos;ll send a one-time code to your email address.</FieldHint>}
+          {otpMode && <FieldHint>Kami kirim kode login sekali pakai ke email Anda.</FieldHint>}
 
           <ErrorBanner message={error} onDismiss={() => setError("")} />
 
@@ -263,17 +267,17 @@ function LoginForm() {
             type="submit"
             disabled={loading}
             fullWidth
-            style={{ background: "linear-gradient(135deg, var(--cta-primary), var(--denim-200))" }}
+            className="h-10 font-semibold"
           >
-            {loading ? (otpMode ? "Sending..." : "Signing in...") : otpMode ? "Send login code" : "Sign in"}
+            {loading ? (otpMode ? "Mengirim kode..." : "Memproses...") : otpMode ? "Kirim kode login" : "Masuk"}
           </Button>
         </form>
 
         {!isInviteEmailLocked && (
           <p className="mt-6 text-center text-[13px] text-[var(--muted)]">
-            Don&apos;t have an account?{" "}
+            Belum punya akun?{" "}
             <Link href="/signup" className="font-medium text-[var(--accent-light)] hover:underline">
-              Sign up
+              Daftar
             </Link>
           </p>
         )}
@@ -284,7 +288,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<AuthFormSkeleton fields={2} showModeToggle label="Loading sign in…" />}>
+    <Suspense fallback={<AuthFormSkeleton fields={2} showModeToggle label="Memuat halaman masuk…" />}>
       <LoginForm />
     </Suspense>
   );

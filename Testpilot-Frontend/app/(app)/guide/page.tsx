@@ -537,7 +537,7 @@ function GuidePageContent() {
   const workspaceRole = (workspace?.role ?? "").trim().toLowerCase();
   const canCreateProject =
     workspaceRole === "owner" || workspaceRole === "admin" || workspaceRole === "manager";
-  const performanceEnabledOnSelected = activeProject ? activeProject.enablePerformance !== false : false;
+  const performanceEnabledOnSelected = activeProject ? activeProject.enablePerformance === true : false;
 
   function handleSelectTab(nextTab: GuideTabId) {
     setActiveTab(nextTab);

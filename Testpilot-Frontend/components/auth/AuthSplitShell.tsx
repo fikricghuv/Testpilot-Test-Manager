@@ -1,88 +1,117 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { IconCheck } from "@tabler/icons-react";
+import { IconBug, IconChecklist, IconClipboardList, IconPlayerPlay } from "@tabler/icons-react";
 import { BrandLogo } from "@/components/BrandLogo";
 
-const FEATURES = [
-  "Organize test cases & suites",
-  "Track runs & results in real time",
-  "Integrate with your CI/CD pipeline",
-];
+const MODULES = [
+  {
+    icon: IconClipboardList,
+    label: "Test Cases dan Suites",
+    detail: "Susun skenario per fitur dan modul",
+  },
+  {
+    icon: IconPlayerPlay,
+    label: "Test Runs",
+    detail: "Eksekusi dan rekam hasil per environment",
+  },
+  {
+    icon: IconBug,
+    label: "Bugs",
+    detail: "Tautkan temuan langsung ke hasil uji",
+  },
+  {
+    icon: IconChecklist,
+    label: "Doc Checklist dan Release Readiness",
+    detail: "Pastikan dokumen rilis lengkap sebelum tayang",
+  },
+] as const;
 
 export function AuthSplitShell({ children }: { children: ReactNode }) {
   const year = new Date().getFullYear();
 
   return (
-    <div className="dark flex min-h-screen w-full bg-[#0d0d1a]" style={{ colorScheme: "dark" }}>
-      <div
-        className="relative hidden w-full max-w-[440px] shrink-0 flex-col justify-between overflow-hidden border-r border-white/[0.06] px-10 py-12 lg:flex"
-        style={{ background: "linear-gradient(145deg, #13132a 0%, #0d0d1a 100%)" }}
-      >
-        <div
-          className="auth-orb-1 pointer-events-none absolute -left-16 -top-16 h-[280px] w-[280px] rounded-full"
-          style={{ background: "radial-gradient(circle, rgba(123,110,224,.25) 0%, transparent 70%)" }}
-        />
-        <div
-          className="auth-orb-2 pointer-events-none absolute -right-10 bottom-10 h-[200px] w-[200px] rounded-full"
-          style={{ background: "radial-gradient(circle, rgba(123,110,224,.15) 0%, transparent 70%)" }}
-        />
-        <svg
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.04]"
-          viewBox="0 0 400 580"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <defs>
-            <pattern id="auth-hex" x="0" y="0" width="52" height="60" patternUnits="userSpaceOnUse">
-              <polygon
-                points="26,2 50,15 50,45 26,58 2,45 2,15"
-                fill="none"
-                stroke="#8b7ee8"
-                strokeWidth="1"
-              />
-            </pattern>
-          </defs>
-          <rect width="400" height="580" fill="url(#auth-hex)" />
-        </svg>
-
-        <div className="relative z-10">
+    <div className="flex min-h-screen w-full overflow-x-clip bg-[var(--background)] text-[var(--foreground)]">
+      {/* Left panel: project Zinc surface + single Amber signature rule */}
+      <aside className="hidden w-full max-w-[500px] shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--surface)] px-12 py-12 lg:flex xl:max-w-[560px] xl:px-14">
+        <div className="flex items-center justify-between">
           <BrandLogo className="h-9 w-auto object-contain" />
         </div>
 
-        <div className="relative z-10">
-          <div className="mb-4 text-[26px] font-bold leading-tight tracking-tight text-white">
-            Ship with
-            <br />
-            confidence.
-          </div>
-          <div className="mb-7 text-[13px] leading-relaxed text-white/45">
-            End-to-end test management
-            <br />
-            for modern QA teams.
-          </div>
-          <ul className="flex flex-col gap-2.5">
-            {FEATURES.map((feature) => (
-              <li key={feature} className="flex items-center gap-2.5 text-[12px] text-white/50">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgba(123,110,224,.2)]">
-                  <IconCheck size={11} stroke={2.5} className="text-[#8b7ee8]" />
-                </span>
-                {feature}
-              </li>
-            ))}
+        <div className="my-auto py-10">
+          <div className="auth-accent-line mb-6 h-[2px] w-10 rounded-full" aria-hidden="true" />
+          <h1 className="min-w-0 break-words text-[34px] font-semibold leading-[1.12] tracking-[-0.03em] text-[var(--foreground)] xl:text-[38px]">
+            Rilis lebih terkendali.
+          </h1>
+          <p className="mt-4 max-w-[380px] text-[15px] leading-[1.6] text-[var(--muted)]">
+            Ruang kerja manajemen pengujian agar tim QA dapat bekerja rapi dari rencana hingga siap rilis.
+          </p>
+
+          <ul className="mt-10 divide-y divide-[var(--border)] border-y border-[var(--border)]">
+            {MODULES.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.label} className="flex items-start gap-3.5 py-3.5">
+                  <Icon
+                    size={18}
+                    stroke={1.5}
+                    className="mt-0.5 shrink-0 text-[var(--status-pass-dot)]"
+                    aria-hidden="true"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-[13.5px] font-medium text-[var(--foreground)]">
+                      {item.label}
+                    </p>
+                    <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">
+                      {item.detail}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </div>
 
-        <div className="relative z-10 text-[11px] text-white/20">
-          © {year} RuangQA · <Link href="/privacy-policy" className="text-white/20 hover:text-white/40">Privacy</Link>{" "}
-          · <Link href="/terms-and-conditions" className="text-white/20 hover:text-white/40">Terms</Link>
+        <div className="flex items-center justify-between text-[12px] text-[var(--muted)]">
+          <span>© {year} RuangQA</span>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/privacy-policy"
+              className="rounded-sm transition-colors hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-pass-dot)]"
+            >
+              Privasi
+            </Link>
+            <Link
+              href="/terms-and-conditions"
+              className="rounded-sm transition-colors hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-pass-dot)]"
+            >
+              Ketentuan
+            </Link>
+          </div>
         </div>
-      </div>
+      </aside>
 
-      <div className="flex flex-1 flex-col items-center justify-center bg-[var(--background)] px-6 py-12">
-        <div className="mb-8 lg:hidden">
+      {/* Right panel: calm centered auth form directly on canvas (no card-inside-card) */}
+      <main className="flex flex-1 flex-col items-center justify-center px-6 py-12 sm:px-10">
+        <div className="mb-10 lg:hidden">
           <BrandLogo className="h-9 w-auto object-contain" />
         </div>
-        <div className="w-full max-w-sm">{children}</div>
-      </div>
+        <div className="w-full max-w-[380px]">{children}</div>
+        <div className="mt-10 flex items-center gap-4 text-[12px] text-[var(--muted)] lg:hidden">
+          <span>© {year} RuangQA</span>
+          <Link
+            href="/privacy-policy"
+            className="rounded-sm transition-colors hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-pass-dot)]"
+          >
+            Privasi
+          </Link>
+          <Link
+            href="/terms-and-conditions"
+            className="rounded-sm transition-colors hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--status-pass-dot)]"
+          >
+            Ketentuan
+          </Link>
+        </div>
+      </main>
     </div>
   );
 }

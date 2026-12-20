@@ -61,7 +61,7 @@ export default function DataValidationPage() {
       ? (project.settings as Record<string, unknown>)
       : {};
   const isDataValidationEnabled =
-    typeof projectSettings.enableDataValidation === "boolean" ? projectSettings.enableDataValidation : true;
+    typeof projectSettings.enableDataValidation === "boolean" ? projectSettings.enableDataValidation : false;
 
   const [suites, setSuites] = useState<DataValidationSuiteRecord[]>([]);
   const [loading, setLoading] = useState(true);

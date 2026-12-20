@@ -46,13 +46,38 @@ export async function createDocumentChecklistItem(
 
 export type DocumentChecklistScope = "new_project" | "cr_trd" | "adhoc_hotfix" | "external_app";
 
+export interface DocumentChecklistTemplateItem {
+  docName: string;
+  category: string;
+  picName: string;
+  isMandatory: boolean;
+  notes: string;
+}
+
+export async function getDocumentChecklistTemplates(
+  projectId: string
+): Promise<{ templates: Record<string, DocumentChecklistTemplateItem[]> }> {
+  return api(`/api/projects/${encodeURIComponent(projectId)}/document-checklist/templates`);
+}
+
 export async function seedDefaultDocumentChecklist(
   projectId: string,
-  scope: DocumentChecklistScope = "new_project"
+  scope: DocumentChecklistScope = "new_project",
+  selectedDocNames?: string[]
 ): Promise<{ added: number }> {
   return api(`/api/projects/${encodeURIComponent(projectId)}/document-checklist/seed-defaults`, {
     method: "POST",
-    body: { scope },
+    body: { scope, ...(selectedDocNames ? { selectedDocNames } : {}) },
+  });
+}
+
+export async function bulkDeleteDocumentChecklistItems(
+  projectId: string,
+  itemIds: string[]
+): Promise<{ ok: boolean; deleted: number }> {
+  return api(`/api/projects/${encodeURIComponent(projectId)}/document-checklist/bulk-delete`, {
+    method: "POST",
+    body: { itemIds },
   });
 }
 
