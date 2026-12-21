@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   IconArrowsSort,
+  IconCheck,
   IconChevronDown,
+  IconFilter,
   IconFolders,
   IconLayoutGrid,
   IconList,
@@ -274,6 +276,114 @@ function StatusBadge({ status, pending }: { status: ProjectStatus; pending?: boo
   );
 }
 
+function StageFilterMenu({
+  stageFilter,
+  onStageFilterChange,
+}: {
+  stageFilter: "all" | ProjectWorkflowStage;
+  onStageFilterChange: (stage: "all" | ProjectWorkflowStage) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const currentLabel =
+    stageFilter === "all"
+      ? "All stages"
+      : (PROJECT_WORKFLOW_STAGE_META[stageFilter]?.label ?? "All stages");
+
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setIsOpen(false);
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") setIsOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen]);
+
+  return (
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-label="Filter projects by workflow stage"
+        className={`flex h-8 items-center gap-1.5 rounded-[6px] border bg-[var(--surface)] px-3 text-[13px] transition-colors hover:border-[var(--brand-primary)] ${
+          stageFilter !== "all"
+            ? "border-[var(--border-strong)] text-[var(--foreground)]"
+            : "border-[var(--border)] text-[var(--muted)]"
+        }`}
+      >
+        <IconFilter size={13.5} stroke={1.75} className="text-[var(--muted-soft)]" />
+        <span>{currentLabel}</span>
+        <IconChevronDown
+          size={13}
+          stroke={1.75}
+          className={`ml-0.5 text-[var(--muted-soft)] transition-transform duration-150 ${
+            isOpen ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+      {isOpen && (
+        <div
+          role="listbox"
+          className="animate-content-reveal absolute left-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]"
+        >
+          <button
+            type="button"
+            role="option"
+            aria-selected={stageFilter === "all"}
+            onClick={() => {
+              onStageFilterChange("all");
+              setIsOpen(false);
+            }}
+            className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-colors hover:bg-[var(--surface-secondary)] ${
+              stageFilter === "all"
+                ? "font-medium text-[var(--brand-primary)]"
+                : "text-[var(--foreground)]"
+            }`}
+          >
+            <span>All stages</span>
+            {stageFilter === "all" ? <IconCheck size={14} stroke={2} /> : null}
+          </button>
+          <div className="my-1 border-t border-[var(--border)]" />
+          <div className="max-h-72 overflow-y-auto">
+            {PROJECT_WORKFLOW_STAGE_ORDER.map((stage) => {
+              const selected = stageFilter === stage;
+              return (
+                <button
+                  key={stage}
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    onStageFilterChange(stage);
+                    setIsOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-colors hover:bg-[var(--surface-secondary)] ${
+                    selected
+                      ? "font-medium text-[var(--brand-primary)]"
+                      : "text-[var(--foreground)]"
+                  }`}
+                >
+                  <span className="truncate">{PROJECT_WORKFLOW_STAGE_META[stage].label}</span>
+                  {selected ? <IconCheck size={14} stroke={2} className="shrink-0" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SortMenu({ sortBy, onSortChange }: { sortBy: SortOption; onSortChange: (v: SortOption) => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -284,8 +394,15 @@ function SortMenu({ sortBy, onSortChange }: { sortBy: SortOption; onSortChange: 
     function handleOutsideClick(e: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setIsOpen(false);
     }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") setIsOpen(false);
+    }
     document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, [isOpen]);
 
   return (
@@ -294,29 +411,45 @@ function SortMenu({ sortBy, onSortChange }: { sortBy: SortOption; onSortChange: 
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
+        aria-haspopup="listbox"
         className="flex h-8 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[13px] text-[var(--muted)] transition-colors hover:border-[var(--brand-primary)]"
       >
         <IconArrowsSort size={14} stroke={1.75} className="text-[var(--muted-soft)]" />
         Sort: {currentLabel}
-        <IconChevronDown size={13} stroke={1.75} className="text-[var(--muted-soft)]" />
+        <IconChevronDown
+          size={13}
+          stroke={1.75}
+          className={`ml-0.5 text-[var(--muted-soft)] transition-transform duration-150 ${
+            isOpen ? "rotate-180" : ""
+          }`}
+        />
       </button>
       {isOpen && (
-        <div className="absolute left-0 top-full z-40 mt-1 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]">
-          {SORT_OPTIONS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                onSortChange(option.value);
-                setIsOpen(false);
-              }}
-              className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-colors hover:bg-[var(--surface-secondary)] ${
-                option.value === sortBy ? "text-[var(--brand-primary)]" : "text-[var(--foreground)]"
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
+        <div
+          role="listbox"
+          className="animate-content-reveal absolute left-0 top-full z-40 mt-1 w-48 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]"
+        >
+          {SORT_OPTIONS.map((option) => {
+            const selected = option.value === sortBy;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                onClick={() => {
+                  onSortChange(option.value);
+                  setIsOpen(false);
+                }}
+                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-colors hover:bg-[var(--surface-secondary)] ${
+                  selected ? "font-medium text-[var(--brand-primary)]" : "text-[var(--foreground)]"
+                }`}
+              >
+                <span>{option.label}</span>
+                {selected ? <IconCheck size={14} stroke={2} className="shrink-0" /> : null}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -356,19 +489,7 @@ function ProjectsToolbar({
             className="min-w-0 flex-1 bg-transparent text-[var(--foreground)] outline-none focus-visible:outline-none placeholder:text-[var(--muted-soft)]"
           />
         </label>
-        <select
-          value={stageFilter}
-          onChange={(e) => onStageFilterChange(e.target.value as "all" | ProjectWorkflowStage)}
-          aria-label="Filter projects by workflow stage"
-          className="h-8 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] text-[var(--foreground)] outline-none focus:border-[var(--brand-primary)]"
-        >
-          <option value="all">All stages</option>
-          {PROJECT_WORKFLOW_STAGE_ORDER.map((stage) => (
-            <option key={stage} value={stage}>
-              {PROJECT_WORKFLOW_STAGE_META[stage].label}
-            </option>
-          ))}
-        </select>
+        <StageFilterMenu stageFilter={stageFilter} onStageFilterChange={onStageFilterChange} />
         <SortMenu sortBy={sortBy} onSortChange={onSortChange} />
       </div>
       <div className="flex items-center gap-0.5 rounded-[6px] bg-[var(--surface-secondary)] p-[3px]">

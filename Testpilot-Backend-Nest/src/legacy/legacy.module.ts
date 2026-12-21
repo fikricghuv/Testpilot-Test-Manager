@@ -20,6 +20,10 @@ import { ZyraChatSessionService } from "./zyra-chat-session.service";
 import { KbExtractionRunnerService } from "./kb-extraction-runner.service";
 import { DocumentWorkflowController } from "./document-workflow.controller";
 import { DocumentWorkflowService } from "./document-workflow.service";
+import { FormRequestsController } from "./form-requests.controller";
+import { FormRequestsService } from "./form-requests.service";
+import { TeamTimelineController } from "./team-timeline.controller";
+import { TeamTimelineService } from "./team-timeline.service";
 import { BugsController } from "./bugs.controller";
 import { BugsService } from "./bugs.service";
 import { ReportsController } from "./reports.controller";
@@ -56,8 +60,8 @@ import { WeeklyReportService } from "./weekly-report.service";
     forwardRef(() => AiEvalModule),
     forwardRef(() => ScriptRunnerModule)
   ],
-  controllers: [SignupController, DocumentWorkflowController, BugsController, ReportsController, KnowledgeController, PlansCyclesController, IntegrationsLegacyController, TestcasesController, WorkspaceProjectsController, ZyraController, AdminNotificationsController, WeeklyReportController],
-  providers: [LegacyService, SignupService, ZyraProgressService, ZyraChatSessionService, KbExtractionRunnerService, DocumentWorkflowService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService, WeeklyReportService],
-  exports: [LegacyService, DocumentWorkflowService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService, WeeklyReportService]
+  controllers: [SignupController, DocumentWorkflowController, FormRequestsController, TeamTimelineController, BugsController, ReportsController, KnowledgeController, PlansCyclesController, IntegrationsLegacyController, TestcasesController, WorkspaceProjectsController, ZyraController, AdminNotificationsController, WeeklyReportController],
+  providers: [LegacyService, SignupService, ZyraProgressService, ZyraChatSessionService, KbExtractionRunnerService, DocumentWorkflowService, FormRequestsService, TeamTimelineService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService, WeeklyReportService],
+  exports: [LegacyService, DocumentWorkflowService, FormRequestsService, TeamTimelineService, BugsService, ReportsService, KnowledgeService, PlansCyclesService, IntegrationsLegacyService, TestcasesService, WorkspaceProjectsService, ZyraAiService, WeeklyReportService]
 })
 export class LegacyModule {}

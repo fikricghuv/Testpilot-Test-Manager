@@ -5,17 +5,23 @@ import {
   IconCheck,
   IconClipboardCheck,
   IconDeviceFloppy,
+  IconFileText,
+  IconFiles,
   IconLoader2,
   IconPrinter,
 } from "@tabler/icons-react";
 import { useParams } from "@/lib/routeParams";
 import {
+  downloadMergedQaAssessmentPdf,
   downloadQaAssessmentPdf,
   getDocumentSignatureWorkflow,
+  getProjectFormRequest,
   getQaAssessment,
   saveQaAssessment,
   type DocumentSignatureWorkflow,
+  type FormRequestRecord,
 } from "@/lib/api";
+import FormRequestTabPanel from "@/components/assessment/FormRequestTabPanel";
 import DocumentSignaturePanel, { type SignatureSlotConfig } from "@/components/signatures/DocumentSignaturePanel";
 import {
   Button,
@@ -73,6 +79,9 @@ export default function QaAssessmentPage() {
     return [{ value: trimmed, label: trimmed, roleLabel: "" }, ...memberOptions];
   };
 
+  const [activeTab, setActiveTab] = useState<"form-request" | "assessment">("form-request");
+  const [formRequest, setFormRequest] = useState<FormRequestRecord | null>(null);
+  const [exportingMerged, setExportingMerged] = useState(false);
   const [data, setData] = useState<QaAssessmentData>(() => createDefaultQaAssessment());
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -87,9 +96,11 @@ export default function QaAssessmentPage() {
     Promise.all([
       getQaAssessment(projectId),
       getDocumentSignatureWorkflow(projectId, "qa_assessment", "default").catch(() => null),
+      getProjectFormRequest(projectId).catch(() => ({ item: null })),
     ])
-      .then(([res, wf]) => {
+      .then(([res, wf, frRes]) => {
         if (cancelled) return;
+        setFormRequest(frRes.item);
         if (res.data) {
           const norm = normalizeQaAssessment(res.data);
           // Upgrade legacy "Kota, Bulan Tahun" (without day) using assessmentDate
@@ -158,6 +169,18 @@ export default function QaAssessmentPage() {
     }
   };
 
+  const handleExportMergedPdf = async () => {
+    setExportingMerged(true);
+    setError(null);
+    try {
+      await downloadMergedQaAssessmentPdf(projectId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gagal mengunduh PDF gabungan.");
+    } finally {
+      setExportingMerged(false);
+    }
+  };
+
   const toggleImpactArea = (area: string) => {
     setData((prev) => ({
       ...prev,
@@ -215,29 +238,130 @@ export default function QaAssessmentPage() {
           title="QA Assessment"
           subtitle="Form observasi awal QA & handover ke Tim Dev sebagai penanda pengujian dimulai."
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="secondary" onClick={() => void handleExportPdf()} disabled={exportingPdf}>
-                {exportingPdf ? (
-                  <IconLoader2 size={16} className="animate-spin" />
-                ) : (
-                  <IconPrinter size={16} />
-                )}
-                Download PDF
-              </Button>
-              <Button onClick={() => void handleSave()} disabled={saving}>
-                {saving ? (
-                  <IconLoader2 size={16} className="animate-spin" />
-                ) : (
-                  <IconDeviceFloppy size={16} />
-                )}
-                Simpan Assessment
-              </Button>
-            </div>
+            activeTab === "assessment" ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {formRequest?.hasOriginalPdf ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => void handleExportMergedPdf()}
+                    disabled={exportingMerged}
+                  >
+                    {exportingMerged ? (
+                      <IconLoader2 size={16} className="animate-spin" />
+                    ) : (
+                      <IconFiles size={16} />
+                    )}
+                    Download Merged PDF
+                  </Button>
+                ) : null}
+                <Button variant="secondary" onClick={() => void handleExportPdf()} disabled={exportingPdf}>
+                  {exportingPdf ? (
+                    <IconLoader2 size={16} className="animate-spin" />
+                  ) : (
+                    <IconPrinter size={16} />
+                  )}
+                  Download PDF
+                </Button>
+                <Button onClick={() => void handleSave()} disabled={saving}>
+                  {saving ? (
+                    <IconLoader2 size={16} className="animate-spin" />
+                  ) : (
+                    <IconDeviceFloppy size={16} />
+                  )}
+                  Simpan Assessment
+                </Button>
+              </div>
+            ) : formRequest ? (
+              <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                  No. Request
+                </span>
+                <span className="font-mono text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                  {formRequest.requestNumber}
+                </span>
+              </div>
+            ) : undefined
           }
         />
       }
     >
       <div className="animate-enter space-y-5">
+        {/* 2-Tab Navigation */}
+        <div
+          role="tablist"
+          aria-label="Tahapan QA Assessment"
+          className="flex flex-wrap items-center gap-1 border-b border-[var(--border)]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "form-request"}
+            onClick={() => setActiveTab("form-request")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+              activeTab === "form-request"
+                ? "border-[var(--brand-primary)] text-[var(--foreground)]"
+                : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            <IconFileText size={16} />
+            <span>1. Form Request</span>
+            {formRequest ? (
+              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                {formRequest.requestNumber}
+              </span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "assessment"}
+            onClick={() => setActiveTab("assessment")}
+            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+              activeTab === "assessment"
+                ? "border-[var(--brand-primary)] text-[var(--foreground)]"
+                : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
+            }`}
+          >
+            <IconClipboardCheck size={16} />
+            <span>2. Assessment</span>
+          </button>
+        </div>
+
+        {activeTab === "form-request" ? (
+          <FormRequestTabPanel
+            projectId={projectId}
+            projectName={projectName}
+            formRequest={formRequest}
+            memberOptions={memberOptions}
+            defaultPicQa={data.picQa || currentUser?.name || ""}
+            onSaved={(saved) => {
+              setFormRequest(saved);
+              if (saved.picQa && !data.picQa) {
+                setData((prev) => ({ ...prev, picQa: saved.picQa, makerName: prev.makerName || saved.picQa }));
+              }
+            }}
+            onGoToAssessment={() => setActiveTab("assessment")}
+          />
+        ) : (
+        <>
+        {formRequest ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/60 px-4 py-2.5 text-xs">
+            <div className="flex items-center gap-2 text-[var(--foreground)]">
+              <span className="font-medium">No. Request terhubung:</span>
+              <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                {formRequest.requestNumber}
+              </span>
+              <span className="text-[var(--muted)]">({formRequest.requestName})</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("form-request")}
+              className="font-medium text-[var(--brand-primary)] hover:underline"
+            >
+              Lihat Form Request
+            </button>
+          </div>
+        ) : null}
         {error ? (
           <div
             role="alert"
@@ -558,6 +682,8 @@ export default function QaAssessmentPage() {
           workflow={signatureWorkflow}
           onWorkflowChange={handleWorkflowChange}
         />
+        </>
+        )}
       </div>
     </StandardPageLayout>
   );

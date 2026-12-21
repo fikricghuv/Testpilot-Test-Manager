@@ -14,4 +14,6 @@ export * from "./api/knowledge";
 export * from "./api/performance";
 export * from "./api/data-validation";
 export * from "./api/release-checklist";
+export * from "./api/form-requests";
+export * from "./api/team-timeline";
 export * from "./api/weekly-report";

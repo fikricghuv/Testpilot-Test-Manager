@@ -38,6 +38,10 @@ import { StorageService } from "../storage/storage.service";
 import { renderPdfFromHtml } from "../common/playwright-rpc.util";
 import { analyzePlaywrightJsonReport } from "./playwright-failure.analyzer";
 import {
+  buildAssertionActualResult,
+  PLAYWRIGHT_ASSERTIONS_REPORTER_SCRIPT
+} from "./playwright-assertion.util";
+import {
   MAX_SCRIPT_CONTENT_LENGTH,
   MAX_SCRIPT_OUTPUT_LENGTH,
   SCRIPT_BROWSERS,
@@ -1933,6 +1937,8 @@ export class ScriptRunnerService {
       resultsDir = path.join(tempDir, "test-results");
       const snapshotsDir = path.join(tempDir, "test.spec.ts-snapshots");
       const jsonReportPath = path.join(tempDir, "report.json");
+      const assertionsReportPath = path.join(tempDir, "assertions.json");
+      const assertionsReporterPath = path.join(tempDir, "ruangqa-assertions-reporter.cjs");
       const specPath = path.join(tempDir, "test.spec.ts");
       const configPath = path.join(tempDir, "playwright.config.ts");
 
@@ -1961,12 +1967,13 @@ export class ScriptRunnerService {
         `  outputDir: ${JSON.stringify(resultsDir)},`,
         `  timeout: ${SCRIPT_EXECUTION_TIMEOUT_MS},`,
         `  retries: ${retries},`,
-        `  reporter: [["list"], ["json", { outputFile: ${JSON.stringify(jsonReportPath)} }]],`,
+        `  reporter: [["list"], ["json", { outputFile: ${JSON.stringify(jsonReportPath)} }], [${JSON.stringify(assertionsReporterPath)}, { outputFile: ${JSON.stringify(assertionsReportPath)} }]],`,
         `  use: { headless: true, ignoreHTTPSErrors: ${allowInsecureAutomationTls()}, proxy: { server: ${JSON.stringify(proxy.serverUrl)} }, ${baseUrlLine} ${mediaCapture} },`,
         `  projects: [${selectedProjects.join(", ")}]`,
         `});`
       ].join("\n");
 
+      await fs.writeFile(assertionsReporterPath, PLAYWRIGHT_ASSERTIONS_REPORTER_SCRIPT, "utf8");
       await fs.writeFile(configPath, configContent, "utf8");
       await fs.writeFile(specPath, jobData.script_content, "utf8");
 
@@ -1998,6 +2005,7 @@ export class ScriptRunnerService {
       );
 
       const jsonReport = await this.readJsonReportSafe(jsonReportPath);
+      const assertionsReport = await this.readJsonReportSafe(assertionsReportPath);
       if (options?.updateSnapshots || !hadBaselines) {
         await this.syncVisualBaselines(jobData.project_id, jobData.testcase_id, jobData.triggered_by, snapshotsDir);
       }
@@ -2018,7 +2026,9 @@ export class ScriptRunnerService {
         stdout: redactSensitiveOutput(truncateOutput(stdout)),
         stderr: redactSensitiveOutput(truncateOutput(stderr)),
         errorMessage: null,
-        jsonReport
+        jsonReport,
+        assertionsReport,
+        scriptContent: jobData.script_content
       });
     } catch (err) {
       const execErr = err as { code?: number | string; stdout?: string; stderr?: string; message?: string };
@@ -2030,6 +2040,7 @@ export class ScriptRunnerService {
           "Playwright execution failed."
       );
       const jsonReport = tempDir ? await this.readJsonReportSafe(path.join(tempDir, "report.json")) : null;
+      const assertionsReport = tempDir ? await this.readJsonReportSafe(path.join(tempDir, "assertions.json")) : null;
 
       if (resultsDir) {
         await this.collectAndStoreEvidence(resultsDir, jobData.project_id, jobData.execution_id, jobData.triggered_by);
@@ -2041,7 +2052,9 @@ export class ScriptRunnerService {
         stdout: redactSensitiveOutput(truncateOutput(execErr.stdout)),
         stderr: redactSensitiveOutput(truncateOutput(execErr.stderr)),
         errorMessage,
-        jsonReport
+        jsonReport,
+        assertionsReport,
+        scriptContent: jobData.script_content
       });
     } finally {
       if (proxy) {
@@ -2414,6 +2427,8 @@ export class ScriptRunnerService {
       stderr: string | null;
       errorMessage: string | null;
       jsonReport?: unknown | null;
+      assertionsReport?: unknown | null;
+      scriptContent?: string | null;
     }
   ): Promise<void> {
     const executionStatus = outcome.status === "passed" ? "Passed" : "Failed";
@@ -2447,14 +2462,29 @@ export class ScriptRunnerService {
 
       if (executionId) {
         const durationSec = (outcome.durationMs / 1000).toFixed(2);
+        const assertionSummary = buildAssertionActualResult({
+          assertionsReport: outcome.assertionsReport ?? null,
+          jsonReport: outcome.jsonReport ?? null,
+          scriptContent: outcome.scriptContent ?? null
+        });
         let actualResultText: string;
         if (outcome.status === "passed") {
-          const expectedText = await this.resolveExpectedResultForExecution(client, executionId);
-          actualResultText = expectedText || `Automated Playwright run passed in ${durationSec}s.`;
+          const expectedText = assertionSummary
+            ? ""
+            : await this.resolveExpectedResultForExecution(client, executionId);
+          actualResultText =
+            assertionSummary?.text ||
+            expectedText ||
+            `Automated Playwright run passed in ${durationSec}s.`;
         } else {
-          actualResultText = failureAnalysis
+          const fallbackFailure = failureAnalysis
             ? `${failureAnalysis.title}${failureAnalysis.failedLine ? ` (${failureAnalysis.failedLine})` : ""}: ${failureAnalysis.summary}`
             : (outcome.errorMessage || "Automated Playwright run failed.").slice(0, 1000);
+          actualResultText = assertionSummary
+            ? assertionSummary.hasFailedAssertion
+              ? assertionSummary.text
+              : `${assertionSummary.text}\n${fallbackFailure}`.slice(0, 1600)
+            : fallbackFailure;
           failedActualResultText = actualResultText;
         }
 

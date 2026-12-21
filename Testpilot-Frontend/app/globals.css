@@ -479,6 +479,9 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-page-enter,
   .animate-content-reveal,
+  .animate-stagger-in,
+  .animate-bar-grow,
+  .animate-tab-indicator,
   .animate-skeleton-enter,
   .animate-enter,
   .animate-modal-scale,
@@ -527,6 +530,44 @@
 
 .animate-content-reveal {
   animation: contentReveal var(--motion-base) var(--ease-out-quad) backwards;
+}
+
+@keyframes staggerSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes barGrowX {
+  from {
+    opacity: 0.35;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.animate-stagger-in {
+  animation: staggerSlideIn 260ms var(--ease-out) both;
+  animation-delay: calc(var(--stagger-idx, 0) * 35ms);
+}
+
+.animate-bar-grow {
+  transform-origin: left center;
+  animation: barGrowX 360ms var(--ease-out) both;
+  animation-delay: calc(var(--stagger-idx, 0) * 30ms);
+}
+
+.animate-tab-indicator {
+  transform-origin: left center;
+  animation: barGrowX 220ms var(--ease-out) both;
 }
 
 .animate-skeleton-enter {
@@ -1607,3 +1648,18 @@ button:disabled,
    document page is NOT here: Turbopack's CSS parser rejects the ::highlight() pseudo-element
    outright and fails the production build. It's injected at runtime instead, next to the
    CSS.highlights call that needs it — see ensureFlashHighlightStyle in that page. */
+
+/* Keep all remaining raw native <select> elements cleanly spaced away from the right border. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 14px 14px;
+}
+
+.dark select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}

@@ -341,6 +341,8 @@ function SidebarContent() {
               <div className="sb-nav-group">
                 <NavLink href="/dashboard" label="Dashboard" icon="dashboard" active={pathname === "/dashboard"} collapsed={isCollapsed} />
                 <NavLink href="/projects" label="Projects" icon="folders" active={pathname === "/projects"} collapsed={isCollapsed} />
+                <NavLink href="/form-requests" label="Form Requests" icon="fileText" active={isPathActive("/form-requests")} collapsed={isCollapsed} />
+                <NavLink href="/team-timeline" label="Team Timeline" icon="users" active={isPathActive("/team-timeline")} collapsed={isCollapsed} />
                 <NavLink href="/weekly-report" label="Weekly Report" icon="clipboardCheck" active={isPathActive("/weekly-report")} collapsed={isCollapsed} />
                 <NavLink href="/activity" label="Activity" icon="activity" active={pathname === "/activity"} collapsed={isCollapsed} />
                 {isPlatformAdmin && (
