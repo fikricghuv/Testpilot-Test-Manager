@@ -216,6 +216,25 @@ export function getProjectFormRequestPdfUrl(
   return `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/form-request/pdf?${qs.toString()}`;
 }
 
+export async function fetchProjectFormRequestPdfBlobUrl(
+  projectId: string,
+  variant: "stamped" | "original" = "stamped"
+): Promise<string> {
+  const res = await fetchWithNetworkErrorMessage(
+    `${API_BASE}/api/projects/${encodeURIComponent(projectId)}/form-request/pdf?variant=${variant}`,
+    {
+      method: "GET",
+      credentials: "include",
+    }
+  );
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as ApiErrorBody;
+    throw new Error(formatApiError(res.status, err));
+  }
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
 export async function downloadProjectFormRequestPdf(
   projectId: string,
   variant: "stamped" | "original" = "stamped"

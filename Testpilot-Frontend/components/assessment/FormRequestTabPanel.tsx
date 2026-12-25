@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   IconAdjustmentsHorizontal,
   IconArrowRight,
@@ -13,8 +13,8 @@ import {
 } from "@tabler/icons-react";
 import {
   downloadProjectFormRequestPdf,
+  fetchProjectFormRequestPdfBlobUrl,
   FORM_REQUEST_TYPES,
-  getProjectFormRequestPdfUrl,
   parseProjectFormRequestPdf,
   saveProjectFormRequest,
   updateProjectFormRequestStamp,
@@ -64,12 +64,43 @@ export default function FormRequestTabPanel({
   const [saving, setSaving] = useState(false);
   const [restamping, setRestamping] = useState(false);
   const [showStampAdjust, setShowStampAdjust] = useState(false);
-  const [stampX, setStampX] = useState<number>(formRequest?.stampX ?? 214);
-  const [stampY, setStampY] = useState<number>(formRequest?.stampY ?? 731);
-  const [stampFontSize, setStampFontSize] = useState<number>(formRequest?.stampFontSize ?? 10);
+  const [stampX, setStampX] = useState<number>(formRequest?.stampX ?? 221.5);
+  const [stampY, setStampY] = useState<number>(formRequest?.stampY ?? 686);
+  const [stampFontSize, setStampFontSize] = useState<number>(formRequest?.stampFontSize ?? 9.5);
   const [previewVersion, setPreviewVersion] = useState<number>(() => Date.now());
+  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!formRequest?.hasOriginalPdf) return;
+    let cancelled = false;
+    let createdUrl: string | null = null;
+    fetchProjectFormRequestPdfBlobUrl(projectId, "stamped")
+      .then((url) => {
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        createdUrl = url;
+        setPreviewBlobUrl(url);
+        setPreviewError(null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPreviewError(err instanceof Error ? err.message : "Gagal memuat preview PDF.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [projectId, formRequest?.id, formRequest?.hasOriginalPdf, previewVersion]);
 
   const picOptions = (() => {
     const trimmed = picQa.trim();
@@ -453,12 +484,30 @@ export default function FormRequestTabPanel({
           ) : null}
 
           <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]">
-            <iframe
-              key={`${formRequest.id}-${previewVersion}`}
-              src={getProjectFormRequestPdfUrl(projectId, "stamped", previewVersion)}
-              title="Preview PDF Form Request"
-              className="h-[640px] w-full bg-white"
-            />
+            {previewLoading ? (
+              <div className="flex h-[640px] items-center justify-center gap-2 text-sm text-[var(--muted)]">
+                <IconLoader2 size={18} className="animate-spin" />
+                Memuat preview PDF…
+              </div>
+            ) : previewError ? (
+              <div className="flex h-[240px] flex-col items-center justify-center gap-2 px-4 text-center text-sm text-rose-600 dark:text-rose-300">
+                <p>{previewError}</p>
+                <Button type="button" variant="secondary" onClick={() => setPreviewVersion(Date.now())}>
+                  Coba Muat Ulang
+                </Button>
+              </div>
+            ) : previewBlobUrl ? (
+              <iframe
+                key={`${formRequest.id}-${previewVersion}`}
+                src={previewBlobUrl}
+                title="Preview PDF Form Request"
+                className="h-[640px] w-full bg-white"
+              />
+            ) : (
+              <div className="flex h-[240px] items-center justify-center text-sm text-[var(--muted)]">
+                Preview PDF belum tersedia.
+              </div>
+            )}
           </div>
         </Card>
       ) : null}

@@ -12,6 +12,7 @@ import { DocumentWorkflowService } from "./document-workflow.service";
 import { LegacyService } from "./legacy.service";
 import {
   DEFAULT_FORM_REQUEST_STAMP,
+  detectFormRequestStampPosition,
   extractFormRequestMetadataFromText,
   formatFormRequestNumber,
   getRegistrationPeriod,
@@ -777,10 +778,15 @@ export class FormRequestsService {
     const originalKey = `${prefix}/original-${randomUUID()}.pdf`;
     const stampedKey = `${prefix}/stamped-${randomUUID()}.pdf`;
 
+    const detected = await detectFormRequestStampPosition(file.buffer);
+    const useX = detected.x;
+    const useY = detected.y;
+    const useFontSize = detected.fontSize;
+
     const stampedBuffer = await stampFormRequestPdf(file.buffer, String(row.request_number), {
-      x: typeof row.stamp_x === "number" ? row.stamp_x : DEFAULT_FORM_REQUEST_STAMP.x,
-      y: typeof row.stamp_y === "number" ? row.stamp_y : DEFAULT_FORM_REQUEST_STAMP.y,
-      fontSize: typeof row.stamp_font_size === "number" ? row.stamp_font_size : DEFAULT_FORM_REQUEST_STAMP.fontSize
+      x: useX,
+      y: useY,
+      fontSize: useFontSize
     });
 
     await Promise.all([
@@ -793,10 +799,13 @@ export class FormRequestsService {
        SET original_pdf_name = $2,
            original_pdf_storage_path = $3,
            stamped_pdf_storage_path = $4,
+           stamp_x = $5,
+           stamp_y = $6,
+           stamp_font_size = $7,
            updated_at = now()
        WHERE id = $1
        RETURNING *`,
-      [reqId, file.originalname || "form-request.pdf", originalKey, stampedKey]
+      [reqId, file.originalname || "form-request.pdf", originalKey, stampedKey, useX, useY, useFontSize]
     );
 
     if (row.original_pdf_storage_path) {

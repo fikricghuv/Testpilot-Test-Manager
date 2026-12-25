@@ -1,4 +1,5 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+import pdfParse from "pdf-parse";
 
 export const FORM_REQUEST_TYPES = ["Project", "CR", "Adhoc", "Bug", "Hotfix"] as const;
 export type FormRequestType = (typeof FORM_REQUEST_TYPES)[number];
@@ -27,10 +28,96 @@ export interface ExtractedFormRequestMetadata {
  * ("No. Request (diisi QA)").
  */
 export const DEFAULT_FORM_REQUEST_STAMP = {
-  x: 214,
-  y: 731,
-  fontSize: 10
+  x: 221.5,
+  y: 686,
+  fontSize: 9.5
 };
+
+/**
+ * Automatically detects the exact (x, y) baseline for the value cell next to
+ * "No. Request (diisi QA)" on page 1 so stamped numbers align cleanly even when
+ * different Word / Google Docs exports shift table margins.
+ */
+export async function detectFormRequestStampPosition(
+  pdfBuffer: Buffer
+): Promise<{ x: number; y: number; fontSize: number }> {
+  try {
+    let labelItem: { x: number; y: number; w: number; h: number } | null = null;
+    const rightColumnXs: number[] = [];
+
+    await pdfParse(pdfBuffer, {
+      max: 1,
+      pagerender: async (pageData: {
+        pageIndex: number;
+        getTextContent: () => Promise<{
+          items: Array<{ str: string; transform: number[]; width?: number; height?: number }>;
+        }>;
+      }) => {
+        if (pageData.pageIndex !== 0) return "";
+        const tc = await pageData.getTextContent();
+        for (const item of tc.items) {
+          const text = (item.str || "").trim();
+          if (!text) continue;
+          const x = item.transform?.[4];
+          const y = item.transform?.[5];
+          if (typeof x !== "number" || typeof y !== "number") continue;
+          if (/No\.?\s*Request/i.test(text)) {
+            labelItem = {
+              x,
+              y,
+              w: typeof item.width === "number" ? item.width : 90,
+              h: typeof item.height === "number" ? item.height : 9
+            };
+          }
+        }
+        if (labelItem) {
+          const anchor = labelItem as { x: number; y: number; w: number; h: number };
+          for (const item of tc.items) {
+            const text = (item.str || "").trim();
+            if (!text) continue;
+            const x = item.transform?.[4];
+            const y = item.transform?.[5];
+            if (typeof x !== "number" || typeof y !== "number") continue;
+            // Collect left-edge X positions of right-column values below the anchor row
+            if (x > anchor.x + 120 && x < 310 && y < anchor.y - 10 && y > anchor.y - 110) {
+              rightColumnXs.push(Math.round(x * 2) / 2);
+            }
+          }
+        }
+        return "";
+      }
+    });
+
+    if (labelItem) {
+      const anchor = labelItem as { x: number; y: number; w: number; h: number };
+      let detectedX = DEFAULT_FORM_REQUEST_STAMP.x;
+      if (rightColumnXs.length > 0) {
+        // Pick the most frequent left-aligned column X in the value cell area
+        const counts = new Map<number, number>();
+        for (const rx of rightColumnXs) {
+          counts.set(rx, (counts.get(rx) ?? 0) + 1);
+        }
+        let bestX = rightColumnXs[0];
+        let bestCount = 0;
+        for (const [rx, c] of counts.entries()) {
+          if (c > bestCount || (c === bestCount && rx < bestX)) {
+            bestX = rx;
+            bestCount = c;
+          }
+        }
+        detectedX = bestX;
+      }
+      return {
+        x: Math.round(detectedX * 10) / 10,
+        y: Math.round(anchor.y * 10) / 10,
+        fontSize: DEFAULT_FORM_REQUEST_STAMP.fontSize
+      };
+    }
+  } catch {
+    // Fall back to calibrated template defaults
+  }
+  return { ...DEFAULT_FORM_REQUEST_STAMP };
+}
 
 const ID_MONTH_MAP: Record<string, string> = {
   januari: "01",
@@ -212,17 +299,22 @@ export async function stampFormRequestPdf(
     ? Math.max(6, Math.min(24, opts.fontSize))
     : DEFAULT_FORM_REQUEST_STAMP.fontSize;
 
+  const text = requestNumber.trim();
   if (opts.maskBackground !== false) {
+    const textWidth = font.widthOfTextAtSize(text, fontSize);
+    const padX = 1.5;
+    const padBottom = 1.5;
+    const padTop = 1.5;
     page.drawRectangle({
-      x: Math.max(0, x - 3),
-      y: Math.max(0, y - 3),
-      width: Math.min(width - x + 3, 250),
-      height: fontSize + 7,
+      x: Math.max(0, x - padX),
+      y: Math.max(0, y - padBottom),
+      width: Math.min(width - x + padX, textWidth + padX * 2),
+      height: fontSize * 0.82 + padBottom + padTop,
       color: rgb(1, 1, 1)
     });
   }
 
-  page.drawText(requestNumber.trim(), {
+  page.drawText(text, {
     x,
     y,
     size: fontSize,
