@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { toast as sonnerToast } from "sonner";
 import { updateWorkspace } from "@/lib/api";
 import { countryOptions } from "@/lib/countries";
 import { timezoneOptions } from "@/lib/timezones";
@@ -24,11 +25,8 @@ export default function GeneralTab() {
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState("");
   const [formError, setFormError] = useState(() => (workspace ? "" : "Failed to load workspace"));
-  const [toast, setToast] = useState("");
-
   function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3500);
+    sonnerToast(msg);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -66,12 +64,6 @@ export default function GeneralTab() {
           Basic details for this workspace.
         </p>
       </div>
-
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-[var(--radius-control)] bg-[var(--toast-surface)] px-4 py-2.5 text-sm text-[var(--toast-foreground)] shadow-lg">
-          {toast}
-        </div>
-      )}
 
       <Card className="p-5">
         <form onSubmit={handleSubmit} className="max-w-md space-y-4">

@@ -118,15 +118,12 @@ function RagBadge({ status }: { status: WeeklyRagStatus | string }) {
 }
 
 function AnimatedNumber({ value, duration = 420 }: { value: number; duration?: number }) {
-  const [display, setDisplay] = useState<number>(() =>
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0
-  );
+  const prefersReducedMotion =
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [display, setDisplay] = useState<number>(() => (prefersReducedMotion ? value : 0));
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setDisplay(value);
-      return;
-    }
+    if (prefersReducedMotion) return;
     let rafId = 0;
     const start = performance.now();
     const tick = (now: number) => {
@@ -137,9 +134,9 @@ function AnimatedNumber({ value, duration = 420 }: { value: number; duration?: n
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [value, duration]);
+  }, [value, duration, prefersReducedMotion]);
 
-  return <>{display}</>;
+  return <>{prefersReducedMotion ? value : display}</>;
 }
 
 export default function WeeklyReportPage() {
@@ -242,7 +239,13 @@ export default function WeeklyReportPage() {
   }, [weekStart, podFilter]);
 
   useEffect(() => {
-    void loadAll();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void loadAll();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [loadAll]);
 
   const totals = useMemo(() => {
@@ -574,7 +577,7 @@ export default function WeeklyReportPage() {
     >
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] px-3.5 py-2.5 tabular-nums">
           <div className="text-[11px] font-medium text-[var(--muted)]">Minggu (Tgl Mulai)</div>
           <div className="mt-1 text-lg font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
             {formatWeekLabel(weekStart)}
@@ -583,14 +586,14 @@ export default function WeeklyReportPage() {
             {activeSubmitters.length > 0 ? `${activeSubmitters.length} QA melapor` : "Belum ada laporan"}
           </div>
         </div>
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] px-3.5 py-2.5 tabular-nums">
           <div className="text-[11px] font-medium text-[var(--muted)]">Total Test Case Dijalankan</div>
           <div className="mt-1 text-lg font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
             <AnimatedNumber value={totals.tc} />
           </div>
           <div className="mt-0.5 text-[11px] text-[var(--muted)]">{entries.length} item task tercatat</div>
         </div>
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] px-3.5 py-2.5 tabular-nums">
           <div className="text-[11px] font-medium text-[var(--muted)]">Defect (Crit / Maj / Min)</div>
           <div className="mt-1 text-lg font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
             <span className={totals.crit > 0 ? "text-rose-600 dark:text-rose-400" : ""}><AnimatedNumber value={totals.crit} /></span>
@@ -601,7 +604,7 @@ export default function WeeklyReportPage() {
           </div>
           <div className="mt-0.5 text-[11px] text-[var(--muted)]">Akumulasi minggu terpilih</div>
         </div>
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] px-3.5 py-2.5 tabular-nums">
           <div className="text-[11px] font-medium text-[var(--muted)]">Butuh Eskalasi</div>
           <div className="mt-1 text-lg font-semibold tracking-tight text-[var(--foreground)] tabular-nums">
             <span className={totals.escalations > 0 ? "text-rose-600 dark:text-rose-400" : ""}>
@@ -694,7 +697,7 @@ export default function WeeklyReportPage() {
         <div key={activeTab} className="animate-enter">
         {activeTab === "entries" ? (
         /* ── Tab 1: Laporan Mingguan QA Member ── */
-        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div data-slot="card" className="shadow-card overflow-x-auto rounded-[8px] bg-[var(--card)]">
           <table className="w-full min-w-[1100px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] bg-[var(--surface-secondary)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
@@ -831,7 +834,7 @@ export default function WeeklyReportPage() {
         </div>
       ) : activeTab === "pod" ? (
         /* ── Tab 2: Ringkasan Mingguan per POD ── */
-        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div data-slot="card" className="shadow-card overflow-x-auto rounded-[8px] bg-[var(--card)]">
           <table className="w-full min-w-[1050px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b border-[var(--border)] bg-[var(--surface-secondary)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
@@ -930,7 +933,7 @@ export default function WeeklyReportPage() {
       ) : (
         /* ── Tab 3: Laporan Lead QA ke Dept Head ── */
         <div className="space-y-6">
-          <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div data-slot="card" className="shadow-card overflow-x-auto rounded-[8px] bg-[var(--card)]">
             <table className="w-full min-w-[1000px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-[var(--border)] bg-[var(--surface-secondary)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">
@@ -1003,7 +1006,8 @@ export default function WeeklyReportPage() {
 
           <form
             onSubmit={handleSaveStrategic}
-            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4"
+            data-slot="card"
+            className="shadow-card rounded-[8px] bg-[var(--card)] p-5 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
               <div>

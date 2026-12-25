@@ -2,7 +2,9 @@
 
 import { useEffect, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
+import { motion } from "motion/react";
 import { applyTheme, persistTheme, readStoredTheme, THEME_CHANGE_EVENT, type ThemeMode } from "@/lib/theme";
+import { SPRING_KNOB } from "@/lib/motion";
 
 // 16px, matching the size IconBell renders at next to this control in the top bar.
 function ThemeIcon({ mode }: { mode: ThemeMode }) {
@@ -100,26 +102,28 @@ export default function ThemeToggle() {
       aria-checked={isDark}
       aria-label={`Switch to ${isDark ? "light" : "dark"} theme`}
       onClick={toggle}
-      className="testpilot-glass-strong relative inline-flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-colors"
+      className="relative inline-flex h-8 w-14 shrink-0 items-center rounded-full bg-[var(--muted-surface)] p-1 transition-colors"
     >
       {/* Slides behind whichever icon is active; both icons stay rendered underneath so neither
           ever disappears — only this highlight moves. */}
-      <span
+      <motion.span
+        layout
+        transition={SPRING_KNOB}
         aria-hidden
-        className={`absolute inline-flex h-6 w-6 rounded-full bg-[var(--brand-surface)] shadow-sm transition-transform ${
-          isDark ? "translate-x-6" : "translate-x-0"
+        className={`shadow-button absolute top-1 inline-flex h-6 w-6 rounded-full bg-[var(--card)] ${
+          isDark ? "right-1" : "left-1"
         }`}
       />
       <span
         className={`relative z-10 flex h-6 w-6 items-center justify-center transition-colors ${
-          isDark ? "text-[var(--muted)]" : "text-[var(--foreground)]"
+          isDark ? "text-[var(--muted-foreground)]" : "text-[var(--foreground)]"
         }`}
       >
         <ThemeIcon mode="light" />
       </span>
       <span
         className={`relative z-10 flex h-6 w-6 items-center justify-center transition-colors ${
-          isDark ? "text-[var(--foreground)]" : "text-[var(--muted)]"
+          isDark ? "text-[var(--foreground)]" : "text-[var(--muted-foreground)]"
         }`}
       >
         <ThemeIcon mode="dark" />

@@ -333,7 +333,8 @@ export default function ActivityPage() {
                 {groups.map((group, groupIdx) => (
                   <div
                     key={group.label}
-                    className="animate-enter overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+                    data-slot="card"
+                    className="animate-enter shadow-card overflow-hidden rounded-[8px] bg-[var(--card)]"
                     style={{ animationDelay: `${Math.min(groupIdx * 40, 160)}ms` }}
                   >
                     <h3 className="border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--muted-soft)]">

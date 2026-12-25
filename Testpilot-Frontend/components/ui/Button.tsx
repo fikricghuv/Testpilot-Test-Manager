@@ -1,46 +1,73 @@
 import type { ButtonHTMLAttributes } from "react";
+import { cva, type VariantProps } from "class-variance-authority";
 import { cx } from "@/components/ui/cx";
 
-type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "destructive" | "ai" | "confidence";
-type ButtonSize = "sm" | "md" | "lg" | "icon";
+const buttonVariants = cva(
+  [
+    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-medium",
+    "transition-[background-color,box-shadow,color,opacity,transform] duration-150 ease-[var(--ease-out)]",
+    "focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--ring)] focus-visible:outline-offset-2",
+    "cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
+    "active:scale-[0.97]",
+  ],
+  {
+    variants: {
+      variant: {
+        // Vega single primary action per surface
+        primary:
+          "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-primary hover:opacity-92",
+        default:
+          "bg-[var(--primary)] text-[var(--primary-foreground)] shadow-primary hover:opacity-92",
+        // Vega raised white secondary/outline button (never grey fill in light mode)
+        secondary:
+          "bg-[var(--secondary)] text-[var(--secondary-foreground)] shadow-button hover:bg-[var(--accent)]",
+        outline:
+          "bg-[var(--secondary)] text-[var(--secondary-foreground)] shadow-button hover:bg-[var(--accent)]",
+        // Quiet toolbar / icon button
+        ghost:
+          "bg-transparent text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]",
+        // Vega destructive trigger: white raised with red text
+        danger:
+          "bg-[var(--secondary)] text-[var(--destructive)] shadow-button hover:bg-[var(--error-soft)]",
+        destructive:
+          "bg-[var(--secondary)] text-[var(--destructive)] shadow-button hover:bg-[var(--error-soft)]",
+        // Solid red reserved ONLY for final destructive confirmation (ConfirmModal / AlertDialogAction)
+        destructiveSolid:
+          "bg-[#ce2c31] text-white shadow-primary hover:bg-[#b8252a] dark:bg-[#e5484d] dark:text-white dark:hover:bg-[#ec5d5e]",
+        // AI & telemetry actions: quiet raised surface
+        ai: "bg-[var(--secondary)] text-[var(--foreground)] shadow-button hover:bg-[var(--accent)]",
+        confidence:
+          "bg-[var(--secondary)] text-[var(--foreground)] shadow-button hover:bg-[var(--accent)]",
+      },
+      size: {
+        xs: "h-6 rounded-[6px] px-2 text-[11px] tracking-[0.01em]",
+        sm: "h-8 rounded-[6px] px-3 text-[13px]",
+        md: "h-9 rounded-[6px] px-3.5 text-[13px]",
+        lg: "h-10 rounded-[6px] px-4 text-[14px]",
+        icon: "h-8 w-8 rounded-[6px]",
+        "icon-sm": "h-7 w-7 rounded-[6px]",
+      },
+      fullWidth: {
+        true: "w-full",
+      },
+    },
+    defaultVariants: {
+      variant: "primary",
+      size: "md",
+    },
+  },
+);
 
-const variantClasses: Record<ButtonVariant, string> = {
-  // TestPilot primary action: solid ink background, high contrast, snappy hover and click depression
-  primary:
-    "border border-transparent bg-[var(--cta-primary)] text-white dark:text-[#09090b] font-medium shadow-none hover:bg-[var(--cta-hover)] active:scale-[0.98]",
-  // TestPilot secondary action: crisp hairline border, neutral surface
-  secondary:
-    "border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--foreground)] font-medium hover:bg-[var(--surface-secondary)] active:scale-[0.98]",
-  // Borderless action
-  ghost:
-    "border-0 bg-transparent text-[var(--muted)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)] active:scale-[0.98]",
-  // Destructive actions
-  danger:
-    "border border-[var(--error-border)] bg-[var(--error-soft)] text-[var(--status-fail-text)] font-medium hover:bg-[var(--error)] hover:text-white active:scale-[0.98]",
-  destructive:
-    "border border-[var(--error-border)] bg-[var(--error-soft)] text-[var(--status-fail-text)] font-medium hover:bg-[var(--error)] hover:text-white active:scale-[0.98]",
-  // AI & telemetry actions: clean neutral styling with subtle border
-  ai: "border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--foreground)] font-medium hover:bg-[var(--surface-tertiary)] active:scale-[0.98]",
-  confidence:
-    "border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--foreground)] font-medium hover:bg-[var(--surface-tertiary)] active:scale-[0.98]",
-};
-
-const sizeClasses: Record<ButtonSize, string> = {
-  sm: "h-8 rounded-[6px] px-3 text-[13px] font-medium",
-  md: "h-9 rounded-[6px] px-4 text-[13px] font-medium",
-  lg: "h-10 rounded-[6px] px-5 text-[14px] font-medium",
-  // Square icon-only button. cx() is a plain className join (no tailwind-merge dedup), so this
-  // carries no padding utility of its own — callers that need icon buttons use this instead of
-  // fighting sizeClasses.sm's `px-3` with an ad-hoc `p-0` override, which is a cascade-order race
-  // that can leave the padding in place and squeeze/clip the icon inside a fixed h-8 w-8 box.
-  icon: "h-8 w-8 rounded-[6px]",
-};
+type ButtonVariant = NonNullable<VariantProps<typeof buttonVariants>["variant"]>;
+type ButtonSize = NonNullable<VariantProps<typeof buttonVariants>["size"]>;
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
   fullWidth?: boolean;
 };
+
+export { buttonVariants };
 
 export default function Button({
   className,
@@ -53,15 +80,7 @@ export default function Button({
   return (
     <button
       type={type}
-      className={cx(
-        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-[background-color,border-color,color,opacity,transform] duration-150 ease-[var(--ease-out-quad)]",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_oklab,var(--denim)_30%,transparent)] focus-visible:ring-offset-1",
-        "cursor-pointer disabled:cursor-not-allowed disabled:opacity-50",
-        variantClasses[variant],
-        sizeClasses[size],
-        fullWidth && "w-full",
-        className,
-      )}
+      className={cx(buttonVariants({ variant, size, fullWidth }), className)}
       {...props}
     />
   );

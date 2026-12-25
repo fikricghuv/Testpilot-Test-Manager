@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { IconHistory, IconMessage } from "@tabler/icons-react";
+import { TabsList, TabsTrigger } from "@/components/ui";
 import BugComments from "@/components/bugs/BugComments";
 import BugActivity from "@/components/bugs/BugActivity";
 
@@ -48,36 +49,30 @@ export default function BugDiscussion({
   }
 
   return (
-    <div className="border-t border-[var(--border)] pt-4">
-      <div role="tablist" aria-label="Comments and activity" onKeyDown={onKeyDown} className="mb-4 flex gap-1 border-b border-[var(--border)]">
+    <div className="border-t-[0.5px] border-[var(--border)] pt-4">
+      <TabsList
+        aria-label="Comments and activity"
+        onKeyDown={onKeyDown}
+        className="mb-4"
+      >
         {tabs.map(({ key, label, count, Icon }) => {
           const selected = tab === key;
           return (
-            <button
+            <TabsTrigger
               key={key}
-              ref={(el) => {
-                tabRefs.current[key] = el;
-              }}
-              type="button"
-              role="tab"
+              active={selected}
               id={`${id}-${key}-tab`}
-              aria-selected={selected}
               aria-controls={`${id}-${key}-panel`}
               tabIndex={selected ? 0 : -1}
               onClick={() => setTab(key)}
-              className={`-mb-px flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-[13px] font-medium transition-colors ${
-                selected
-                  ? "border-[var(--brand-primary)] text-[var(--accent-light)]"
-                  : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
-              }`}
             >
-              <Icon size={15} stroke={1.75} />
+              <Icon size={14} stroke={1.75} />
               {label}
               {count ? ` (${count})` : ""}
-            </button>
+            </TabsTrigger>
           );
         })}
-      </div>
+      </TabsList>
 
       <div role="tabpanel" id={`${id}-comments-panel`} aria-labelledby={`${id}-comments-tab`} hidden={tab !== "comments"}>
         <BugComments projectId={projectId} bugId={bugId} onCommentAdded={() => setCommentTick((n) => n + 1)} onCountChange={setCommentCount} />

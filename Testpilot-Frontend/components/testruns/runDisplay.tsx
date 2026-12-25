@@ -62,7 +62,7 @@ export function RunTags({ tags }: { tags?: string[] | null }) {
 export function RunAvatar({ name }: { name: string }) {
   return (
     <div
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-bold tracking-wide text-white"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] text-xs font-medium tracking-wide text-white"
       style={{ background: avatarColor(name) }}
     >
       {getInitials(name)}

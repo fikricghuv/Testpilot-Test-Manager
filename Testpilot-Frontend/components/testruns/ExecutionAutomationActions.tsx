@@ -63,9 +63,10 @@ export function ExecutionAutomationActions({
   const { project } = useProjectData();
   const envUrls = extractDefaultEnvUrls(project?.settings);
 
-  const [hasScript, setHasScript] = useState<boolean>(Boolean(knownHasScript));
-  const [checkingScript, setCheckingScript] = useState<boolean>(knownHasScript === undefined);
-  const [localScriptRun, setLocalScriptRun] = useState<TestScriptRunRecord | null>(knownScriptRun ?? null);
+  const [fetchedHasScript, setFetchedHasScript] = useState<boolean>(false);
+  const [savedHasScript, setSavedHasScript] = useState<boolean>(false);
+  const [fetchedCheckingScript, setFetchedCheckingScript] = useState<boolean>(knownHasScript === undefined);
+  const [localScriptRun, setLocalScriptRun] = useState<TestScriptRunRecord | null>(null);
   const [browser, setBrowser] = useState<TestScriptBrowser>(defaultBrowser);
   const [runningScript, setRunningScript] = useState(false);
 
@@ -83,40 +84,32 @@ export function ExecutionAutomationActions({
   const [showLogs, setShowLogs] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
-  useEffect(() => {
-    if (knownHasScript !== undefined) {
-      setHasScript(knownHasScript);
-      setCheckingScript(false);
-    }
-  }, [knownHasScript]);
-
-  useEffect(() => {
-    if (knownScriptRun !== undefined) {
-      setLocalScriptRun(knownScriptRun);
-    }
-  }, [knownScriptRun]);
-
-  useEffect(() => {
-    if (!targetUrl && envUrls[0]?.url) {
-      setTargetUrl(envUrls[0].url);
-    }
-  }, [envUrls, targetUrl]);
+  const hasScript = savedHasScript || (knownHasScript !== undefined ? knownHasScript : fetchedHasScript);
+  const checkingScript = knownHasScript === undefined && fetchedCheckingScript;
+  const effectiveTargetUrl = targetUrl || envUrls[0]?.url || "";
 
   const refreshScriptStatus = useCallback(async () => {
     try {
       const state = await getTestCaseScript(projectId, execution.testcaseId);
-      setHasScript(Boolean(state?.script && state.script.status !== "archived"));
+      setFetchedHasScript(Boolean(state?.script && state.script.status !== "archived"));
     } catch {
       // Keep current state if check fails
     } finally {
-      setCheckingScript(false);
+      setFetchedCheckingScript(false);
     }
   }, [projectId, execution.testcaseId]);
 
   useEffect(() => {
     if (knownHasScript !== undefined) return;
-    setCheckingScript(true);
-    void refreshScriptStatus();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setFetchedCheckingScript(true);
+      void refreshScriptStatus();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [knownHasScript, refreshScriptStatus]);
 
   const refreshLocalScriptRun = useCallback(async () => {
@@ -126,7 +119,7 @@ export function ExecutionAutomationActions({
       const match = res.runs.find((r) => r.executionId === execution.id) ?? null;
       setLocalScriptRun(match);
       if (res.runnableTestcaseIds?.includes(execution.testcaseId)) {
-        setHasScript(true);
+        setFetchedHasScript(true);
       }
     } catch {
       // Non-critical
@@ -135,21 +128,23 @@ export function ExecutionAutomationActions({
 
   useEffect(() => {
     if (knownScriptRun !== undefined) return;
-    void refreshLocalScriptRun();
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void refreshLocalScriptRun();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [knownScriptRun, refreshLocalScriptRun]);
 
   const effectiveScriptRun = knownScriptRun !== undefined ? knownScriptRun : localScriptRun;
   const isScriptActive = effectiveScriptRun?.status === "queued" || effectiveScriptRun?.status === "running";
-
-  useEffect(() => {
-    if (
-      effectiveScriptRun &&
-      !isScriptActive &&
-      feedback?.text === "Automation script masuk antrean eksekusi."
-    ) {
-      setFeedback(null);
-    }
-  }, [effectiveScriptRun, isScriptActive, feedback?.text]);
+  const visibleFeedback =
+    effectiveScriptRun &&
+    !isScriptActive &&
+    feedback?.text === "Automation script masuk antrean eksekusi."
+      ? null
+      : feedback;
 
   useEffect(() => {
     if (knownScriptRun !== undefined || !isScriptActive) return;
@@ -169,7 +164,8 @@ export function ExecutionAutomationActions({
         event.data.projectId === projectId &&
         event.data.testcaseId === execution.testcaseId
       ) {
-        setHasScript(true);
+        setSavedHasScript(true);
+        setFetchedHasScript(true);
         setFeedback({
           kind: "success",
           text: "Rekaman berhasil disimpan sebagai Playwright script untuk test case ini.",
@@ -213,7 +209,7 @@ export function ExecutionAutomationActions({
   }
 
   async function handleStartRecord() {
-    const trimmedUrl = targetUrl.trim();
+    const trimmedUrl = effectiveTargetUrl.trim();
     if (!trimmedUrl) {
       setFeedback({
         kind: "error",
@@ -418,7 +414,7 @@ export function ExecutionAutomationActions({
         <div className="flex flex-wrap items-center gap-2">
           <Input
             type="url"
-            value={targetUrl}
+            value={effectiveTargetUrl}
             onChange={(e) => setTargetUrl(e.target.value)}
             placeholder="https://staging.example.com/login"
             className="h-8 min-w-[200px] flex-1 text-xs"
@@ -445,13 +441,13 @@ export function ExecutionAutomationActions({
         </div>
       </div>
 
-      {feedback && (
+      {visibleFeedback && (
         <p
           className={`text-xs ${
-            feedback.kind === "error" ? "text-[var(--error)]" : "text-[var(--success)]"
+            visibleFeedback.kind === "error" ? "text-[var(--error)]" : "text-[var(--success)]"
           }`}
         >
-          {feedback.text}
+          {visibleFeedback.text}
         </p>
       )}
 

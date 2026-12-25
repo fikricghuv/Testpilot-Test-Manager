@@ -65,7 +65,7 @@ export function OtpBoxInput({ value, onChange, length = 6, disabled, autoFocus }
           onChange={(e) => handleChange(index, e.target.value)}
           onKeyDown={(e) => handleKeyDown(index, e)}
           onPaste={handlePaste}
-          className="h-12 w-[42px] rounded-lg border border-[var(--border)] bg-[var(--surface)] text-center font-mono text-[20px] font-bold text-[var(--foreground)] outline-none transition-colors duration-150 focus:border-[var(--denim-200)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="field-surface h-12 w-[42px] rounded-[6px] text-center font-mono text-[20px] font-medium tabular-nums text-[var(--foreground)] outline-none disabled:cursor-not-allowed disabled:opacity-60"
         />
       ))}
     </div>

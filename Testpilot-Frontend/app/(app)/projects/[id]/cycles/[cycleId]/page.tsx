@@ -195,7 +195,7 @@ function getInitials(name: string): string {
 function RunAvatar({ name, size = 40 }: { name: string; size?: number }) {
   return (
     <div
-      className="flex shrink-0 items-center justify-center rounded-lg text-[13px] font-bold tracking-wide text-white"
+      className="flex shrink-0 items-center justify-center rounded-[6px] text-[13px] font-medium tracking-wide text-white"
       style={{ background: avatarColor(name), width: size, height: size }}
     >
       {getInitials(name)}
@@ -1343,7 +1343,7 @@ export default function TestRunDetailPage() {
             {ownerName && <MemberAvatar name={ownerName} seed={run.ownerId} size={24} />}
             <div className="ml-auto flex flex-wrap items-center gap-2">
               {executions.length > 0 && (
-                <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+                <div className="shadow-button inline-flex items-center overflow-hidden rounded-[6px] bg-[var(--secondary)]">
                   <select
                     value={reportFormat}
                     onChange={(e) => setReportFormat(e.target.value as CycleReportFormat | "csv")}
@@ -1379,7 +1379,7 @@ export default function TestRunDetailPage() {
                 </div>
               )}
               {runnableTestcaseIds.length > 0 && (
-                <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+                <div className="shadow-button inline-flex items-center overflow-hidden rounded-[6px] bg-[var(--secondary)]">
                   <select
                     value={automationBrowser}
                     onChange={(e) => setAutomationBrowser(e.target.value as TestScriptBrowser)}
@@ -1520,7 +1520,7 @@ export default function TestRunDetailPage() {
             The runs switcher panel that used to sit to the left of this was removed — a run detail
             already reaches its siblings through the "Test Runs" breadcrumb and the sidebar's Runs
             entry, and the ~220px it held now goes to the test cases table. */}
-        <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <div data-slot="card" className="shadow-card min-h-0 flex-1 overflow-y-auto rounded-[8px] bg-[var(--card)] p-6">
             {/* Stat pills + progress */}
             <section className="mb-5 rounded-[10px] border border-[var(--border)] p-5">
               <div className="flex flex-wrap items-center gap-3">
@@ -1557,7 +1557,7 @@ export default function TestRunDetailPage() {
             </section>
 
             {/* ───── Test Cases section ───── */}
-            <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <div data-slot="card" className="shadow-card overflow-hidden rounded-[8px] bg-[var(--card)]">
           <div className="border-b border-[var(--border)]">
             {/* Row 1: Title + Search + View Switcher */}
             <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">

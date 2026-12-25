@@ -78,7 +78,7 @@ export function DonutChart({
           />
         );
       })}
-      <text x="18" y="17" textAnchor="middle" className="text-[5px] font-bold fill-[var(--foreground)]">
+      <text x="18" y="17" textAnchor="middle" className="text-[5px] font-medium fill-[var(--foreground)]">
         {centerLabel ?? total}
       </text>
       <text x="18" y="21" textAnchor="middle" className="text-[2.5px] fill-[var(--muted-soft)] font-medium">
@@ -363,7 +363,7 @@ export function HealthGauge({ score }: { score: number }) {
     <svg viewBox="0 0 200 160" className="block h-full w-full">
       <path d={track} fill="var(--surface-secondary)" />
       {value && <path d={value} fill={color} />}
-      <text x="100" y="100" textAnchor="middle" dominantBaseline="middle" className="fill-[var(--foreground)] font-bold tabular-nums" style={{ fontSize: "28px" }}>
+      <text x="100" y="100" textAnchor="middle" dominantBaseline="middle" className="fill-[var(--foreground)] font-medium tabular-nums" style={{ fontSize: "28px" }}>
         {animated}
       </text>
       <text x="100" y="120" textAnchor="middle" dominantBaseline="middle" className="fill-[var(--muted-soft)]" style={{ fontSize: "11px" }}>

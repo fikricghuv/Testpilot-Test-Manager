@@ -47,14 +47,19 @@ export default function ConfirmModal({
       }}
       title={title}
     >
-      <div className="space-y-5">
-        <p className="text-sm leading-relaxed text-[var(--muted)]">{message}</p>
-        {error && <p role="alert" className="text-sm text-[var(--error-foreground)]">{error}</p>}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onCancel} disabled={loading}>
+      <div className="space-y-4">
+        <p className="text-[13px] leading-5 text-pretty text-[var(--muted-foreground)]">{message}</p>
+        {error && <p role="alert" className="text-[12px] text-[var(--destructive)]">{error}</p>}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={onCancel} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button type="button" variant={confirmVariant} onClick={onConfirm} disabled={loading}>
+          <Button
+            type="button"
+            variant={confirmVariant === "destructive" ? "destructiveSolid" : "primary"}
+            onClick={onConfirm}
+            disabled={loading}
+          >
             {loading ? loadingLabel : confirmLabel}
           </Button>
         </div>

@@ -276,7 +276,7 @@ export default function ReleaseReadinessPage() {
       }
     >
       {/* Progress Monitoring Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+      <div data-slot="card" className="shadow-card flex flex-wrap items-center justify-between gap-4 rounded-[8px] bg-[var(--card)] px-4 py-3">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--brand-soft)] text-[var(--accent-light)]">
             <IconShieldCheck size={20} stroke={1.8} />

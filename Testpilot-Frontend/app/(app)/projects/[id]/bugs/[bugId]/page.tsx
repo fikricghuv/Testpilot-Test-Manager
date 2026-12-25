@@ -133,7 +133,7 @@ export default function BugDetailPage() {
                 the details body's Jira/Linear link). */}
             <p className="mb-1 font-mono text-xs text-[var(--muted-soft)]">{bug.externalId}</p>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="break-words text-xl font-bold text-[var(--foreground)]">{bug.title}</h1>
+              <h1 className="break-words text-[20px] font-medium tracking-[-0.01em] text-balance text-[var(--foreground)]">{bug.title}</h1>
               <BugStatusBadge status={bug.status} />
             </div>
           </div>
@@ -182,7 +182,8 @@ export default function BugDetailPage() {
         ) : (
           <section
             aria-label="Bug details"
-            className="space-y-5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5"
+            data-slot="card"
+            className="shadow-card space-y-5 rounded-[8px] bg-[var(--card)] p-5"
           >
             <BugDetailsBody bug={bug} projectId={projectId} onAttachmentDeleted={load} />
             {/* Comments and Activity as tabs, Comments first — the same as the side panel. */}

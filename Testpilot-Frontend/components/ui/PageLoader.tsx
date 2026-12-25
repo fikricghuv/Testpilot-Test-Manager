@@ -1,4 +1,5 @@
 import { cx } from "@/components/ui/cx";
+import { Spinner } from "@/components/ui/Spinner";
 
 export interface PageLoaderProps {
   /** Shown under the spinner and announced to screen readers. */
@@ -36,11 +37,8 @@ export function PageLoader({ label = "Loading…", variant = "content", classNam
       )}
     >
       <div role="status" aria-live="polite" className="flex flex-col items-center gap-3 px-4 text-center">
-        <div
-          aria-hidden="true"
-          className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--brand-primary)] border-t-transparent"
-        />
-        <p className="text-[13px] text-[var(--muted)]">{label}</p>
+        <Spinner size="lg" label={label} className="text-[var(--primary)]" />
+        <p className="text-[13px] text-[var(--muted-foreground)]">{label}</p>
       </div>
     </div>
   );

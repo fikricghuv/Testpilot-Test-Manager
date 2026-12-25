@@ -89,7 +89,7 @@ function ZyraMark({ size = 24 }: { size?: number }) {
 }
 
 function SectionLabel({ children }: { children: ReactNode }) {
-  return <div className="mb-2 pl-0.5 text-[10px] font-bold uppercase tracking-[0.09em] text-[var(--muted)]">{children}</div>;
+  return <div className="mb-2 pl-0.5 text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--muted-foreground)]">{children}</div>;
 }
 
 function Toggle({ on, onChange, disabled }: { on: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {

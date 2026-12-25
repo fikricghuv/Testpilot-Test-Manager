@@ -26,43 +26,43 @@ type StatusTone =
 
 const toneMap: Record<StatusTone, { chip: string; dot: string }> = {
   neutral: {
-    chip: "border border-[var(--border)] bg-[var(--surface-secondary)] text-[var(--muted)]",
-    dot: "bg-[var(--ink-400)]",
+    chip: "bg-[var(--muted-surface)] text-[var(--muted-foreground)]",
+    dot: "bg-[var(--muted-foreground)]",
   },
   brand: {
-    chip: "border border-[var(--brand-border)] bg-[var(--brand-soft)] text-[var(--accent-light)]",
-    dot: "bg-[var(--brand-primary)]",
+    chip: "bg-[var(--brand-soft)] text-[var(--foreground)]",
+    dot: "bg-[var(--primary)]",
   },
   ai: {
-    chip: "border border-[var(--ai-border)] bg-[var(--ai-soft)] text-[var(--ai-primary)]",
+    chip: "bg-[var(--ai-soft)] text-[var(--foreground)]",
     dot: "bg-[var(--ai-primary)]",
   },
   success: {
-    chip: "border border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success-foreground)]",
+    chip: "bg-[var(--success-soft)] text-[var(--success-foreground)]",
     dot: "bg-[var(--success)]",
   },
   warning: {
-    chip: "border border-[var(--warning-border)] bg-[var(--warning-soft)] text-[var(--warning-foreground)]",
+    chip: "bg-[var(--warning-soft)] text-[var(--warning-foreground)]",
     dot: "bg-[var(--warning)]",
   },
   error: {
-    chip: "border border-[var(--error-border)] bg-[var(--error-soft)] text-[var(--error-foreground)]",
+    chip: "bg-[var(--error-soft)] text-[var(--error-foreground)]",
     dot: "bg-[var(--error)]",
   },
   info: {
-    chip: "border border-[var(--info-border)] bg-[var(--info-soft)] text-[var(--info-foreground)]",
+    chip: "bg-[var(--info-soft)] text-[var(--info-foreground)]",
     dot: "bg-[var(--info)]",
   },
   confidenceHigh: {
-    chip: "border border-[var(--confidence-high-border)] bg-[var(--confidence-high-soft)] text-[var(--confidence-high-foreground)]",
+    chip: "bg-[var(--confidence-high-soft)] text-[var(--confidence-high-foreground)]",
     dot: "bg-[var(--confidence-high)]",
   },
   confidenceMedium: {
-    chip: "border border-[var(--confidence-medium-border)] bg-[var(--confidence-medium-soft)] text-[var(--confidence-medium-foreground)]",
+    chip: "bg-[var(--confidence-medium-soft)] text-[var(--confidence-medium-foreground)]",
     dot: "bg-[var(--confidence-medium)]",
   },
   confidenceLow: {
-    chip: "border border-[var(--confidence-low-border)] bg-[var(--confidence-low-soft)] text-[var(--confidence-low-foreground)]",
+    chip: "bg-[var(--confidence-low-soft)] text-[var(--confidence-low-foreground)]",
     dot: "bg-[var(--confidence-low)]",
   },
   // ── Test execution states ──────────────────────────────────────────
@@ -125,8 +125,9 @@ export default function StatusChip({
 
   return (
     <span
+      data-slot="badge"
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium leading-4 whitespace-nowrap max-w-full",
+        "shadow-badge inline-flex min-h-5 max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium leading-4 tracking-[0.02em] whitespace-nowrap",
         chip,
         className,
       )}

@@ -79,7 +79,11 @@ export default function StatusBadge({ status, className, ...props }: StatusBadge
 
   return (
     <span
-      className={cx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-medium leading-5 transition-colors duration-150", className)}
+      data-slot="badge"
+      className={cx(
+        "shadow-badge inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium leading-4 tracking-[0.02em] whitespace-nowrap transition-colors duration-150",
+        className,
+      )}
       style={{
         background: `var(${cfg.fillVar})`,
         color: `var(${cfg.textVar})`,

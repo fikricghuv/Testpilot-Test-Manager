@@ -16,7 +16,7 @@ export function ProjectDashboardSkeleton() {
       <SkeletonPageHeader actions={2} />
       <div className="space-y-4">
         <Skeleton className="h-14 w-full rounded-xl" />
-        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="space-y-3 shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <SkeletonKpiStrip count={5} />
           <Skeleton className="h-2 w-full" rounded="full" />
         </div>
@@ -25,7 +25,7 @@ export function ProjectDashboardSkeleton() {
             <SkeletonTableCard columns={4} rows={4} />
             <SkeletonChartCard heightClass="h-36" />
           </div>
-          <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+          <div className="space-y-3 shadow-card rounded-[8px] bg-[var(--card)] p-4">
             <Skeleton className="h-4 w-32" />
             {Array.from({ length: 6 }).map((_, i) => (
               <div key={i} className="flex items-start gap-2.5 py-1.5">
@@ -97,7 +97,7 @@ export function PlansListSkeleton() {
       <SkeletonToolbar filters={2} rightControls={1} className="mb-4" />
       <div className="grid gap-4 lg:grid-cols-2">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+          <div key={i} className="space-y-3 shadow-card rounded-[8px] bg-[var(--card)] p-5">
             <div className="flex items-start justify-between">
               <div className="space-y-1.5">
                 <Skeleton className="h-4 w-44" />
@@ -131,7 +131,7 @@ export function PlanDetailSkeleton() {
           <Skeleton className="h-8 w-28" />
         </div>
       </div>
-      <div className="flex-1 space-y-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="flex-1 space-y-4 overflow-hidden shadow-card rounded-[8px] bg-[var(--card)] p-5">
         <SkeletonTabs count={2} />
         <SkeletonKpiStrip count={6} compact />
         <Skeleton className="h-3 w-full" rounded="full" />
@@ -154,7 +154,7 @@ export function CyclesListSkeleton() {
       <SkeletonToolbar filters={2} rightControls={0} className="mb-4" />
       <div className="grid gap-3">
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+          <div key={i} className="flex flex-wrap items-center justify-between gap-4 shadow-card rounded-[8px] bg-[var(--card)] p-4">
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Skeleton className="h-4 w-48" />
@@ -192,7 +192,7 @@ export function CycleDetailSkeleton() {
           <Skeleton className="h-8 w-28" />
         </div>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col space-y-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <div className="flex min-h-0 flex-1 flex-col space-y-4 overflow-hidden shadow-card rounded-[8px] bg-[var(--card)] p-4">
         <SkeletonKpiStrip count={6} compact />
         <SkeletonToolbar filters={3} rightControls={2} />
         <SkeletonTableCard columns={7} rows={7} className="flex-1" />
@@ -213,13 +213,13 @@ export function CycleExecuteSkeleton() {
           <Skeleton className="h-6 w-72" />
           <Skeleton className="h-5 w-20" rounded="full" />
         </div>
-        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="space-y-3 shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <Skeleton className="h-4 w-36" />
           <Skeleton className="h-4 w-full" rounded="sm" />
           <Skeleton className="h-4 w-5/6" rounded="sm" />
           <Skeleton className="h-24 w-full" />
         </div>
-        <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="space-y-4 shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <Skeleton className="h-9 w-80" />
           <Skeleton className="h-24 w-full" />
           <div className="flex gap-2">
@@ -240,7 +240,7 @@ export function BugsListSkeleton() {
       <SkeletonToolbar filters={4} rightControls={1} className="mb-5" />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, col) => (
-          <div key={col} className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+          <div key={col} className="space-y-3 shadow-card rounded-[8px] bg-[var(--card)] p-3">
             <div className="flex items-center justify-between px-1">
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-5 w-7" rounded="full" />
@@ -283,12 +283,12 @@ export function BugDetailSkeleton() {
             <Skeleton className="h-8 w-20" />
           </div>
         </div>
-        <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <div className="space-y-4 shadow-card rounded-[8px] bg-[var(--card)] p-6">
           <Skeleton className="h-4 w-full" rounded="sm" />
           <Skeleton className="h-4 w-5/6" rounded="sm" />
           <Skeleton className="h-32 w-full" />
         </div>
-        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="space-y-3 shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <SkeletonTabs count={2} />
           <Skeleton className="h-20 w-full" />
         </div>
@@ -303,7 +303,7 @@ export function ReportsPageSkeleton() {
     <SkeletonScreen variant="fullbleed" label="Loading reports…">
       <SkeletonPageHeader breadcrumbs={false} actions={1} className="mb-3" />
       <SkeletonKpiStrip count={4} compact className="mb-4" />
-      <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+      <div className="flex min-h-0 flex-1 overflow-hidden shadow-card rounded-[8px] bg-[var(--card)]">
         <aside className="hidden w-[220px] shrink-0 space-y-2 border-r border-[var(--border)] p-3 md:block">
           {Array.from({ length: 8 }).map((_, i) => (
             <Skeleton key={i} className="h-8 w-full" />

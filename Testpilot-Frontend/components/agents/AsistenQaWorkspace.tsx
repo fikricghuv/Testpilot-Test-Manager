@@ -37,6 +37,7 @@ import {
 } from "@/lib/api";
 import {
   Button,
+  ChatBubble,
   ConfirmModal,
   CopyButton,
   Field,
@@ -805,10 +806,10 @@ function MessageBubble({
     return (
       <article className="flex justify-end">
         <div className="flex max-w-[70%] flex-col items-end gap-1">
-          <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--foreground)] dark:border-[var(--brand-border)] dark:bg-[var(--brand-soft)]">
+          <ChatBubble variant="user">
             <div className="whitespace-pre-wrap">{text}</div>
-          </div>
-          <time className="px-1 font-mono text-[10px] text-[var(--muted)]">{formatTime(message.createdAt, t.locale)}</time>
+          </ChatBubble>
+          <time className="px-1 font-mono text-[10px] tabular-nums text-[var(--muted-foreground)]">{formatTime(message.createdAt, t.locale)}</time>
         </div>
       </article>
     );
@@ -930,7 +931,7 @@ function MessageBubble({
           <summary className="cursor-pointer text-xs font-medium text-[var(--muted)] hover:text-[var(--foreground)] select-none">
             {t("msg.reasoning")}
           </summary>
-          <div className="mt-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs leading-5 text-[var(--muted)]">
+          <div data-slot="card" className="shadow-card mt-1.5 rounded-[8px] bg-[var(--card)] px-3 py-2 text-xs leading-5 text-[var(--muted-foreground)]">
             {reasoning}
           </div>
         </details>
@@ -1306,7 +1307,7 @@ function ZyraBacklog({ steps }: { steps: ZyraBacklogStep[] }) {
     return (
       <div className="flex items-start gap-2">
         <ZyraMark size={24} />
-        <div className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 font-mono text-[11px] tabular-nums text-[var(--muted)]">
+        <div data-slot="card" className="shadow-card flex items-center gap-2 rounded-[8px] bg-[var(--card)] px-3.5 py-2.5 font-mono text-[11px] tabular-nums text-[var(--muted-foreground)]">
           <span className="h-1.5 w-1.5 shrink-0 animate-pulse bg-[var(--brand-primary)]" />
           {t("trace.working", { d: zyraFormatDuration(now - mountedAt, t) })}
         </div>
@@ -1321,7 +1322,7 @@ function ZyraBacklog({ steps }: { steps: ZyraBacklogStep[] }) {
   return (
     <div className="flex items-start gap-2" data-zyra-trace="running">
       <ZyraMark size={24} />
-      <div className="min-w-0 flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5">
+      <div data-slot="card" className="shadow-card min-w-0 flex-1 rounded-[8px] bg-[var(--card)] px-3.5 py-2.5">
         <div className="mb-1.5 font-mono text-[11px] tabular-nums text-[var(--muted)]">
           {t("trace.header", { n: steps.length, d: turnElapsed })}
         </div>
@@ -1365,7 +1366,7 @@ function PlanProgressBubble({ plan }: { plan: { doneCount: number; totalCount: n
   return (
     <div className="flex items-start gap-2">
       <ZyraMark size={24} />
-      <div className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--muted)]">
+      <div data-slot="card" className="shadow-card flex items-center gap-2 rounded-[8px] bg-[var(--card)] px-3.5 py-2.5 text-xs text-[var(--muted-foreground)]">
         <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--brand-primary)] animate-pulse" />
         {t("plan.generating", { covered, total: plan.totalCount, pct })}
         {/* Only a plan that walks tickets records them (see the backend's zyraTicketPlanSummary). */}
@@ -2306,7 +2307,7 @@ export function AsistenQaWorkspace({
                         ) : (
                           <>
                             <div className="text-center max-w-md">
-                              <div className="mx-auto mb-3 h-12 w-12 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-center text-base font-bold text-[var(--foreground)] shadow-xs">QA</div>
+                              <div className="shadow-card mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-[12px] bg-[var(--card)] text-[15px] font-medium text-[var(--foreground)]">QA</div>
                               <h3 className="text-base font-semibold text-[var(--foreground)]">{t("empty.title")}</h3>
                               <p className="mt-1 text-sm text-[var(--muted)]">
                                 {t("empty.body")}
@@ -2320,7 +2321,7 @@ export function AsistenQaWorkspace({
                                     key={action}
                                     type="button"
                                     onClick={() => onQuickAction(t(`quick.${action}.prompt` as const))}
-                                    className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--foreground)] transition-[border-color,box-shadow,transform] duration-150 ease-[var(--ease-out-quad)] hover:border-[var(--brand-primary)] hover:shadow-sm active:scale-95"
+                                    className="shadow-button rounded-full bg-[var(--secondary)] px-3.5 py-1.5 text-[12px] font-medium text-[var(--secondary-foreground)] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-[var(--accent)] active:scale-[0.97]"
                                   >
                                     {t(`quick.${action}.label` as const)}
                                   </button>

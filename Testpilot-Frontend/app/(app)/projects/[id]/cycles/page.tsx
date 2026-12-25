@@ -95,7 +95,7 @@ function OwnerAvatar({ name, seed }: { name: string; seed?: string | null }) {
 
 function StatTile({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5">
+    <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] px-5 py-3.5">
       <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">{label}</div>
       <div className="mt-1.5 text-[22px] font-semibold leading-none tracking-tight" style={{ color: color ?? "var(--foreground)" }}>
         {value}

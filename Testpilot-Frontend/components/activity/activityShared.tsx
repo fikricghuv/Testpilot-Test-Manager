@@ -439,15 +439,12 @@ const WEEKLY_ROWS: { key: keyof ActivitySummary["weekly"]; label: string; dot: s
 ];
 
 function AnimatedCount({ value, duration = 420 }: { value: number; duration?: number }) {
-  const [display, setDisplay] = useState<number>(() =>
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0
-  );
+  const prefersReducedMotion =
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [display, setDisplay] = useState<number>(() => (prefersReducedMotion ? value : 0));
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setDisplay(value);
-      return;
-    }
+    if (prefersReducedMotion) return;
     let rafId = 0;
     const start = performance.now();
     const tick = (now: number) => {
@@ -458,9 +455,9 @@ function AnimatedCount({ value, duration = 420 }: { value: number; duration?: nu
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [value, duration]);
+  }, [value, duration, prefersReducedMotion]);
 
-  return <>{display}</>;
+  return <>{prefersReducedMotion ? value : display}</>;
 }
 
 export function ActivitySummaryPanel({ summary }: { summary: ActivitySummary | null }) {
@@ -503,7 +500,7 @@ export function ActivitySummaryPanel({ summary }: { summary: ActivitySummary | n
           </div>
           <div className="mt-3 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
             <span className="text-[11px] text-[var(--muted)]">Total events</span>
-            <span className="text-[13px] font-bold text-[var(--foreground)] tabular-nums">
+            <span className="text-[13px] font-medium text-[var(--foreground)] tabular-nums">
               <AnimatedCount value={summary.weekly.total} />
             </span>
           </div>

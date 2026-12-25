@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useParams } from "@/lib/routeParams";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { toast as sonnerToast } from "sonner";
 import { createPortal } from "react-dom";
 import {
   IconChevronDown,
@@ -373,6 +374,16 @@ function automationTone(a: string) {
   return "neutral" as const;
 }
 
+function animateSuiteRowFlip(el: HTMLElement, deltaY: number) {
+  el.style.transition = "none";
+  el.style.transform = `translateY(${deltaY}px)`;
+  void el.getBoundingClientRect();
+  requestAnimationFrame(() => {
+    el.style.transition = "transform 220ms cubic-bezier(0.23, 1, 0.32, 1)";
+    el.style.transform = "translateY(0)";
+  });
+}
+
 export default function TestCasesPage() {
   const params = useParams();
   const router = useRouter();
@@ -392,10 +403,10 @@ export default function TestCasesPage() {
    */
   const isUnfiledView = activeSuiteId === UNASSIGNED_SUITE_ID;
   const formSuiteId = isUnfiledView ? null : activeSuiteId;
-  const activeJiraIssueKey = searchParams.get("jiraIssueKey") || "";
-  const activeLinearIssueKey = searchParams.get("linearIssueKey") || "";
+  const activeJiraIssueKey = useMemo(() => searchParams.get("jiraIssueKey") || "", [searchParams]);
+  const activeLinearIssueKey = useMemo(() => searchParams.get("linearIssueKey") || "", [searchParams]);
   // A Notion test case links by full page id; the chip below shows the short `notion:xxxxxxxx` label.
-  const activeNotionPageId = searchParams.get("notionPageId") || "";
+  const activeNotionPageId = useMemo(() => searchParams.get("notionPageId") || "", [searchParams]);
 
   // Take over the shared TopBar with this page's breadcrumb + actions (portaled below),
   // and hide the default global "Search projects" search while this page is mounted.
@@ -572,14 +583,7 @@ export default function TestCasesPage() {
       const nextTop = el.getBoundingClientRect().top;
       const deltaY = prevTop - nextTop;
       if (Math.abs(deltaY) < 1) continue;
-
-      el.style.transition = "none";
-      el.style.transform = `translateY(${deltaY}px)`;
-      void el.getBoundingClientRect();
-      requestAnimationFrame(() => {
-        el.style.transition = "transform 220ms cubic-bezier(0.23, 1, 0.32, 1)";
-        el.style.transform = "translateY(0)";
-      });
+      animateSuiteRowFlip(el, deltaY);
     }
   }, [suites]);
 
@@ -614,7 +618,6 @@ export default function TestCasesPage() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isImportExportMenuOpen, setIsImportExportMenuOpen] = useState(false);
   const importExportMenuRef = useRef<HTMLDivElement>(null);
-  const [importToast, setImportToast] = useState<string | null>(null);
   const [suiteSignatureWorkflow, setSuiteSignatureWorkflow] = useState<DocumentSignatureWorkflow | null>(null);
   const [isSuiteSignOffModalOpen, setIsSuiteSignOffModalOpen] = useState(false);
   const [includePoSignature, setIncludePoSignature] = useState(false);
@@ -629,7 +632,7 @@ export default function TestCasesPage() {
 
   useEffect(() => {
     if (defaultPoName && !poSignatureName) {
-      setPoSignatureName(defaultPoName);
+      queueMicrotask(() => setPoSignatureName(defaultPoName));
     }
   }, [defaultPoName, poSignatureName]);
 
@@ -641,12 +644,20 @@ export default function TestCasesPage() {
   useEffect(() => {
     let cancelled = false;
     if (!activeRealSuite) {
-      setSuiteSignatureWorkflow(null);
-      setIsSuiteSignOffModalOpen(false);
-      setIncludePoSignature(false);
-      return;
+      queueMicrotask(() => {
+        if (cancelled) return;
+        setSuiteSignatureWorkflow(null);
+        setIsSuiteSignOffModalOpen(false);
+        setIncludePoSignature(false);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
-    setIncludePoSignature(/\buat\b/i.test(activeRealSuite.name));
+    const wantsPo = /\buat\b/i.test(activeRealSuite.name);
+    queueMicrotask(() => {
+      if (!cancelled) setIncludePoSignature(wantsPo);
+    });
     getDocumentSignatureWorkflow(projectId, "test_suite_cases", activeRealSuite.id)
       .then((wf) => {
         if (!cancelled) setSuiteSignatureWorkflow(wf);
@@ -660,8 +671,7 @@ export default function TestCasesPage() {
   }, [projectId, activeRealSuite]);
 
   function showImportToast(msg: string) {
-    setImportToast(msg);
-    setTimeout(() => setImportToast(null), 4000);
+    sonnerToast(msg);
   }
 
   const loadData = useCallback(async () => {
@@ -2023,7 +2033,7 @@ export default function TestCasesPage() {
                   <IconChevronDown size={12} stroke={1.75} className="text-[var(--muted-soft)]" />
                 </button>
                 {isImportExportMenuOpen && (
-                  <div className="absolute right-0 top-full z-20 mt-1 w-56 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]">
+                  <div data-slot="popover-content" className="shadow-menu absolute right-0 top-full z-20 mt-1 w-56 rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]">
                     <a
                       href={getExportUrl(projectId, "csv", currentTestCaseExportFilters)}
                       target="_blank"
@@ -4047,7 +4057,7 @@ export default function TestCasesPage() {
               />
             </div>
 
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 space-y-3">
+            <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] px-4 py-3 space-y-3">
               <label className="flex cursor-pointer items-center justify-between gap-3">
                 <div>
                   <div className="text-xs font-semibold text-[var(--foreground)]">
@@ -4103,12 +4113,6 @@ export default function TestCasesPage() {
           );
         }}
       />
-
-      {importToast && (
-        <div className="fixed bottom-5 right-5 z-[60] rounded-[var(--radius-control)] bg-[var(--toast-surface)] px-4 py-2.5 text-sm text-[var(--toast-foreground)] shadow-lg">
-          {importToast}
-        </div>
-      )}
 
       <ConfirmModal
         open={Boolean(panelConfirmAction)}

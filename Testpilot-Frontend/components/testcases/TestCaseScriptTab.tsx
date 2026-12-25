@@ -882,7 +882,7 @@ export function TestCaseScriptTab({
 
           {/* Primary Actions: Run */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+            <div className="shadow-button inline-flex items-center overflow-hidden rounded-[6px] bg-[var(--secondary)]">
               <select
                 value={runMode}
                 onChange={(e) => setRunMode(e.target.value as "headless" | "headed")}
@@ -1185,7 +1185,7 @@ export function TestCaseScriptTab({
               setStatus(e.target.value as TestScriptStatus);
               setDirty(true);
             }}
-            className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--foreground)] focus:border-[var(--brand-primary)] focus:outline-none"
+            className="field-surface h-8 w-full rounded-[6px] px-3 text-[13px] font-medium text-[var(--foreground)] focus:outline-none"
           >
             <option value="draft">Draft</option>
             <option value="requires_review" disabled={status !== "requires_review"}>
@@ -1462,7 +1462,7 @@ export function TestCaseScriptTab({
       </Field>
 
       {testDataResult && (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs space-y-2">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 text-xs space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <IconSparkles size={14} className="text-[var(--brand-primary)]" />
@@ -1795,13 +1795,32 @@ export function TestCaseScriptTab({
                   3
                 </span>
                 <div className="text-xs leading-relaxed text-[var(--muted)]">
-                  Klik <strong className="text-[var(--foreground)]">Load unpacked</strong>, pilih folder hasil ekstrak, lalu tekan{" "}
-                  <strong className="text-[var(--foreground)]">Re-check Connection</strong>.
+                  Klik <strong className="text-[var(--foreground)]">Load unpacked</strong> lalu pilih folder hasil ekstrak yang berisi{" "}
+                  <code className="rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--foreground)]">
+                    manifest.json
+                  </code>.
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 px-4 py-3">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface)] text-[11px] font-semibold text-[var(--foreground)] tabular-nums">
+                  4
+                </span>
+                <div className="text-xs leading-relaxed text-[var(--muted)]">
+                  <strong className="text-[var(--foreground)]">Refresh halaman RuangQA</strong> (
+                  <code className="rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--foreground)]">
+                    Cmd+R
+                  </code>{" "}
+                  /{" "}
+                  <code className="rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--foreground)]">
+                    F5
+                  </code>
+                  ), lalu tekan <strong className="text-[var(--foreground)]">Re-check Connection</strong>.
                 </div>
               </div>
             </div>
 
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[var(--muted)]">
+            <div className="shadow-card rounded-[8px] bg-[var(--card)] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-[var(--muted-foreground)]">
               <strong className="font-semibold text-[var(--foreground)]">Tips Incognito:</strong> Jika ingin menjalankan{" "}
               <strong className="text-[var(--foreground)]">Incognito (clean)</strong>, buka{" "}
               <strong className="text-[var(--foreground)]">Details</strong> pada ekstensi lalu aktifkan{" "}

@@ -626,7 +626,7 @@ export default function QaTestPlanForm({
   return (
     <div className="space-y-5">
       {/* Top action bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+      <div data-slot="card" className="shadow-card flex flex-wrap items-center justify-between gap-3 rounded-[8px] bg-[var(--card)] px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
@@ -691,7 +691,7 @@ export default function QaTestPlanForm({
 
       {/* Header metadata */}
       {(activeSection === "all" || activeSection === "scope") && (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
             FORM QA TEST PLAN — Informasi Umum
           </h3>
@@ -761,7 +761,7 @@ export default function QaTestPlanForm({
 
       {/* A. TEST SCOPE */}
       {(activeSection === "all" || activeSection === "scope") && (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-4">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-4">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
             A. TEST SCOPE
           </h3>
@@ -914,7 +914,7 @@ export default function QaTestPlanForm({
       {/* B. TESTING TYPE & C. TEST DELIVERABLES */}
       {(activeSection === "all" || activeSection === "scope") && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5">
+          <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
               B. TESTING TYPE
             </h3>
@@ -935,7 +935,7 @@ export default function QaTestPlanForm({
             />
           </div>
 
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2.5">
+          <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-2.5">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
               C. TEST DELIVERABLES
             </h3>
@@ -960,7 +960,7 @@ export default function QaTestPlanForm({
 
       {/* D. TEST ENVIRONMENT & TEST DATA */}
       {(activeSection === "all" || activeSection === "scope") && (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
             D. TEST ENVIRONMENT &amp; TEST DATA
           </h3>
@@ -1010,7 +1010,7 @@ export default function QaTestPlanForm({
       {/* E. TEST APPROACH & F. RESOURCE */}
       {(activeSection === "all" || activeSection === "schedule") && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+          <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
               E. TEST APPROACH
             </h3>
@@ -1048,7 +1048,7 @@ export default function QaTestPlanForm({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+          <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
                 F. RESOURCE &amp; RESPONSIBILITY
@@ -1111,7 +1111,7 @@ export default function QaTestPlanForm({
             </div>
           </div>
 
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+          <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
                 G. TESTING SCHEDULE
@@ -1193,7 +1193,7 @@ export default function QaTestPlanForm({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2">
+            <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-2">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
                 Entry Criteria
               </h3>
@@ -1207,7 +1207,7 @@ export default function QaTestPlanForm({
                 )}
               </div>
             </div>
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-2">
+            <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-2">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
                 Exit Criteria
               </h3>
@@ -1239,7 +1239,7 @@ export default function QaTestPlanForm({
               onWorkflowChange={onSignatureWorkflowChange}
             />
           )}
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3">
+          <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-4 space-y-3">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--accent-light)]">
             Sign-off &amp; Approval
           </h3>

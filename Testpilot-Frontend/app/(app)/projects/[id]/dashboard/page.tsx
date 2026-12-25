@@ -134,15 +134,12 @@ function ThinBar({ children, mounted = true }: { children: ReactNode; mounted?: 
 }
 
 function AnimatedNumber({ value, duration = 450 }: { value: number; duration?: number }) {
-  const [display, setDisplay] = useState<number>(() =>
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0
-  );
+  const prefersReducedMotion =
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [display, setDisplay] = useState<number>(() => (prefersReducedMotion ? value : 0));
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setDisplay(value);
-      return;
-    }
+    if (prefersReducedMotion) return;
     let rafId = 0;
     const start = performance.now();
     const tick = (now: number) => {
@@ -153,9 +150,9 @@ function AnimatedNumber({ value, duration = 450 }: { value: number; duration?: n
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [value, duration]);
+  }, [value, duration, prefersReducedMotion]);
 
-  return <>{display}</>;
+  return <>{prefersReducedMotion ? value : display}</>;
 }
 
 /* ═══════════════════ MAIN PAGE ═══════════════════ */
@@ -421,7 +418,7 @@ export default function ProjectDashboardPage() {
           : Math.round(((Math.max(0, currentIdx) + 1) / mainStages.length) * 100);
 
         return (
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5">
+          <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] px-4 py-3.5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--muted)]">
@@ -561,7 +558,8 @@ export default function ProjectDashboardPage() {
 
         return (
           <div
-            className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+            data-slot="card"
+            className="shadow-card overflow-hidden rounded-[8px] bg-[var(--card)]"
             data-testid="qa-assessment-status-banner"
           >
             <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -663,7 +661,8 @@ export default function ProjectDashboardPage() {
 
       {showGuideBanner && (
         <div
-          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5"
+          data-slot="card"
+          className="shadow-card rounded-[8px] bg-[var(--card)] px-4 py-3.5"
           data-testid="empty-project-guide-banner"
         >
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -700,7 +699,7 @@ export default function ProjectDashboardPage() {
       )}
 
       {/* Unified QA Health Strip */}
-      <section className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+      <section data-slot="card" className="shadow-card overflow-hidden rounded-[8px] bg-[var(--card)]">
         <div className="grid grid-cols-2 divide-y divide-[var(--border-subtle)] lg:grid-cols-5 lg:divide-x lg:divide-y-0">
           <Link
             href={`/projects/${projectId}/testcases`}

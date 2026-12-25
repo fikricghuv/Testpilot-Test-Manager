@@ -410,7 +410,8 @@ export default function EditBugModal({
       <div className="space-y-5">
         <section
           aria-label="Edit bug"
-          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5"
+          data-slot="card"
+          className="shadow-card rounded-[8px] bg-[var(--card)] p-5"
         >
           <h2 className="mb-3 text-sm font-semibold text-[var(--foreground)]">Edit Bug</h2>
           {fields}

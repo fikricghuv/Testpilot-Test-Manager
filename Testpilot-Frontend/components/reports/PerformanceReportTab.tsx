@@ -66,37 +66,37 @@ export function PerformanceReportTab({
       <div key={range} className="animate-enter space-y-4">
       {/* 6-Card KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Scenarios</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
             <AnimatedNumber value={kpis?.totalScenarios ?? 0} />
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Total Runs</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
             <AnimatedNumber value={kpis?.totalRuns ?? 0} />
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Threshold Pass</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
             {kpis?.passRatePct !== null && kpis?.passRatePct !== undefined ? <><AnimatedNumber value={kpis.passRatePct} />%</> : "—"}
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Avg p95 Latency</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
             {kpis?.avgP95Ms !== null && kpis?.avgP95Ms !== undefined ? <><AnimatedNumber value={kpis.avgP95Ms} decimals={1} /> ms</> : "—"}
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Avg RPS</div>
           <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-[var(--foreground)]">
             {kpis?.avgRps !== null && kpis?.avgRps !== undefined ? <><AnimatedNumber value={kpis.avgRps} decimals={1} />/s</> : "—"}
           </div>
         </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium text-[var(--muted-soft)]">Avg Error Rate</div>
           <div
             className={`mt-1 font-mono text-xl font-semibold tabular-nums ${
@@ -112,7 +112,7 @@ export function PerformanceReportTab({
 
       {/* 2-Column Trend Charts */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <h3 className="mb-3 text-[13px] font-semibold text-[var(--foreground)]">p95 Latency Trend (ms)</h3>
           <TrendLineChart
             points={trend.map((p) => p.p95Ms)}
@@ -120,7 +120,7 @@ export function PerformanceReportTab({
             color="var(--brand-primary)"
           />
         </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <h3 className="mb-3 text-[13px] font-semibold text-[var(--foreground)]">Throughput Trend (RPS)</h3>
           <TrendLineChart
             points={trend.map((p) => p.rps)}
@@ -131,7 +131,7 @@ export function PerformanceReportTab({
       </div>
 
       {/* Per-Scenario Table */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
         <h3 className="mb-3 text-[13px] font-semibold text-[var(--foreground)]">
           Performance by Scenario ({scenarios.length})
         </h3>
@@ -191,7 +191,7 @@ export function PerformanceReportTab({
       </div>
 
       {/* Top Slowest Endpoints */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
         <h3 className="mb-3 text-[13px] font-semibold text-[var(--foreground)]">
           Top Slowest Endpoints Across Project
         </h3>

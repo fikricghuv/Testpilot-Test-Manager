@@ -118,7 +118,7 @@ export function OverviewTab({
       </div>
 
       <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <div className="mb-3.5 flex items-center justify-between">
             <h3 className="text-[13px] font-semibold text-[var(--foreground)]">Pass rate trend</h3>
             {overview.passRateTrend.filter((p) => p.passRate !== null).length >= 2 && (
@@ -133,7 +133,7 @@ export function OverviewTab({
           </div>
           <TrendLineChart points={points} labels={labels} color="var(--status-pass-dot)" />
         </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <div className="mb-3.5 flex items-center justify-between gap-2">
             <h3 className="text-[13px] font-semibold text-[var(--foreground)]">Suite health</h3>
             <span className="text-[11px] text-[var(--muted-soft)]">
@@ -146,7 +146,7 @@ export function OverviewTab({
 
       {/* QA Lead Monitoring: Governance & Release Blockers */}
       {governance && projectId && (
-        <div className="mb-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="mb-3 overflow-hidden shadow-card rounded-[8px] bg-[var(--card)]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-secondary)] px-5 py-3">
             <div className="flex items-center gap-2">
               <IconShieldCheck size={15} stroke={1.75} className="text-[var(--muted)]" />
@@ -304,7 +304,7 @@ export function OverviewTab({
       </div>
 
       {/* Performance Testing Summary Card */}
-      <div className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="mt-3 shadow-card rounded-[8px] bg-[var(--card)] p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <IconBolt size={16} stroke={1.75} className="text-[var(--brand-primary)]" />

@@ -21,7 +21,7 @@ export function TrendsTab({ trends, loading }: { trends: ReportsTrends | null; l
         <div className="text-[12px] text-[var(--muted-soft)]">Pass rate and execution velocity over time</div>
       </div>
 
-      <div className="mb-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="mb-3 shadow-card rounded-[8px] bg-[var(--card)] p-5">
         <div className="mb-4 flex items-center justify-between">
           <div>
             <div className="text-[13px] font-semibold text-[var(--foreground)]">Pass rate over time</div>
@@ -41,7 +41,7 @@ export function TrendsTab({ trends, loading }: { trends: ReportsTrends | null; l
       </div>
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <h3 className="mb-3.5 text-[13px] font-semibold text-[var(--foreground)]">Execution velocity</h3>
           <VerticalBarChart
             data={trends.executionVelocity.map((v) => ({ label: v.name, value: v.count }))}
@@ -49,7 +49,7 @@ export function TrendsTab({ trends, loading }: { trends: ReportsTrends | null; l
             fitLabels
           />
         </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <h3 className="mb-3.5 text-[13px] font-semibold text-[var(--foreground)]">Bug discovery rate</h3>
           <VerticalBarChart
             data={trends.bugDiscoveryRate.map((b) => ({ label: b.week.slice(5), value: b.count }))}

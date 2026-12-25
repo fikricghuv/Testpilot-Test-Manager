@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { LayoutGroup, motion } from "motion/react";
+import { SPRING_PILL } from "@/lib/motion";
 import {
   IconHome,
   IconSparkles,
@@ -155,15 +157,23 @@ function NavLink({
       href={href}
       title={collapsed ? label : undefined}
       aria-label={label}
-      className={`group relative sb-row text-[13px] ${
+      className={`group relative sb-row select-none text-[13px] transition-colors duration-150 focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
         nested ? "sb-row-nested" : ""
       } ${
         active
-          ? "testpilot-nav-item testpilot-nav-item-active"
+          ? "font-medium text-[var(--foreground)]"
           : "testpilot-nav-item testpilot-nav-item-idle"
       }`}
     >
-      <span className="sb-icon-box">
+      {active && (
+        <motion.span
+          layoutId="sidebar-active-pill"
+          transition={SPRING_PILL}
+          aria-hidden="true"
+          className="shadow-button pointer-events-none absolute inset-0 rounded-[var(--sb-radius)] bg-[var(--card)] dark:bg-[var(--secondary)]"
+        />
+      )}
+      <span className="sb-icon-box relative z-10">
         <MenuIcon
           name={icon}
           className={`size-full transition-colors duration-150 ${
@@ -171,7 +181,7 @@ function NavLink({
           }`}
         />
       </span>
-      <span className="sb-label min-w-0 flex-1 truncate">{label}</span>
+      <span className="sb-label relative z-10 min-w-0 flex-1 truncate">{label}</span>
     </Link>
   );
 }
@@ -298,10 +308,10 @@ function SidebarContent() {
   return (
     <aside
       data-collapsed={isCollapsed ? "true" : "false"}
-      className="testpilot-sidebar sticky top-0 flex h-screen shrink-0 flex-col border-r"
+      className="testpilot-sidebar sticky top-0 flex h-screen shrink-0 flex-col border-r-[0.5px]"
     >
       {/* Header — shares --sb-band midline with TopBar; collapse toggle rides right edge onto spine. */}
-      <div className="relative flex h-[var(--sb-band)] shrink-0 items-center border-b border-[var(--glass-border)] p-[var(--sb-pad)]">
+      <div className="relative flex h-[var(--sb-band)] shrink-0 items-center border-b-[0.5px] border-[var(--sidebar-border)] p-[var(--sb-pad)]">
         <Link
           href="/projects"
           className="sb-brand-row flex min-w-0 items-center gap-[var(--sb-gap)] px-[var(--sb-inset)]"
@@ -314,7 +324,7 @@ function SidebarContent() {
           type="button"
           onClick={() => setIsCollapsed((v) => !v)}
           aria-expanded={!isCollapsed}
-          className="sb-collapse-btn flex items-center justify-center border border-transparent text-[var(--muted-soft)] transition-colors hover:border-[var(--glass-border)] hover:bg-[var(--glass-surface-muted)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)]"
+          className="sb-collapse-btn flex items-center justify-center border border-transparent text-[var(--muted-foreground)] transition-colors hover:bg-[var(--sidebar-accent)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
           title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
@@ -330,12 +340,13 @@ function SidebarContent() {
       <WorkspaceSwitcher isCollapsed={isCollapsed} />
 
       {/* Navigation */}
+      <LayoutGroup id="sidebar-nav">
       <nav className="sb-nav-scroll flex flex-1 flex-col gap-[var(--sb-section)]">
         {/* Workspace top-level mode */}
         {showWorkspaceNav && (
           <div className="flex flex-col gap-[var(--sb-section)]">
             <div>
-              <p className="sb-section-heading text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--ink-300)]">
+              <p className="sb-section-heading text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--muted-foreground)]">
                 Overview
               </p>
               <div className="sb-nav-group">
@@ -386,8 +397,8 @@ function SidebarContent() {
                   type="button"
                   onClick={() => toggleSection(section)}
                   aria-expanded={isSectionOpen}
-                  className={`sb-section-heading sb-section-toggle text-[11px] font-medium uppercase tracking-[0.06em] ${
-                    !isSectionOpen && sectionHasActiveItem ? "text-[var(--foreground)]" : "text-[var(--ink-300)]"
+                  className={`sb-section-heading sb-section-toggle text-[11px] font-medium uppercase tracking-[0.04em] ${
+                    !isSectionOpen && sectionHasActiveItem ? "text-[var(--foreground)]" : "text-[var(--muted-foreground)]"
                   }`}
                 >
                   <span className="flex min-w-0 items-center gap-1.5 truncate">
@@ -448,13 +459,14 @@ function SidebarContent() {
           </div>
         )}
       </nav>
+      </LayoutGroup>
 
       {/*
        * Footer — Project/Workspace settings only. My Account, the theme toggle, and Logout used
        * to live here too, but they're duplicates of the top-right user menu (TopBar.tsx) now that
        * it exists, so they were removed from this second location rather than kept in both places.
        */}
-      <div className="flex h-[var(--sb-band)] shrink-0 items-center border-t border-[var(--glass-border)] p-[var(--sb-pad)]">
+      <div className="flex h-[var(--sb-band)] shrink-0 items-center border-t-[0.5px] border-[var(--sidebar-border)] p-[var(--sb-pad)]">
         {!isInProject && (
           <NavLink
             href="/settings"

@@ -4,6 +4,8 @@ import "./globals.css";
 import { THEME_STORAGE_KEY } from "@/lib/theme";
 import BetterBugsWidget from "@/components/BetterBugsWidget";
 import PostHogIdentify from "@/components/PostHogIdentify";
+import { MotionProvider } from "@/components/app/MotionProvider";
+import { Toaster } from "sonner";
 
 const inter = localFont({
   src: "../public/fonts/inter-variable.woff2",
@@ -58,7 +60,13 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="antialiased">
-        {children}
+        <MotionProvider>{children}</MotionProvider>
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            className: "shadow-menu !rounded-[8px] !border-0 !bg-[var(--popover)] !text-[var(--popover-foreground)] !text-[13px] !font-medium",
+          }}
+        />
         <BetterBugsWidget />
         <PostHogIdentify />
       </body>

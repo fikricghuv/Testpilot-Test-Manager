@@ -17,15 +17,15 @@ export default function EmptyStateBlock({
   className,
 }: EmptyStateBlockProps) {
   return (
-    <div className={cx("testpilot-card border-dashed p-10 text-center", className)}>
+    <div data-slot="card" className={cx("shadow-card flex flex-col items-center rounded-[8px] bg-[var(--card)] px-6 py-10 text-center", className)}>
       {icon ? (
-        <div className="mx-auto mb-4 inline-flex rounded-2xl bg-[var(--surface-secondary)] p-3 text-[var(--muted)]">
+        <div className="mb-3.5 inline-flex rounded-[8px] bg-[var(--muted-surface)] p-2.5 text-[var(--muted-foreground)]">
           {icon}
         </div>
       ) : null}
-      <p className="text-lg font-semibold text-[var(--foreground)]">{title}</p>
-      <p className="mt-2 text-[15px] leading-6 text-[var(--muted)]">{description}</p>
-      {action ? <div className="mt-5">{action}</div> : null}
+      <p className="text-[16px] font-medium leading-6 text-balance text-[var(--foreground)]">{title}</p>
+      <p className="mt-1.5 max-w-[420px] text-[13px] leading-5 text-pretty text-[var(--muted-foreground)]">{description}</p>
+      {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
 }

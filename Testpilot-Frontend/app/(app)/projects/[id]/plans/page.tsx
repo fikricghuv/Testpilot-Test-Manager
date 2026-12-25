@@ -87,7 +87,7 @@ function PlanSortMenu({ sortBy, onSortChange }: { sortBy: SortBy; onSortChange: 
         <IconChevronDown size={13} stroke={1.75} className="text-[var(--muted-soft)]" />
       </button>
       {isOpen && (
-        <div className="absolute left-0 top-full z-40 mt-1 w-44 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]">
+        <div data-slot="popover-content" className="shadow-menu absolute left-0 top-full z-40 mt-1 w-44 rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]">
           {SORT_OPTIONS.map((option) => (
             <button
               key={option.value}
@@ -406,20 +406,20 @@ export default function PlansPage() {
         <>
           {/* Stats row */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex h-[54px] min-w-[76px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-center">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[76px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3.5 text-center tabular-nums">
               <div className="text-base font-semibold leading-tight tabular-nums text-[var(--foreground)]">{plans.length}</div>
               <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Total</div>
             </div>
-            <div className="flex h-[54px] min-w-[76px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-center">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[76px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3.5 text-center tabular-nums">
               <div className="text-base font-semibold leading-tight tabular-nums text-[var(--status-pass-text)]">{activeCount}</div>
               <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Active</div>
             </div>
-            <div className="flex h-[54px] min-w-[76px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 text-center">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[76px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3.5 text-center tabular-nums">
               <div className="text-base font-semibold leading-tight tabular-nums text-[var(--muted)]">{draftCount}</div>
               <div className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Draft</div>
             </div>
             <div className="flex-1" />
-            <div className="flex h-[54px] min-w-[148px] items-center gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[148px] items-center gap-2.5 rounded-[8px] bg-[var(--card)] px-3.5 tabular-nums">
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: "var(--status-pass-dot)" }} />
               <div>
                 <div className="text-base font-semibold leading-tight tabular-nums text-[var(--foreground)]">

@@ -52,7 +52,7 @@ export function DefectDetailDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50">
-      <div className="flex h-full w-full max-w-lg flex-col border-l border-[var(--glass-border)] bg-[var(--surface)] p-5 text-[var(--foreground)] shadow-xl">
+      <div data-slot="sheet-content" className="shadow-modal flex h-full w-full max-w-lg flex-col bg-[var(--popover)] p-5 text-[var(--popover-foreground)]">
         <div className="flex items-start justify-between border-b border-[var(--glass-border)] pb-3">
           <div>
             <div className="font-mono text-xs text-[var(--muted)]">

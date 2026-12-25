@@ -107,16 +107,16 @@ export function AiEvalReportTab({
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Eval runs</div>
-          <div className="mt-1 font-mono text-[22px] font-bold tabular-nums text-[var(--foreground)]"><AnimatedNumber value={runs.length} /></div>
+          <div className="mt-1 font-mono text-[22px] font-medium tabular-nums text-[var(--foreground)]"><AnimatedNumber value={runs.length} /></div>
           <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">{datasets.length} dataset items</div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Latest pass rate</div>
           <div
-            className="mt-1 font-mono text-[22px] font-bold tabular-nums"
+            className="mt-1 font-mono text-[22px] font-medium tabular-nums"
             style={{
               color:
                 latestPassRate === null
@@ -135,17 +135,17 @@ export function AiEvalReportTab({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Avg latency (latest)</div>
-          <div className="mt-1 font-mono text-[22px] font-bold tabular-nums text-[var(--foreground)]">
+          <div className="mt-1 font-mono text-[22px] font-medium tabular-nums text-[var(--foreground)]">
             {latestAvgLatency === null ? "—" : <><AnimatedNumber value={latestAvgLatency} /> ms</>}
           </div>
           <div className="mt-0.5 truncate text-[11.5px] text-[var(--muted)]">Target: {latestRun.targetName}</div>
         </div>
 
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">Human reviews</div>
-          <div className="mt-1 font-mono text-[22px] font-bold tabular-nums text-[var(--foreground)]">
+          <div className="mt-1 font-mono text-[22px] font-medium tabular-nums text-[var(--foreground)]">
             <AnimatedNumber value={totalReviewed} /> / {totalDatasetItems}
           </div>
           <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">Latest run items reviewed</div>
@@ -153,7 +153,7 @@ export function AiEvalReportTab({
       </div>
 
       {/* Pass rate trend */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-[13px] font-semibold text-[var(--foreground)]">AI Eval pass rate trend</h3>
           <span className="text-[11px] text-[var(--muted-soft)]">Last {chronoRuns.length} run{chronoRuns.length === 1 ? "" : "s"}</span>
@@ -214,7 +214,7 @@ export function AiEvalReportTab({
       )}
 
       {/* Run history table */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
         <h3 className="mb-3 text-[13px] font-semibold text-[var(--foreground)]">Evaluation run history</h3>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-[12.5px]">

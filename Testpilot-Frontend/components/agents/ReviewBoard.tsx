@@ -578,7 +578,7 @@ function HistoryRow({ item }: { item: ReviewHistoryItem }) {
   const exact = item.classification === "exact_duplicate";
   const pct = Math.round(item.similarity * 100);
   return (
-    <article className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+    <article data-slot="card" className="shadow-card space-y-4 rounded-[8px] bg-[var(--card)] p-5">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-3">
           <StatusChip tone="error">
@@ -674,7 +674,7 @@ function RecommendationRow({
   const exact = rec.classification === "exact_duplicate";
 
   return (
-    <article className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+    <article data-slot="card" className="shadow-card space-y-4 rounded-[8px] bg-[var(--card)] p-5">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex flex-wrap items-center gap-3">
           <StatusChip tone={exact ? "error" : "ai"}>

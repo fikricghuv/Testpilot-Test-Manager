@@ -592,7 +592,7 @@ export default function PlanDetailPage() {
         </div>
 
         {/* Test runs & QA Test Plan Form */}
-        <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div data-slot="card" className="shadow-card flex min-h-0 flex-1 flex-col rounded-[8px] bg-[var(--card)]">
           <div className="flex shrink-0 items-center justify-between border-b border-[var(--border)] px-6 pt-3">
             <div className="flex items-center gap-6">
               <button
@@ -666,14 +666,14 @@ export default function PlanDetailPage() {
                   <div className="mb-3 flex items-center justify-between">
                     <div>
                       <span className="text-[13px] font-medium text-[var(--muted)]">Overall progress</span>
-                      <div className="font-mono text-[24px] font-bold tracking-tight" style={{ color: pctColor(derivedProgress.completionPercent) }}>
+                      <div className="font-mono text-[24px] font-medium tracking-tight tabular-nums" style={{ color: pctColor(derivedProgress.completionPercent) }}>
                         {derivedProgress.completionPercent}%
                       </div>
                     </div>
                     <div className="text-right">
                       <span className="text-[13px] font-medium text-[var(--muted)]">Pass rate</span>
                       <div
-                        className="font-mono text-[24px] font-bold tracking-tight"
+                        className="font-mono text-[24px] font-medium tracking-tight tabular-nums"
                         style={{ color: derivedProgress.passRate !== null ? pctColor(derivedProgress.passRate) : "var(--muted-soft)" }}
                       >
                         {derivedProgress.passRate !== null ? `${derivedProgress.passRate}%` : "—"}

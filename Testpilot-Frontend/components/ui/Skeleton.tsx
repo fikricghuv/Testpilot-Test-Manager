@@ -21,7 +21,7 @@ export function Skeleton({ className, rounded = "md", ...props }: SkeletonProps)
     <div
       aria-hidden="true"
       className={cx(
-        "animate-tp-pulse bg-[var(--surface-secondary)]",
+        "animate-tp-pulse bg-[var(--muted-surface)]",
         ROUNDED_MAP[rounded],
         className
       )}
@@ -124,7 +124,7 @@ export function SkeletonKpiStrip({
         <div
           key={i}
           className={cx(
-            "rounded-xl border border-[var(--border)] bg-[var(--surface)]",
+            "shadow-card rounded-[8px] bg-[var(--card)]",
             compact ? "px-3.5 py-2.5" : "px-4 py-3.5"
           )}
         >
@@ -185,16 +185,16 @@ export function SkeletonTableCard({
 }) {
   const widths = ["w-2/5", "w-3/5", "w-1/2", "w-4/5", "w-1/3", "w-2/3"];
   return (
-    <div className={cx("overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]", className)}>
+    <div className={cx("shadow-card overflow-hidden rounded-[8px] bg-[var(--card)]", className)}>
       <div
-        className="grid gap-3 border-b border-[var(--border)] bg-[var(--surface-secondary)]/50 px-4 py-2.5"
+        className="grid gap-3 border-b-[0.5px] border-[var(--border)] bg-[var(--muted-surface)]/50 px-4 py-2.5"
         style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
       >
         {Array.from({ length: columns }).map((_, c) => (
           <Skeleton key={c} className="h-3 w-16" rounded="sm" />
         ))}
       </div>
-      <div className="divide-y divide-[var(--border)]">
+      <div className="divide-y-[0.5px] divide-[var(--border)]">
         {Array.from({ length: rows }).map((_, r) => (
           <div
             key={r}
@@ -223,7 +223,7 @@ export function SkeletonChartCard({
   className?: string;
 }) {
   return (
-    <div className={cx("rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4", className)}>
+    <div className={cx("shadow-card rounded-[8px] bg-[var(--card)] p-4", className)}>
       <div className="mb-4 flex items-center justify-between gap-2">
         <Skeleton className="h-4 w-36" />
         <Skeleton className="h-3 w-20" rounded="sm" />

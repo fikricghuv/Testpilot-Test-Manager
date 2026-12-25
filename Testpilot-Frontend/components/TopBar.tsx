@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import { POPUP_ENTER, POPUP_EXIT } from "@/lib/motion";
 import { IconBell, IconBook, IconLogout, IconNotes, IconSearch, IconSparkles, IconUserCircle, IconX } from "@tabler/icons-react";
 import type { AppNotification, ProjectSummary } from "@/lib/api";
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from "@/lib/api";
@@ -10,7 +12,7 @@ import { useAppData } from "@/components/app/AppDataProvider";
 import { useLogout } from "@/lib/useLogout";
 import { formatDateTime } from "@/lib/date";
 import ThemeToggle from "@/components/ThemeToggle";
-import { ConfirmModal } from "@/components/ui";
+import { ConfirmModal, Kbd } from "@/components/ui";
 import { ZyraCopilotDrawer } from "@/components/agents/ZyraCopilotDrawer";
 import QuickNotesModal from "@/components/knowledge-base/QuickNotesModal";
 
@@ -337,7 +339,7 @@ export default function TopBar() {
 
   return (
     <>
-    <header className="sticky top-0 z-20 h-[var(--sb-band)] shrink-0 border-b border-[var(--glass-border)] bg-[var(--surface)]">
+    <header className="sticky top-0 z-20 h-[var(--sb-band)] shrink-0 border-b-[0.5px] border-[var(--border)] bg-[var(--background)]/95 backdrop-blur-sm">
       <div className="testpilot-topbar-inset flex h-full items-center gap-4">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           {/* Page-provided start slot (e.g. breadcrumb). Fills via a portal from the page. */}
@@ -347,7 +349,7 @@ export default function TopBar() {
             <label
               ref={searchBoxRef}
               title={isMac ? "Search (⌘K)" : "Search (Ctrl+K)"}
-              className="relative flex h-8 w-[260px] items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--muted-soft)] transition-colors focus-within:border-[var(--brand-primary)]"
+              className="field-surface relative flex h-8 w-[260px] items-center gap-1.5 rounded-[6px] px-2.5 text-[13px] text-[var(--muted-foreground)]"
             >
               <IconSearch size={14} stroke={1.75} className="shrink-0" />
               <input
@@ -370,7 +372,7 @@ export default function TopBar() {
              * own to do. The keyboard-shortcut hint that used to live in its title now lives on
              * the label itself, so it's not lost.
              */}
-              {query && (
+              {query ? (
                 <button
                   type="button"
                   aria-label="Clear search"
@@ -381,32 +383,43 @@ export default function TopBar() {
                 >
                   <IconX size={14} stroke={1.75} />
                 </button>
+              ) : (
+                <Kbd className="pointer-events-none shrink-0">{isMac ? "⌘K" : "^K"}</Kbd>
               )}
 
-              {open && query.trim() && (
-                <div className="absolute left-0 top-full z-40 mt-1 w-full max-w-[360px] rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]">
-                  {results.length === 0 ? (
-                    <p className="px-3 py-2 text-[13px] text-[var(--muted-soft)]">No projects found</p>
-                  ) : (
-                    results.map((p, idx) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          goToProject(p);
-                        }}
-                        onMouseEnter={() => setActiveIndex(idx)}
-                        className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-colors ${idx === activeIndex ? "bg-[var(--surface-secondary)]" : ""
-                          }`}
-                      >
-                        <span className="truncate text-[var(--foreground)]">{p.name}</span>
-                        <span className="shrink-0 font-mono text-[11px] uppercase text-[var(--muted-soft)]">{p.key}</span>
-                      </button>
-                    ))
-                  )}
-                </div>
-              )}
+              <AnimatePresence>
+                {open && query.trim() && (
+                  <motion.div
+                    data-slot="popover-content"
+                    initial={{ opacity: 0, scale: 0.97, y: -4 }}
+                    animate={{ opacity: 1, scale: 1, y: 0, transition: POPUP_ENTER }}
+                    exit={{ opacity: 0, scale: 0.97, y: -4, transition: POPUP_EXIT }}
+                    style={{ transformOrigin: "top left" }}
+                    className="shadow-menu absolute left-0 top-full z-40 mt-1 w-full max-w-[360px] rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]"
+                  >
+                    {results.length === 0 ? (
+                      <p className="px-2.5 py-2 text-[13px] text-[var(--muted-foreground)]">No projects found</p>
+                    ) : (
+                      results.map((p, idx) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            goToProject(p);
+                          }}
+                          onMouseEnter={() => setActiveIndex(idx)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-[4px] px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors ${idx === activeIndex ? "bg-[var(--accent)]" : "hover:bg-[var(--accent)]"
+                            }`}
+                        >
+                          <span className="truncate text-[var(--popover-foreground)]">{p.name}</span>
+                          <span className="shrink-0 font-mono text-[11px] uppercase text-[var(--muted-foreground)]">{p.key}</span>
+                        </button>
+                      ))
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </label>
           )}
         </div>
@@ -425,10 +438,10 @@ export default function TopBar() {
               setCopilotOpen(false);
               setNotesOpen((v) => !v);
             }}
-            className={`flex h-8 w-8 items-center justify-center rounded-[6px] border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
+            className={`hit-area flex h-8 w-8 items-center justify-center rounded-[6px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--ring)] active:scale-[0.95] ${
               notesOpen
-                ? "border-[var(--brand-primary)] bg-[var(--surface-secondary)] text-[var(--foreground)]"
-                : "border-[var(--border)] text-[var(--muted-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                ? "shadow-button bg-[var(--secondary)] text-[var(--foreground)]"
+                : "text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
             }`}
           >
             <IconNotes size={16} stroke={1.75} />
@@ -444,10 +457,10 @@ export default function TopBar() {
               setCopilotOpen(false);
               router.push(guideHref);
             }}
-            className={`flex h-8 w-8 items-center justify-center rounded-[6px] border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
+            className={`hit-area flex h-8 w-8 items-center justify-center rounded-[6px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--ring)] active:scale-[0.95] ${
               isOnGuide
-                ? "border-[var(--brand-primary)] bg-[var(--surface-secondary)] text-[var(--foreground)]"
-                : "border-[var(--border)] text-[var(--muted-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                ? "shadow-button bg-[var(--secondary)] text-[var(--foreground)]"
+                : "text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
             }`}
           >
             <IconBook size={16} stroke={1.75} />
@@ -462,10 +475,10 @@ export default function TopBar() {
               setUserMenuOpen(false);
               setCopilotOpen((v) => !v);
             }}
-            className={`flex h-8 w-8 items-center justify-center rounded-[6px] border transition-colors ${
+            className={`hit-area flex h-8 w-8 items-center justify-center rounded-[6px] transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-[var(--ring)] active:scale-[0.95] ${
               copilotOpen
-                ? "border-[var(--brand-primary)] bg-[var(--surface-secondary)] text-[var(--foreground)]"
-                : "border-[var(--border)] text-[var(--muted-soft)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                ? "shadow-button bg-[var(--secondary)] text-[var(--foreground)]"
+                : "text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
             }`}
           >
             <IconSparkles size={16} stroke={1.75} />
@@ -477,7 +490,7 @@ export default function TopBar() {
               aria-haspopup="true"
               aria-expanded={notifOpen}
               onClick={toggleNotifications}
-              className="relative flex h-8 w-8 items-center justify-center rounded-[6px] border border-[var(--border)] text-[var(--muted-soft)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+              className="hit-area relative flex h-8 w-8 items-center justify-center rounded-[6px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--foreground)] active:scale-[0.95]"
             >
               <IconBell size={16} stroke={1.75} />
               {unreadCount > 0 && (
@@ -490,16 +503,18 @@ export default function TopBar() {
               )}
             </button>
 
-            {notifOpen && (
-              <div
-                role="menu"
-                aria-label="Notifications"
-                // max-h + overflow: up to 50 notifications can come back, far more than fit on screen. Without
-                // a height limit the panel grew past the viewport with nothing to scroll.
-                // No top padding (pb-1, not py-1): a sticky child sticks BELOW its scroller's padding, so a
-                // top padding left a strip above the pinned header that scrolled text showed through.
-                className="absolute right-0 top-full z-40 mt-1 max-h-[min(70vh,520px)] w-[320px] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--border)] bg-[var(--surface)] pb-1 shadow-[var(--shadow-elevated)]"
-              >
+            <AnimatePresence>
+              {notifOpen && (
+                <motion.div
+                  role="menu"
+                  aria-label="Notifications"
+                  data-slot="popover-content"
+                  initial={{ opacity: 0, scale: 0.97, y: -4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0, transition: POPUP_ENTER }}
+                  exit={{ opacity: 0, scale: 0.97, y: -4, transition: POPUP_EXIT }}
+                  style={{ transformOrigin: "top right" }}
+                  className="shadow-menu absolute right-0 top-full z-40 mt-1 max-h-[min(70vh,520px)] w-[320px] max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-[8px] bg-[var(--popover)] pb-1 text-[var(--popover-foreground)]"
+                >
                 {notifLoading ? (
                   <p className="px-3 py-2 text-[13px] text-[var(--muted-soft)]">Loading…</p>
                 ) : notifError ? (
@@ -589,8 +604,9 @@ export default function TopBar() {
                     })}
                   </>
                 )}
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
           <div ref={userMenuRef} className="relative">
             <button
@@ -620,23 +636,14 @@ export default function TopBar() {
             </button>
 
             {userMenuOpen && (
-              <div
+              <motion.div
                 role="menu"
                 aria-label="User menu"
-                /*
-                 * p-1 (not py-1 + item-level px-3): every item's hover/focus highlight is now inset by
-                 * exactly this padding on all four sides, so it reads as a clean rounded chip with no
-                 * sliver of uncovered background left between it and the menu's own edge or the divider
-                 * above/below — the gap the previous py-1-only version left uncovered on hover.
-                 */
-                /*
-                 * fade-in (globals.css) is the app's existing subtle-entrance utility, already used by
-                 * the reports tabs — reused here rather than a new animation, so opening the menu isn't
-                 * an instant hard cut. No exit animation: the menu unmounts immediately on close so
-                 * Playwright's/AT's visibility checks (and every e2e assertion keyed on that) still see
-                 * a true, instant hide rather than a lingering fading-out element.
-                 */
-                className="fade-in absolute right-0 top-full z-40 mt-1.5 w-60 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-[var(--shadow-elevated)]"
+                data-slot="popover-content"
+                initial={{ opacity: 0, scale: 0.97, y: -4 }}
+                animate={{ opacity: 1, scale: 1, y: 0, transition: POPUP_ENTER }}
+                style={{ transformOrigin: "top right" }}
+                className="shadow-menu absolute right-0 top-full z-40 mt-1.5 w-60 overflow-hidden rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]"
               >
                 <button
                   type="button"
@@ -676,7 +683,7 @@ export default function TopBar() {
                   <IconLogout size={16} stroke={1.75} className="shrink-0" />
                   Logout
                 </button>
-              </div>
+              </motion.div>
             )}
           </div>
         </div>

@@ -1,10 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { IconX } from "@tabler/icons-react";
 import { cx } from "@/components/ui/cx";
+import { DIALOG_ENTER, DRAWER_TRANSITION, POPUP_EXIT } from "@/lib/motion";
 
 type DrawerProps = {
   open: boolean;
@@ -17,32 +19,6 @@ type DrawerProps = {
 };
 
 export default function Drawer({ open, onClose, title, headerExtra, children, className }: DrawerProps) {
-  const [rendered, setRendered] = useState(open);
-  const [closing, setClosing] = useState(false);
-
-  useEffect(() => {
-    let __cancelled = false;
-    let timer: number | undefined;
-    queueMicrotask(() => {
-      if (__cancelled) return;
-      if (open) {
-        setRendered(true);
-        setClosing(false);
-        return;
-      }
-      if (!rendered) return;
-      setClosing(true);
-      timer = window.setTimeout(() => {
-        setRendered(false);
-        setClosing(false);
-      }, 200);
-    });
-    return () => {
-      __cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
-  }, [open, rendered]);
-
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -52,42 +28,50 @@ export default function Drawer({ open, onClose, title, headerExtra, children, cl
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!rendered || typeof document === "undefined") return null;
+  if (typeof document === "undefined") return null;
 
   return createPortal(
-    <div
-      role="presentation"
-      className={cx(
-        "fixed inset-0 z-50 flex justify-end bg-[var(--overlay-backdrop)] backdrop-blur-sm",
-        closing ? "animate-modal-backdrop-exit" : "animate-modal-backdrop",
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          role="presentation"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: DIALOG_ENTER }}
+          exit={{ opacity: 0, transition: POPUP_EXIT }}
+          className="fixed inset-0 z-50 flex justify-end bg-[var(--overlay-backdrop)] backdrop-blur-[2px]"
+          onClick={onClose}
+        >
+          <motion.div
+            role="presentation"
+            data-slot="sheet-content"
+            initial={{ x: "100%" }}
+            animate={{ x: 0, transition: DRAWER_TRANSITION }}
+            exit={{ x: "100%", transition: DRAWER_TRANSITION }}
+            className={cx(
+              "shadow-modal flex h-full w-full flex-col bg-[var(--popover)] text-[var(--popover-foreground)]",
+              className === undefined ? "max-w-[480px]" : className,
+            )}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {title ? (
+              <div className="flex shrink-0 items-start justify-between gap-3 border-b-[0.5px] border-[var(--border)] px-5 py-3.5">
+                <div className="min-w-0 flex-1">{title}</div>
+                {headerExtra && <div className="flex shrink-0 items-center">{headerExtra}</div>}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close panel"
+                  className="hit-area flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--foreground)] active:scale-[0.95]"
+                >
+                  <IconX size={16} stroke={1.75} />
+                </button>
+              </div>
+            ) : null}
+            <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+          </motion.div>
+        </motion.div>
       )}
-      onClick={onClose}
-    >
-      <div
-        role="presentation"
-        className={cx(
-          "flex h-full w-full flex-col border-l border-[var(--border)] bg-[var(--surface-overlay)] shadow-[var(--shadow-elevated)]",
-          closing ? "animate-drawer-slide-out" : "animate-drawer-slide-in",
-          className === undefined ? "max-w-[480px]" : className,
-        )}
-        onClick={(event) => event.stopPropagation()}
-      >
-        {title ? (
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
-            <div className="min-w-0 flex-1">{title}</div>
-            {headerExtra && <div className="flex shrink-0 items-center">{headerExtra}</div>}
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[var(--muted-soft)] hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
-            >
-              <IconX size={16} />
-            </button>
-          </div>
-        ) : null}
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-      </div>
-    </div>,
-    document.body
+    </AnimatePresence>,
+    document.body,
   );
 }

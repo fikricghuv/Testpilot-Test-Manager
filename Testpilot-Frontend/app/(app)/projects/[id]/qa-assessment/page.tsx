@@ -31,6 +31,8 @@ import {
   Input,
   Select,
   Textarea,
+  TabsList,
+  TabsTrigger,
 } from "@/components/ui";
 import { QaAssessmentSkeleton } from "@/components/skeletons";
 import { workspaceRoleLabel } from "@/lib/workspaceRoles";
@@ -287,45 +289,29 @@ export default function QaAssessmentPage() {
     >
       <div className="animate-enter space-y-5">
         {/* 2-Tab Navigation */}
-        <div
-          role="tablist"
-          aria-label="Tahapan QA Assessment"
-          className="flex flex-wrap items-center gap-1 border-b border-[var(--border)]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "form-request"}
+        <TabsList aria-label="Tahapan QA Assessment" className="flex-wrap">
+          <TabsTrigger
+            active={activeTab === "form-request"}
             onClick={() => setActiveTab("form-request")}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "form-request"
-                ? "border-[var(--brand-primary)] text-[var(--foreground)]"
-                : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
-            }`}
+            className="px-3"
           >
-            <IconFileText size={16} />
+            <IconFileText size={14} stroke={1.75} />
             <span>1. Form Request</span>
             {formRequest ? (
-              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
                 {formRequest.requestNumber}
               </span>
             ) : null}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "assessment"}
+          </TabsTrigger>
+          <TabsTrigger
+            active={activeTab === "assessment"}
             onClick={() => setActiveTab("assessment")}
-            className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
-              activeTab === "assessment"
-                ? "border-[var(--brand-primary)] text-[var(--foreground)]"
-                : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
-            }`}
+            className="px-3"
           >
-            <IconClipboardCheck size={16} />
+            <IconClipboardCheck size={14} stroke={1.75} />
             <span>2. Assessment</span>
-          </button>
-        </div>
+          </TabsTrigger>
+        </TabsList>
 
         {activeTab === "form-request" ? (
           <FormRequestTabPanel

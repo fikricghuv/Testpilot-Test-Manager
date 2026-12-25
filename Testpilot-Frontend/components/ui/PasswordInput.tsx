@@ -17,9 +17,8 @@ const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function Password
         ref={ref}
         type={visible ? "text" : "password"}
         className={cx(
-          "h-9 w-full rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] px-3 pr-9 text-[14px] text-[var(--foreground)] placeholder:text-[var(--ink-300)]",
-          "transition-[border-color,box-shadow,background-color] duration-150",
-          "focus:border-[var(--denim-200)] focus:outline-none focus:ring-2 focus:ring-[color-mix(in_oklab,var(--denim-200)_22%,transparent)]",
+          "field-surface h-8 w-full rounded-[var(--radius-control)] px-3 pr-9 text-[13px] font-medium text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/70",
+          "focus:outline-none",
           "disabled:cursor-not-allowed disabled:opacity-60",
           className,
         )}
@@ -30,7 +29,7 @@ const PasswordInput = forwardRef<HTMLInputElement, InputProps>(function Password
         onClick={() => setVisible((value) => !value)}
         tabIndex={-1}
         aria-label={visible ? "Hide password" : "Show password"}
-        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-300)] transition-colors hover:text-[var(--muted)]"
+        className="hit-area absolute right-2 top-1/2 -translate-y-1/2 rounded-[4px] p-0.5 text-[var(--muted-foreground)] transition-colors hover:text-[var(--foreground)]"
       >
         {visible ? <IconEyeOff size={16} stroke={1.6} /> : <IconEye size={16} stroke={1.6} />}
       </button>

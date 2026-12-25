@@ -159,7 +159,7 @@ export function LoadProfileEditor({
               type="button"
               title={p.description}
               onClick={() => onChange(p.value)}
-              className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--foreground)] transition-colors hover:border-[var(--brand-primary)] hover:bg-[var(--surface-secondary)]"
+              className="shadow-button rounded-[6px] bg-[var(--secondary)] px-2.5 py-1 text-[12px] font-medium text-[var(--secondary-foreground)] transition-colors hover:bg-[var(--accent)] active:scale-[0.97]"
             >
               {p.label}
             </button>
@@ -274,7 +274,7 @@ export function LoadProfileEditor({
       {value.loadProfile === "ramping" ? (
         <div className="space-y-2">
           {value.stages.map((stage, idx) => (
-            <div key={idx} className="grid grid-cols-12 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
+            <div key={idx} className="shadow-button grid grid-cols-12 items-center gap-2 rounded-[6px] bg-[var(--card)] px-3 py-2">
               <span className="col-span-2 font-mono text-xs text-[var(--muted)]">Stage {idx + 1}</span>
               <div className="col-span-4 flex items-center gap-1.5">
                 <span className="text-xs text-[var(--muted)]">Duration (s):</span>

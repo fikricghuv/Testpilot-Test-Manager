@@ -48,13 +48,13 @@ export default function NotFound() {
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href="/dashboard"
-              className="inline-flex h-11 items-center rounded-[8px] bg-[var(--cta-primary)] px-5 text-[14px] font-medium text-white transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--cta-hover)] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-light)]"
+              className="shadow-primary inline-flex h-10 items-center rounded-[6px] bg-[var(--primary)] px-4 text-[13px] font-medium text-[var(--primary-foreground)] transition-[opacity,transform] duration-150 ease-[var(--ease-out)] hover:opacity-92 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               Back to Dashboard
             </Link>
             <Link
               href="/projects"
-              className="inline-flex h-11 items-center rounded-[8px] border border-[var(--border)] bg-[var(--surface)] px-5 text-[14px] font-medium text-[var(--foreground)] transition-[background-color,transform] duration-150 ease-out hover:bg-[var(--surface-secondary)] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-light)]"
+              className="shadow-button inline-flex h-10 items-center rounded-[6px] bg-[var(--secondary)] px-4 text-[13px] font-medium text-[var(--secondary-foreground)] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-[var(--accent)] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
             >
               Open Projects
             </Link>

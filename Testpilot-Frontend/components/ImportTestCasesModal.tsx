@@ -768,7 +768,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--foreground)] shadow-sm transition-colors hover:bg-[var(--surface-secondary)]"
+                  className="shadow-button rounded-[6px] bg-[var(--secondary)] px-4 py-2 text-[13px] font-medium text-[var(--secondary-foreground)] transition-colors hover:bg-[var(--accent)] active:scale-[0.97]"
                 >
                   Browse Files
                 </button>
@@ -826,7 +826,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
                   <select
                     value={selectedSheetName}
                     onChange={(e) => selectSheet(e.target.value)}
-                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--foreground)]"
+                    className="field-surface h-8 w-full rounded-[6px] px-3 text-[13px] font-medium text-[var(--foreground)] focus:outline-none"
                   >
                     {preview.sheets.map((sheet) => (
                       <option key={sheet.name} value={sheet.name}>
@@ -850,7 +850,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
                         const val = e.target.value;
                         updateMapping(field.key, val === "" ? null : parseInt(val, 10));
                       }}
-                      className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--foreground)]"
+                      className="field-surface h-8 flex-1 rounded-[6px] px-3 text-[13px] font-medium text-[var(--foreground)] focus:outline-none"
                     >
                       <option value="">-- Skip --</option>
                       {preview.headers.map((header, idx) => (
@@ -882,7 +882,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
                               return next;
                             });
                           }}
-                          className="flex-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-sm text-[var(--foreground)]"
+                          className="field-surface h-8 flex-1 rounded-[6px] px-3 text-[13px] font-medium text-[var(--foreground)] focus:outline-none"
                         >
                           <option value="">-- Skip --</option>
                           {preview.headers.map((header, idx) => (
@@ -982,7 +982,7 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
                     <button
                       type="button"
                       onClick={downloadErrorReport}
-                      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--foreground)] transition-colors hover:bg-[var(--surface-secondary)]"
+                      className="shadow-button rounded-[6px] bg-[var(--secondary)] px-3 py-1 text-[12px] font-medium text-[var(--secondary-foreground)] transition-colors hover:bg-[var(--accent)] active:scale-[0.97]"
                     >
                       Download error report
                     </button>
@@ -1047,14 +1047,14 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
         <div className="flex items-center justify-end gap-3 border-t border-[var(--border)] px-6 py-4">
           {step === "upload" && (
             <>
-              <button type="button" onClick={onClose} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--muted)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]">
+              <button type="button" onClick={onClose} className="shadow-button rounded-[6px] bg-[var(--secondary)] px-3.5 py-2 text-[13px] font-medium text-[var(--secondary-foreground)] transition-colors hover:bg-[var(--accent)] active:scale-[0.97]">
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => void handleUpload()}
                 disabled={!file || uploading}
-                className="rounded-lg border border-transparent bg-[var(--brand-primary)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50"
+                className="shadow-primary rounded-[6px] bg-[var(--primary)] px-4 py-2 text-[13px] font-medium text-[var(--primary-foreground)] transition-[opacity,transform] hover:opacity-92 active:scale-[0.97] disabled:opacity-50"
               >
                 {uploading ? "Parsing..." : "Next"}
               </button>
@@ -1062,14 +1062,14 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
           )}
           {step === "mapping" && (
             <>
-              <button type="button" onClick={() => { setStep("upload"); setPreview(null); }} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--muted)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]">
+              <button type="button" onClick={() => { setStep("upload"); setPreview(null); }} className="shadow-button rounded-[6px] bg-[var(--secondary)] px-3.5 py-2 text-[13px] font-medium text-[var(--secondary-foreground)] transition-colors hover:bg-[var(--accent)] active:scale-[0.97]">
                 Back
               </button>
               <button
                 type="button"
                 onClick={() => void handleImport()}
                 disabled={importing || mapping.title == null}
-                className="rounded-lg border border-transparent bg-[var(--brand-primary)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50"
+                className="shadow-primary rounded-[6px] bg-[var(--primary)] px-4 py-2 text-[13px] font-medium text-[var(--primary-foreground)] transition-[opacity,transform] hover:opacity-92 active:scale-[0.97] disabled:opacity-50"
               >
                 {importing ? "Importing..." : `Import ${preview?.totalRows ?? 0} rows`}
               </button>
@@ -1081,12 +1081,12 @@ export default function ImportTestCasesModal({ projectId, open, onClose, onImpor
                 <button
                   type="button"
                   onClick={() => setStep("mapping")}
-                  className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm text-[var(--muted)] transition-colors hover:bg-[var(--surface-secondary)] hover:text-[var(--foreground)]"
+                  className="shadow-button rounded-[6px] bg-[var(--secondary)] px-3.5 py-2 text-[13px] font-medium text-[var(--secondary-foreground)] transition-colors hover:bg-[var(--accent)] active:scale-[0.97]"
                 >
                   Edit column mapping
                 </button>
               )}
-              <button type="button" onClick={onClose} className="rounded-lg border border-transparent bg-[var(--brand-primary)] px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--brand-hover)]">
+              <button type="button" onClick={onClose} className="shadow-primary rounded-[6px] bg-[var(--primary)] px-4 py-2 text-[13px] font-medium text-[var(--primary-foreground)] transition-[opacity,transform] hover:opacity-92 active:scale-[0.97]">
                 Done
               </button>
             </>

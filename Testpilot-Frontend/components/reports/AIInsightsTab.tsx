@@ -134,7 +134,7 @@ export function AIInsightsTab({ insights, loading }: { insights: ReportsInsights
       <p className="mb-4 text-[12px] text-[var(--muted-soft)]">Automated intelligence from your execution data</p>
 
       <div className="mb-4 grid grid-cols-1 gap-3 lg:grid-cols-[180px_1fr]">
-        <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <div className="flex flex-col items-center justify-center shadow-card rounded-[8px] bg-[var(--card)] p-4">
           <div className="mb-2.5 text-center text-[10px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">Health score</div>
           <div className="h-[110px] w-[140px]"><HealthGauge score={insights.healthScore} /></div>
           <div
@@ -153,7 +153,7 @@ export function AIInsightsTab({ insights, loading }: { insights: ReportsInsights
               </div>
               <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--status-fail-text)]">Flaky tests</span>
             </div>
-            <div className="text-[22px] font-bold leading-none tabular-nums text-[var(--status-fail-text)]"><AnimatedNumber value={insights.flakyTests.length} /></div>
+            <div className="text-[22px] font-medium leading-none tabular-nums text-[var(--status-fail-text)]"><AnimatedNumber value={insights.flakyTests.length} /></div>
             <div className="mt-1 text-[11px] leading-snug text-[var(--muted-soft)]">
               {insights.flakyTests[0] ? `${insights.flakyTests[0].externalId} alternated results across runs` : "None detected"}
             </div>
@@ -165,7 +165,7 @@ export function AIInsightsTab({ insights, loading }: { insights: ReportsInsights
               </div>
               <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--status-blocked-text)]">Coverage gaps</span>
             </div>
-            <div className="text-[22px] font-bold leading-none tabular-nums text-[var(--status-blocked-text)]"><AnimatedNumber value={insights.coverageGaps.length} /></div>
+            <div className="text-[22px] font-medium leading-none tabular-nums text-[var(--status-blocked-text)]"><AnimatedNumber value={insights.coverageGaps.length} /></div>
             <div className="mt-1 text-[11px] leading-snug text-[var(--muted-soft)]">
               {insights.coverageGaps.length > 0 ? insights.coverageGaps.map((c) => c.suiteName).join(" & ") + " below 70%" : "All suites well covered"}
             </div>
@@ -177,14 +177,14 @@ export function AIInsightsTab({ insights, loading }: { insights: ReportsInsights
               </div>
               <span className="text-[10px] font-semibold uppercase tracking-wide text-[var(--info-foreground)]">Untested P1s</span>
             </div>
-            <div className="text-[22px] font-bold leading-none tabular-nums text-[var(--info-foreground)]"><AnimatedNumber value={insights.untestedP1Count} /></div>
+            <div className="text-[22px] font-medium leading-none tabular-nums text-[var(--info-foreground)]"><AnimatedNumber value={insights.untestedP1Count} /></div>
             <div className="mt-1 text-[11px] leading-snug text-[var(--muted-soft)]">High-priority cases never executed</div>
           </div>
         </div>
       </div>
 
       {/* Flaky test detector */}
-      <div className="mb-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+      <div className="mb-4 overflow-hidden shadow-card rounded-[8px] bg-[var(--card)]">
         <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
           <div className="flex items-center gap-1.5">
             <IconFlame size={15} stroke={1.75} className="text-[var(--status-fail-text)]" />
@@ -213,7 +213,7 @@ export function AIInsightsTab({ insights, loading }: { insights: ReportsInsights
       </div>
 
       {/* Coverage heatmap */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
         <div className="mb-3.5 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <IconMap size={15} stroke={1.75} className="text-[var(--warning-foreground)]" />

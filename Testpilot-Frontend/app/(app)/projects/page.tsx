@@ -13,6 +13,7 @@ import {
   IconList,
   IconPlus,
   IconSearch,
+  IconUser,
 } from "@tabler/icons-react";
 import { listProjectsOverview, createProject } from "@/lib/api";
 import type { ProjectIcon, ProjectOverview, ProjectSummary, ProjectType, ProjectWorkflowStage } from "@/lib/api";
@@ -333,7 +334,8 @@ function StageFilterMenu({
       {isOpen && (
         <div
           role="listbox"
-          className="animate-content-reveal absolute left-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]"
+          data-slot="popover-content"
+          className="animate-content-reveal shadow-menu absolute left-0 top-full z-40 mt-1 w-52 overflow-hidden rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]"
         >
           <button
             type="button"
@@ -384,6 +386,174 @@ function StageFilterMenu({
   );
 }
 
+function OwnerFilterMenu({
+  ownerFilter,
+  onOwnerFilterChange,
+  owners,
+}: {
+  ownerFilter: string;
+  onOwnerFilterChange: (ownerId: string) => void;
+  owners: { userId: string; name: string }[];
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [ownerSearch, setOwnerSearch] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+  const selectedOwner = owners.find((o) => o.userId === ownerFilter);
+  const currentLabel = ownerFilter === "all" || !selectedOwner ? "All owners" : selectedOwner.name;
+
+  const visibleOwners = useMemo(() => {
+    const q = ownerSearch.trim().toLowerCase();
+    if (!q) return owners;
+    return owners.filter((o) => o.name.toLowerCase().includes(q));
+  }, [owners, ownerSearch]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleOutsideClick(e: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+        setOwnerSearch("");
+      }
+    }
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setIsOpen(false);
+        setOwnerSearch("");
+      }
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [isOpen]);
+
+  return (
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setIsOpen((prev) => {
+            if (prev) setOwnerSearch("");
+            return !prev;
+          });
+        }}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-label="Filter projects by owner"
+        className={`flex h-8 items-center gap-1.5 rounded-[6px] border bg-[var(--surface)] px-3 text-[13px] transition-colors hover:border-[var(--brand-primary)] ${
+          ownerFilter !== "all" && selectedOwner
+            ? "border-[var(--border-strong)] text-[var(--foreground)]"
+            : "border-[var(--border)] text-[var(--muted)]"
+        }`}
+      >
+        {selectedOwner ? (
+          <span
+            className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold text-white"
+            style={{ background: projectColor(selectedOwner.userId) }}
+          >
+            {getInitials(selectedOwner.name)}
+          </span>
+        ) : (
+          <IconUser size={13.5} stroke={1.75} className="shrink-0 text-[var(--muted-soft)]" />
+        )}
+        <span className="max-w-[140px] truncate">{currentLabel}</span>
+        <IconChevronDown
+          size={13}
+          stroke={1.75}
+          className={`ml-0.5 shrink-0 text-[var(--muted-soft)] transition-transform duration-150 ${
+            isOpen ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+      {isOpen && (
+        <div
+          role="listbox"
+          data-slot="popover-content"
+          className="animate-content-reveal shadow-menu absolute left-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]"
+        >
+          {owners.length > 6 ? (
+            <div className="border-b border-[var(--border)] px-2 pb-1.5 pt-1">
+              <label className="flex h-7 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface-secondary)]/50 px-2 text-[12px] text-[var(--muted-soft)] focus-within:border-[var(--brand-primary)]">
+                <IconSearch size={12.5} stroke={1.75} className="shrink-0" />
+                <input
+                  type="text"
+                  value={ownerSearch}
+                  onChange={(e) => setOwnerSearch(e.target.value)}
+                  placeholder="Find owner..."
+                  aria-label="Search owners"
+                  className="min-w-0 flex-1 bg-transparent text-[var(--foreground)] outline-none placeholder:text-[var(--muted-soft)]"
+                  autoFocus
+                />
+              </label>
+            </div>
+          ) : null}
+          <button
+            type="button"
+            role="option"
+            aria-selected={ownerFilter === "all"}
+            onClick={() => {
+              onOwnerFilterChange("all");
+              setIsOpen(false);
+              setOwnerSearch("");
+            }}
+            className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-colors hover:bg-[var(--surface-secondary)] ${
+              ownerFilter === "all"
+                ? "font-medium text-[var(--brand-primary)]"
+                : "text-[var(--foreground)]"
+            }`}
+          >
+            <span>All owners</span>
+            {ownerFilter === "all" ? <IconCheck size={14} stroke={2} /> : null}
+          </button>
+          <div className="my-1 border-t border-[var(--border)]" />
+          <div className="max-h-72 overflow-y-auto">
+            {visibleOwners.length === 0 ? (
+              <div className="px-3 py-2 text-[12px] text-[var(--muted-soft)]">
+                No matching owners
+              </div>
+            ) : (
+              visibleOwners.map((owner) => {
+                const selected = ownerFilter === owner.userId;
+                return (
+                  <button
+                    key={owner.userId}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => {
+                      onOwnerFilterChange(owner.userId);
+                      setIsOpen(false);
+                      setOwnerSearch("");
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[13px] transition-colors hover:bg-[var(--surface-secondary)] ${
+                      selected
+                        ? "font-medium text-[var(--brand-primary)]"
+                        : "text-[var(--foreground)]"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9.5px] font-semibold text-white"
+                        style={{ background: projectColor(owner.userId) }}
+                      >
+                        {getInitials(owner.name)}
+                      </span>
+                      <span className="truncate">{owner.name}</span>
+                    </span>
+                    {selected ? <IconCheck size={14} stroke={2} className="shrink-0" /> : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SortMenu({ sortBy, onSortChange }: { sortBy: SortOption; onSortChange: (v: SortOption) => void }) {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -427,7 +597,8 @@ function SortMenu({ sortBy, onSortChange }: { sortBy: SortOption; onSortChange: 
       {isOpen && (
         <div
           role="listbox"
-          className="animate-content-reveal absolute left-0 top-full z-40 mt-1 w-48 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]"
+          data-slot="popover-content"
+          className="animate-content-reveal shadow-menu absolute left-0 top-full z-40 mt-1 w-48 overflow-hidden rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]"
         >
           {SORT_OPTIONS.map((option) => {
             const selected = option.value === sortBy;
@@ -463,6 +634,9 @@ function ProjectsToolbar({
   onSearchChange,
   stageFilter,
   onStageFilterChange,
+  ownerFilter,
+  onOwnerFilterChange,
+  owners,
   sortBy,
   onSortChange,
 }: {
@@ -472,12 +646,15 @@ function ProjectsToolbar({
   onSearchChange: (v: string) => void;
   stageFilter: "all" | ProjectWorkflowStage;
   onStageFilterChange: (stage: "all" | ProjectWorkflowStage) => void;
+  ownerFilter: string;
+  onOwnerFilterChange: (ownerId: string) => void;
+  owners: { userId: string; name: string }[];
   sortBy: SortOption;
   onSortChange: (v: SortOption) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <label className="flex h-8 min-w-[200px] max-w-[280px] flex-1 items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] text-[var(--muted-soft)] transition-colors focus-within:border-[var(--brand-primary)]">
           <IconSearch size={14} stroke={1.75} className="shrink-0" />
           <input
@@ -490,6 +667,11 @@ function ProjectsToolbar({
           />
         </label>
         <StageFilterMenu stageFilter={stageFilter} onStageFilterChange={onStageFilterChange} />
+        <OwnerFilterMenu
+          ownerFilter={ownerFilter}
+          onOwnerFilterChange={onOwnerFilterChange}
+          owners={owners}
+        />
         <SortMenu sortBy={sortBy} onSortChange={onSortChange} />
       </div>
       <div className="flex items-center gap-0.5 rounded-[6px] bg-[var(--surface-secondary)] p-[3px]">
@@ -527,6 +709,7 @@ function ProjectsPageContent() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [searchQuery, setSearchQuery] = useState("");
   const [stageFilter, setStageFilter] = useState<"all" | ProjectWorkflowStage>("all");
+  const [ownerFilter, setOwnerFilter] = useState<string>("all");
   const [sortBy, setSortBy] = useState<SortOption>("updated");
   const [createOpen, setCreateOpen] = useState(false);
   const [createName, setCreateName] = useState("");
@@ -701,10 +884,25 @@ function ProjectsPageContent() {
     }
   }
 
+  const ownerOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const p of projects) {
+      for (const m of p.teamMembers) {
+        if (!map.has(m.userId)) map.set(m.userId, m.name);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([userId, name]) => ({ userId, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [projects]);
+
   const filteredProjects = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const matched = projects.filter((p) => {
       if (stageFilter !== "all" && (p.workflowStage ?? "requirements") !== stageFilter) {
+        return false;
+      }
+      if (ownerFilter !== "all" && !p.teamMembers.some((m) => m.userId === ownerFilter)) {
         return false;
       }
       if (!query) return true;
@@ -713,7 +911,7 @@ function ProjectsPageContent() {
       );
     });
     return sortProjects(matched, sortBy);
-  }, [projects, searchQuery, stageFilter, sortBy]);
+  }, [projects, searchQuery, stageFilter, ownerFilter, sortBy]);
 
   if (loading) {
     return <ProjectsDirectorySkeleton />;
@@ -742,6 +940,9 @@ function ProjectsPageContent() {
             onSearchChange={setSearchQuery}
             stageFilter={stageFilter}
             onStageFilterChange={setStageFilter}
+            ownerFilter={ownerFilter}
+            onOwnerFilterChange={setOwnerFilter}
+            owners={ownerOptions}
             sortBy={sortBy}
             onSortChange={setSortBy}
           />
@@ -767,8 +968,24 @@ function ProjectsPageContent() {
 
       {projects.length > 0 && filteredProjects.length === 0 ? (
         <EmptyStateBlock
-          title="No projects match your search"
-          description={`No projects found for "${searchQuery.trim()}". Try a different name or keyword.`}
+          title="No projects match your filters"
+          description={
+            searchQuery.trim()
+              ? `No projects found for "${searchQuery.trim()}". Try adjusting your search or filters.`
+              : "No projects match the selected stage or owner filter."
+          }
+          action={
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSearchQuery("");
+                setStageFilter("all");
+                setOwnerFilter("all");
+              }}
+            >
+              Reset filters
+            </Button>
+          }
         />
       ) : null}
 

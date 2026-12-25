@@ -214,7 +214,7 @@ export default function SignupPage() {
           </button>
         )}
 
-        <div className="mb-1 text-[22px] font-bold tracking-tight text-[var(--foreground)]">
+        <div className="mb-1 text-[22px] font-medium tracking-[-0.015em] text-balance text-[var(--foreground)]">
           {mode === "password" && step === "code" ? "Check your email" : "Create account"}
         </div>
         <p className="mb-7 text-[13px] text-[var(--muted)]">

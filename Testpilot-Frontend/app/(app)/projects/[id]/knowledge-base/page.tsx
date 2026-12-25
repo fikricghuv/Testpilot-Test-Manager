@@ -1548,7 +1548,7 @@ function KnowledgeBasePageInner() {
           // page (app/(app)/projects/[id]/testcases/page.tsx).
           <div
             role="alert"
-            className="animate-enter fixed bottom-5 right-5 z-[60] flex max-w-sm items-start gap-3 rounded-lg border border-[var(--error)]/30 bg-[var(--error-soft)] px-4 py-2.5 text-sm text-[var(--error-foreground)] shadow-lg"
+            className="animate-enter shadow-menu fixed bottom-5 right-5 z-[60] flex max-w-sm items-start gap-3 rounded-[8px] bg-[var(--error-soft)] px-4 py-2.5 text-[13px] font-medium text-[var(--error-foreground)]"
           >
             <span className="flex-1">{error}</span>
             <button onClick={() => setError(null)} className="shrink-0 transition-opacity duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:opacity-75"><IconX size={16} /></button>

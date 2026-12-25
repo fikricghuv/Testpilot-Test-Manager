@@ -390,7 +390,7 @@ export default function AccountPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-8">
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-6 py-6 sm:px-8 sm:py-7">
+      <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] px-6 py-6 sm:px-8 sm:py-7">
       {/* Identity header — flat, quiet, puts the person first */}
       <div className="flex items-center gap-4 border-b border-[var(--border)] pb-6">
         <div
@@ -571,7 +571,7 @@ export default function AccountPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5">
+        <div data-slot="card" className="shadow-card flex flex-wrap items-center justify-between gap-3 rounded-[8px] bg-[var(--card)] px-4 py-3.5">
           <div className="flex items-center gap-3 min-w-0">
             <IconShieldCheck size={18} stroke={1.5} className="shrink-0 text-[var(--muted)]" />
             <div className="min-w-0">

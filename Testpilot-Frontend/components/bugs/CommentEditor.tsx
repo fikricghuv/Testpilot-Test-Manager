@@ -251,7 +251,7 @@ export default function CommentEditor({
         <ul
           role="listbox"
           aria-label="Mention a project member"
-          className="absolute left-2 right-2 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-[8px] border border-[var(--border)] bg-[var(--surface)] py-1 shadow-lg"
+          className="shadow-menu absolute left-2 right-2 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]"
         >
           {suggestions.map((member, i) => (
             <li

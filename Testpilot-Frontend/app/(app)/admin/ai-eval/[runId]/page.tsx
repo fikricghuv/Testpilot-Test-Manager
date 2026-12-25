@@ -201,7 +201,7 @@ export default function AiEvalRunDetailPage() {
             onClick={() => setTab(t.key)}
             className={`border-b-2 px-3 py-2 text-xs font-medium transition-colors ${
               tab === t.key
-                ? "border-[var(--accent)] text-[var(--foreground)]"
+                ? "border-[var(--primary)] text-[var(--foreground)]"
                 : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
             }`}
           >

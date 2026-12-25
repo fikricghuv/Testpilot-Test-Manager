@@ -564,19 +564,19 @@ export default function DocumentChecklistPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-[54px] min-w-[76px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-center">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[76px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3 text-center tabular-nums">
               <div className="text-base font-semibold leading-tight tabular-nums text-[var(--foreground)]">{items.length}</div>
               <div className="mt-0.5 text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Total</div>
             </div>
-            <div className="flex h-[54px] min-w-[76px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-center">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[76px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3 text-center tabular-nums">
               <div className="text-base font-semibold leading-tight tabular-nums text-[var(--success-foreground)]">{readyCount}</div>
               <div className="mt-0.5 text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Ready</div>
             </div>
-            <div className="flex h-[54px] min-w-[76px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-center">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[76px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3 text-center tabular-nums">
               <div className="text-base font-semibold leading-tight tabular-nums text-[var(--warning-foreground)]">{pendingCount}</div>
               <div className="mt-0.5 text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Pending</div>
             </div>
-            <div className="flex h-[54px] min-w-[144px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[144px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3 tabular-nums">
               <div className="mb-1.5 flex items-baseline justify-between gap-2">
                 <span className="text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Mandatory</span>
                 <span className="text-sm font-semibold leading-none tabular-nums text-[var(--foreground)]">{mandatoryPct}%</span>
@@ -707,7 +707,7 @@ export default function DocumentChecklistPage() {
           </div>
 
           {selectedIds.size > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm">
+            <div data-slot="card" className="shadow-card flex flex-wrap items-center justify-between gap-3 rounded-[8px] bg-[var(--card)] px-3.5 py-2 text-[13px]">
               <div className="flex items-center gap-3">
                 <span className="font-medium tabular-nums text-[var(--foreground)]">
                   {selectedIds.size} dokumen dipilih
@@ -762,7 +762,7 @@ export default function DocumentChecklistPage() {
           )}
 
           {/* Checklist table */}
-          <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+          <div data-slot="card" className="shadow-card overflow-x-auto rounded-[8px] bg-[var(--card)]">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-[var(--border)] text-[11px] font-medium text-[var(--muted)]">

@@ -177,7 +177,7 @@ export function ExecutionReportTab({
 
           {view === "chart" ? (
             <div key="exec-chart" className="animate-enter grid grid-cols-1 gap-4 lg:grid-cols-3">
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 lg:col-span-2">
+              <div className="shadow-card rounded-[8px] bg-[var(--card)] p-5 lg:col-span-2">
                 <h3 className="mb-4 text-[13px] font-semibold text-[var(--foreground)]">
                   Execution status by {FILTER_OPTIONS.find((o) => o.value === filterBy)?.label.replace("By ", "").replace("Overall (by Test Run)", "test run")}
                 </h3>
@@ -190,7 +190,7 @@ export function ExecutionReportTab({
                   <Legend items={STATUS_KEYS.map((s) => ({ label: s, color: STATUS_COLORS[s] }))} />
                 </div>
               </div>
-              <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 lg:self-start">
+              <div className="flex flex-col items-center justify-center shadow-card rounded-[8px] bg-[var(--card)] p-5 lg:self-start">
                 <h3 className="mb-4 self-start text-[13px] font-semibold text-[var(--foreground)]">Distribution</h3>
                 <DonutChart data={STATUS_KEYS.map((s) => ({ label: s, value: totals[s], color: STATUS_COLORS[s] }))} size={160} />
                 <div className="mt-4">
@@ -199,7 +199,7 @@ export function ExecutionReportTab({
               </div>
             </div>
           ) : (
-            <div key="exec-table" className="animate-enter overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <div key="exec-table" className="animate-enter overflow-hidden shadow-card rounded-[8px] bg-[var(--card)]">
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>

@@ -35,6 +35,8 @@ import {
   Select,
   StatusChip,
   Textarea,
+  TabsList,
+  TabsTrigger,
 } from "@/components/ui";
 
 interface DiffResultViewProps {
@@ -278,15 +280,13 @@ export function DiffResultView({ projectId, suite, run }: DiffResultViewProps) {
       {/* Filter, Search & Export Toolbar */}
       <Card className="p-3.5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter comparison status">
+          <TabsList className="flex-wrap" aria-label="Filter comparison status">
             {filterTabs.map((tab) => {
               const active = statusFilter === tab.id;
               return (
-                <button
+                <TabsTrigger
                   key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
+                  active={active}
                   onClick={() => {
                     if (statusFilter !== tab.id) {
                       setLoading(true);
@@ -294,17 +294,13 @@ export function DiffResultView({ projectId, suite, run }: DiffResultViewProps) {
                       setStatusFilter(tab.id);
                     }
                   }}
-                  className={`min-h-[44px] sm:min-h-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] ${
-                    active
-                      ? "bg-[var(--brand-primary)] text-white"
-                      : "bg-[var(--surface-secondary)] text-[var(--foreground)] hover:opacity-90"
-                  }`}
+                  className="min-h-[36px] text-[12px] sm:min-h-0"
                 >
                   {tab.label} ({tab.count.toLocaleString()})
-                </button>
+                </TabsTrigger>
               );
             })}
-          </div>
+          </TabsList>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[210px] flex-1 sm:flex-initial">

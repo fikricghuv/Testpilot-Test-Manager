@@ -229,7 +229,7 @@ export function DocumentComments({
           onChange={(e) => setDraft(e.target.value)}
           rows={3}
           placeholder={pendingAnchor ? "Comment on the selected text…" : "Add a comment. Select text in the document to comment on a specific passage."}
-          className="w-full resize-y rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-soft)] focus:border-[var(--brand-primary)] focus:outline-none"
+          className="field-surface w-full resize-y rounded-[6px] px-3 py-2 text-[13px] font-medium text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/70 focus:outline-none"
         />
         <div className="mt-2 flex justify-end">
           <Button size="sm" onClick={submitThread} disabled={submitting || !draft.trim()}>
@@ -347,7 +347,7 @@ export function DocumentComments({
                     rows={2}
                     autoFocus
                     placeholder="Reply…"
-                    className="w-full resize-y rounded-[6px] border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-soft)] focus:border-[var(--brand-primary)] focus:outline-none"
+                    className="field-surface w-full resize-y rounded-[6px] px-3 py-2 text-[13px] font-medium text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/70 focus:outline-none"
                   />
                   <div className="mt-2 flex items-center gap-2">
                     <Button size="sm" onClick={() => submitReply(thread.id)} disabled={submitting || !replyDraft.trim()}>

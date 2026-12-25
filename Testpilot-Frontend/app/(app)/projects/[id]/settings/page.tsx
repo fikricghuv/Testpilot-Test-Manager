@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useParams } from "@/lib/routeParams";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast as sonnerToast } from "sonner";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { IconBrandTelegram, IconKey, IconSettings, IconStack2, IconTag, IconTrash } from "@tabler/icons-react";
@@ -213,7 +214,6 @@ export default function ProjectSettingsPage() {
   const [deletingProject, setDeletingProject] = useState(false);
   const [deleteProjectModalOpen, setDeleteProjectModalOpen] = useState(false);
   const [deleteProjectTypedName, setDeleteProjectTypedName] = useState("");
-  const [toast, setToast] = useState("");
   const { startEl: topBarStartEl, setFilled: setTopBarFilled } = useTopBarSlots();
   // Hoisted above visibleTabs (rather than computed further down with the rest of the
   // members logic) because the Custom Fields tab needs the role check to decide whether
@@ -525,8 +525,7 @@ export default function ProjectSettingsPage() {
   }
 
   function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3500);
+    sonnerToast(msg);
   }
 
   async function handleRemoveMember(userId: string) {
@@ -790,7 +789,7 @@ export default function ProjectSettingsPage() {
 
           {activeTab === "qaGovernance" && (
             <>
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-5">
+              <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-5 space-y-5">
                 <div className="border-b border-[var(--border)] pb-3">
                   <h2 className="text-base font-semibold text-[var(--foreground)]">QA &amp; Governance Defaults</h2>
                   <p className="mt-1 text-xs text-[var(--muted)]">
@@ -1584,11 +1583,6 @@ export default function ProjectSettingsPage() {
         onCancel={() => setPendingMemberRemoval(null)}
       />
 
-      {toast && (
-        <div className="animate-enter fixed bottom-5 right-5 z-50 rounded-[var(--radius-control)] bg-[var(--toast-surface)] px-4 py-2.5 text-sm text-[var(--toast-foreground)] shadow-lg">
-          {toast}
-        </div>
-      )}
     </main>
   );
 }

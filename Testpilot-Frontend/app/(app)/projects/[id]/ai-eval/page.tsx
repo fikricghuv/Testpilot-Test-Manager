@@ -556,7 +556,7 @@ export default function ProjectAiEvalPage() {
             onClick={() => setTab(t.key)}
             className={`border-b-2 px-3 py-2 text-xs font-medium transition-[border-color,color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] active:scale-[0.98] ${
               tab === t.key
-                ? "border-[var(--accent)] text-[var(--foreground)]"
+                ? "border-[var(--primary)] text-[var(--foreground)]"
                 : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
             }`}
           >

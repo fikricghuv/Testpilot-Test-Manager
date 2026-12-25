@@ -514,7 +514,8 @@ export default function ReportsPage() {
                 <div
                   role="menu"
                   data-testid="reports-export-menu"
-                  className="animate-enter absolute right-0 top-full z-30 mt-1 w-64 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 shadow-[var(--shadow-elevated)]"
+                  data-slot="popover-content"
+                  className="animate-enter shadow-menu absolute right-0 top-full z-30 mt-1 w-64 rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]"
                 >
                   <p className="px-4 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-[var(--muted-soft)]">
                     {REPORT_VIEW_LABELS[activeView]}

@@ -176,7 +176,7 @@ export default function PricingModal({ open, onClose, billingInfo }: PricingModa
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <div className="mb-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-[var(--muted-soft)]">Launch</div>
           <div className="mb-1 flex items-baseline gap-1">
             <span className="text-[28px] font-semibold text-[var(--ink-800)]">{currencySymbol}0</span>

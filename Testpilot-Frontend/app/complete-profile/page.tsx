@@ -93,7 +93,7 @@ function CompleteProfileForm() {
   return (
     <AuthSplitShell>
       <div className="auth-fade-slide">
-        <div className="mb-1 text-[22px] font-bold tracking-tight text-[var(--foreground)]">
+        <div className="mb-1 text-[22px] font-medium tracking-[-0.015em] text-balance text-[var(--foreground)]">
           A couple more details
         </div>
         <p className="mb-7 text-[13px] text-[var(--muted)]">

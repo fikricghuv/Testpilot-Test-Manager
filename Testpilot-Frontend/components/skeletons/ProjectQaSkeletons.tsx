@@ -17,7 +17,7 @@ export function AgentsHubSkeleton() {
       <div className="space-y-6">
         <div className="grid gap-4 md:grid-cols-2">
           {Array.from({ length: 2 }).map((_, i) => (
-            <div key={i} className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+            <div key={i} className="space-y-4 shadow-card rounded-[8px] bg-[var(--card)] p-5">
               <div className="flex items-center gap-3">
                 <Skeleton className="h-10 w-10" rounded="lg" />
                 <div className="space-y-1.5">
@@ -50,7 +50,7 @@ export function AsistenQaChatSkeleton() {
       role="status"
       aria-busy="true"
       aria-label="Loading Asisten QA…"
-      className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+      className="flex min-h-0 flex-1 overflow-hidden shadow-card rounded-[8px] bg-[var(--card)]"
     >
       <aside className="hidden w-[260px] shrink-0 flex-col border-r border-[var(--border)] p-3 md:flex">
         <Skeleton className="mb-3 h-8 w-full" />
@@ -80,14 +80,14 @@ export function AsistenQaSettingsSkeleton() {
   return (
     <SkeletonScreen label="Loading Asisten QA settings…">
       <div className="max-w-3xl space-y-6">
-        <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="space-y-4 shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <Skeleton className="h-4 w-32" />
           <div className="grid gap-3 sm:grid-cols-2">
             <Skeleton className="h-16 w-full" />
             <Skeleton className="h-16 w-full" />
           </div>
         </div>
-        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="space-y-3 shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <Skeleton className="h-4 w-28" />
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full" />
@@ -119,7 +119,7 @@ export function AgentTaskDetailSkeleton() {
   return (
     <SkeletonScreen label="Loading task…">
       <div className="space-y-5">
-        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <div className="space-y-3 shadow-card rounded-[8px] bg-[var(--card)] p-5">
           <div className="flex items-center gap-2">
             <Skeleton className="h-5 w-20" rounded="full" />
             <Skeleton className="h-5 w-64" />
@@ -188,7 +188,7 @@ export function KnowledgeBaseSkeleton() {
   return (
     <SkeletonScreen variant="fullbleed" label="Loading knowledge base…">
       <SkeletonKpiStrip count={4} compact className="mb-4" />
-      <div className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+      <div className="flex min-h-0 flex-1 overflow-hidden shadow-card rounded-[8px] bg-[var(--card)]">
         <aside className="hidden w-[260px] shrink-0 space-y-2 border-r border-[var(--border)] p-3 md:block">
           {Array.from({ length: 7 }).map((_, i) => (
             <Skeleton key={i} className="h-8 w-full" />
@@ -213,7 +213,7 @@ export function KnowledgeDocumentSkeleton() {
           <Skeleton className="h-8 w-80" />
           <Skeleton className="h-8 w-28" />
         </div>
-        <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <div className="space-y-3 shadow-card rounded-[8px] bg-[var(--card)] p-6">
           <Skeleton className="h-4 w-full" rounded="sm" />
           <Skeleton className="h-4 w-5/6" rounded="sm" />
           <Skeleton className="h-4 w-4/5" rounded="sm" />
@@ -261,7 +261,7 @@ export function QaAssessmentSkeleton() {
     <SkeletonScreen label="Memuat form QA Assessment…">
       <SkeletonPageHeader actions={2} />
       <div className="space-y-5">
-        <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <div className="space-y-4 shadow-card rounded-[8px] bg-[var(--card)] p-6">
           <div className="grid gap-4 md:grid-cols-2">
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
@@ -284,7 +284,7 @@ export function ReleaseReadinessSkeleton() {
       <SkeletonPageHeader actions={2} />
       <div className="space-y-5">
         <Skeleton className="h-16 w-full rounded-xl" />
-        <div className="grid gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 lg:grid-cols-3">
+        <div className="grid gap-4 shadow-card rounded-[8px] bg-[var(--card)] p-5 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <Skeleton key={i} className="h-10 w-full" />
           ))}
@@ -305,7 +305,7 @@ export function TelegramSettingsSkeleton() {
     <SkeletonScreen label="Loading Telegram settings…">
       <div className="mx-auto max-w-3xl space-y-6">
         <SkeletonPageHeader actions={1} />
-        <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <div className="space-y-4 shadow-card rounded-[8px] bg-[var(--card)] p-6">
           <Skeleton className="h-5 w-44" />
           <Skeleton className="h-10 w-full" />
           <div className="grid gap-3 sm:grid-cols-3">

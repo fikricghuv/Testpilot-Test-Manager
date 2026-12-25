@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { IconX } from "@tabler/icons-react";
 
 type TagInputProps = {
   label: string;
@@ -55,27 +56,30 @@ export default function TagInput({
   }
 
   return (
-    <div>
-      <label className="mb-1 block text-sm font-medium text-[var(--muted)]">{label}</label>
-      <div className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-2">
-        <div className="mb-2 flex flex-wrap gap-2">
-          {selectedTags.map((tag) => (
-            <span
-              key={tag}
-              className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-soft)] px-2 py-1 text-xs text-[var(--accent-light)]"
-            >
-              {tag}
-              <button
-                type="button"
-                onClick={() => removeTag(tag)}
-                aria-label={`Remove ${tag}`}
-                className="text-[var(--accent-light)] hover:opacity-80"
+    <div className="relative">
+      <label className="mb-1.5 block text-[13px] font-medium leading-5 text-[var(--foreground)]">{label}</label>
+      <div className="field-surface rounded-[6px] px-2.5 py-2">
+        {selectedTags.length > 0 && (
+          <div className="mb-1.5 flex flex-wrap gap-1.5">
+            {selectedTags.map((tag) => (
+              <span
+                key={tag}
+                data-slot="badge"
+                className="shadow-badge inline-flex h-5 items-center gap-1 rounded-full bg-[var(--muted-surface)] px-2 text-[11px] font-medium leading-4 tracking-[0.02em] text-[var(--foreground)]"
               >
-                x
-              </button>
-            </span>
-          ))}
-        </div>
+                {tag}
+                <button
+                  type="button"
+                  onClick={() => removeTag(tag)}
+                  aria-label={`Remove ${tag}`}
+                  className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full text-[var(--muted-foreground)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--foreground)]"
+                >
+                  <IconX size={10} stroke={2.2} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         <input
           type="text"
           value={value}
@@ -84,18 +88,21 @@ export default function TagInput({
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholder={placeholder}
-          className="w-full bg-transparent text-sm outline-none placeholder:text-[var(--muted-soft)]"
+          className="w-full bg-transparent text-[13px] font-medium text-[var(--foreground)] outline-none placeholder:text-[var(--muted-foreground)]/70"
         />
       </div>
       {focused && availableSuggestions.length > 0 && (
-        <div className="mt-1 rounded border border-[var(--border)] bg-[var(--surface)] p-1 shadow">
+        <div
+          data-slot="popover-content"
+          className="shadow-menu absolute left-0 right-0 z-30 mt-1 rounded-[8px] bg-[var(--popover)] p-1 text-[var(--popover-foreground)]"
+        >
           {availableSuggestions.map((tag) => (
             <button
               key={tag}
               type="button"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => addTag(tag)}
-              className="block w-full rounded px-2 py-1 text-left text-sm hover:bg-[var(--surface-secondary)]"
+              className="block w-full rounded-[4px] px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors hover:bg-[var(--accent)]"
             >
               {tag}
             </button>

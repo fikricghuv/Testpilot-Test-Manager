@@ -85,7 +85,7 @@ export function WizardSkeleton({ steps = 3, label = "Loading…" }: { steps?: nu
             <Skeleton key={i} className="h-1.5 w-full" rounded="full" />
           ))}
         </div>
-        <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6">
+        <div className="space-y-4 shadow-card rounded-[8px] bg-[var(--card)] p-6">
           <Skeleton className="h-5 w-44" />
           <Skeleton className="h-3.5 w-64" rounded="sm" />
           <div className="space-y-3 pt-2">
@@ -104,7 +104,7 @@ export function InviteCardSkeleton({ label = "Loading invitation…" }: { label?
   return (
     <SkeletonScreen variant="screen" label={label} className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">
       <Skeleton className="h-7 w-32" />
-      <div className="w-full max-w-md space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-8">
+      <div className="w-full max-w-md space-y-4 shadow-card rounded-[8px] bg-[var(--card)] p-8">
         <Skeleton className="h-5 w-48" />
         <Skeleton className="h-4 w-full" rounded="sm" />
         <div className="space-y-2 rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)]/40 p-4">
@@ -124,7 +124,7 @@ export function InviteCardSkeleton({ label = "Loading invitation…" }: { label?
 export function OAuthCallbackSkeleton({ label = "Completing connection…" }: { label?: string }) {
   return (
     <SkeletonScreen variant="screen" label={label} className="flex min-h-screen items-center justify-center p-6">
-      <div className="flex w-full max-w-sm flex-col items-center space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center">
+      <div className="flex w-full max-w-sm flex-col items-center space-y-4 shadow-card rounded-[8px] bg-[var(--card)] p-6 text-center">
         <Skeleton className="h-10 w-10" rounded="full" />
         <Skeleton className="h-5 w-44" />
         <Skeleton className="h-3.5 w-56" rounded="sm" />

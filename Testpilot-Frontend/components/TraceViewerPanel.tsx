@@ -38,7 +38,7 @@ export default function TraceViewerPanel({ cycleId, executionId, file }: Props) 
           target="_blank"
           rel="noopener noreferrer"
           data-testid="trace-open-tab"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--foreground)] transition-colors hover:border-[var(--brand-primary)]"
+          className="shadow-button inline-flex shrink-0 items-center gap-1.5 rounded-[6px] bg-[var(--secondary)] px-3 py-1.5 text-[12px] font-medium text-[var(--secondary-foreground)] transition-colors hover:bg-[var(--accent)] active:scale-[0.97]"
         >
           Inspect Trace
           <IconExternalLink size={13} className="text-[var(--muted)]" />

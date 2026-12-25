@@ -109,7 +109,7 @@ export default function PhoneInput({
     : COUNTRIES;
 
   return (
-    <div ref={containerRef} className={cx("relative flex", className)}>
+    <div ref={containerRef} className={cx("field-surface relative flex rounded-[var(--radius-control)]", className)}>
       <button
         type="button"
         disabled={disabled}
@@ -118,13 +118,13 @@ export default function PhoneInput({
         aria-expanded={open}
         aria-label={`Country code: ${country.name} ${country.dialCode}`}
         className={cx(
-          "flex h-9 shrink-0 items-center gap-1.5 rounded-l-[var(--radius-control)] border border-r-0 border-[var(--border)] px-2.5 text-[14px] text-[var(--foreground)] transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-          locked ? "cursor-default bg-[var(--surface-secondary)]" : "bg-[var(--surface)] hover:bg-[var(--surface-secondary)]",
+          "flex h-8 shrink-0 items-center gap-1.5 rounded-l-[var(--radius-control)] border-r border-[var(--border)]/60 px-2.5 text-[13px] font-medium text-[var(--foreground)] transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+          locked ? "cursor-default bg-[var(--muted-surface)]" : "bg-transparent hover:bg-[var(--accent)]",
         )}
       >
         <span className="text-base leading-none">{country.flag}</span>
-        <span className="text-[var(--muted)]">{country.dialCode}</span>
-        <IconChevronDown size={14} stroke={1.75} className={cx("text-[var(--ink-300)] transition-transform", open && "rotate-180")} />
+        <span className="text-[var(--muted-foreground)]">{country.dialCode}</span>
+        <IconChevronDown size={13} stroke={1.75} className={cx("text-[var(--muted-foreground)] transition-transform", open && "rotate-180")} />
       </button>
       <input
         id={id}
@@ -138,28 +138,27 @@ export default function PhoneInput({
         maxLength={maxNationalDigits}
         aria-invalid={ariaInvalid}
         className={cx(
-          "h-9 w-full min-w-0 rounded-r-[var(--radius-control)] border border-[var(--border)] px-3 text-[14px] text-[var(--foreground)] placeholder:text-[var(--ink-300)]",
-          "transition-[border-color,box-shadow,background-color] duration-150",
-          "focus:border-[var(--denim-200)] focus:outline-none focus:ring-2 focus:ring-[color-mix(in_oklab,var(--denim-200)_22%,transparent)]",
+          "h-8 w-full min-w-0 rounded-r-[var(--radius-control)] bg-transparent px-3 text-[13px] font-medium text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/70",
+          "focus:outline-none",
           "disabled:cursor-not-allowed disabled:opacity-60",
-          locked ? "cursor-default bg-[var(--surface-secondary)]" : "bg-[var(--surface)]",
+          locked && "cursor-default bg-[var(--muted-surface)]",
         )}
       />
       {open && (
-        <div className="absolute left-0 top-[calc(100%+4px)] z-30 w-72 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-elevated)]">
-          <div className="border-b border-[var(--border)] p-2">
+        <div data-slot="popover-content" className="shadow-menu absolute left-0 top-[calc(100%+4px)] z-30 w-72 overflow-hidden rounded-[8px] bg-[var(--popover)] text-[var(--popover-foreground)]">
+          <div className="border-b-[0.5px] border-[var(--border)] p-2">
             <input
               ref={searchRef}
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search country or code"
-              className="h-8 w-full rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--background)] px-2.5 text-[13px] text-[var(--foreground)] placeholder:text-[var(--ink-300)] focus:border-[var(--denim-200)] focus:outline-none"
+              className="field-surface h-7 w-full rounded-[var(--radius-control)] px-2.5 text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)]/70 focus:outline-none"
             />
           </div>
-          <ul role="listbox" className="max-h-56 overflow-y-auto py-1">
+          <ul role="listbox" className="max-h-56 overflow-y-auto p-1">
             {filtered.length === 0 ? (
-              <li className="px-3 py-2 text-[13px] text-[var(--muted)]">No countries found</li>
+              <li className="px-2.5 py-2 text-[13px] text-[var(--muted-foreground)]">No countries found</li>
             ) : (
               filtered.map((c) => (
                 <li key={c.iso2}>
@@ -169,13 +168,13 @@ export default function PhoneInput({
                     aria-selected={c.iso2 === country.iso2}
                     onClick={() => selectCountry(c)}
                     className={cx(
-                      "flex w-full cursor-pointer items-center gap-2.5 px-3 py-1.5 text-left text-[13px] transition-colors hover:bg-[var(--surface-secondary)]",
-                      c.iso2 === country.iso2 ? "bg-[var(--surface-secondary)] text-[var(--brand-primary)]" : "text-[var(--foreground)]",
+                      "flex w-full cursor-pointer items-center gap-2.5 rounded-[4px] px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors hover:bg-[var(--accent)]",
+                      c.iso2 === country.iso2 ? "bg-[var(--accent)] text-[var(--foreground)]" : "text-[var(--popover-foreground)]",
                     )}
                   >
                     <span className="text-base leading-none">{c.flag}</span>
                     <span className="flex-1 truncate">{c.name}</span>
-                    <span className="text-[var(--muted)]">{c.dialCode}</span>
+                    <span className="text-[var(--muted-foreground)] tabular-nums">{c.dialCode}</span>
                   </button>
                 </li>
               ))

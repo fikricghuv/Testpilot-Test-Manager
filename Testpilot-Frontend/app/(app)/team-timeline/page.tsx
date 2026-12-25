@@ -8,7 +8,7 @@ import {
   type TeamTimelineItem,
   type TeamTimelineResponse,
 } from "@/lib/api";
-import { Input, Select } from "@/components/ui";
+import { Input, Select, TabsList, TabsTrigger } from "@/components/ui";
 import { PageHeader, StandardPageLayout } from "@/components/workflows";
 
 type ActiveTab = "workload" | "timeline" | "releases";
@@ -334,7 +334,7 @@ export default function TeamTimelinePage() {
         {data ? (
           <section
             aria-label="Ringkasan tim QA"
-            className="animate-enter grid grid-cols-2 divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--surface)] dark:bg-[var(--surface-secondary)] sm:grid-cols-5 sm:divide-x sm:divide-y-0"
+            className="animate-enter shadow-card grid grid-cols-2 divide-y-[0.5px] divide-[var(--border)] rounded-[8px] bg-[var(--card)] sm:grid-cols-5 sm:divide-x-[0.5px] sm:divide-y-0"
           >
             <div className="px-4 py-3.5">
               <p className="text-xs text-[var(--muted)]">Request aktif</p>
@@ -389,38 +389,26 @@ export default function TeamTimelinePage() {
           </section>
         ) : null}
 
-        {/* Underline tabs on a full-width 1px rule */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]">
-          <div role="tablist" aria-label="Tampilan Team Timeline" className="flex items-center gap-6">
+        {/* Vega segmented tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <TabsList aria-label="Tampilan Team Timeline">
             {(
               [
                 { id: "workload", label: "Workload" },
                 { id: "timeline", label: "Timeline" },
                 { id: "releases", label: "Status Rilis" },
               ] as const
-            ).map(({ id, label }) => {
-              const active = tab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setTab(id)}
-                  className={`relative pb-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40 ${
-                    active
-                      ? "font-medium text-[var(--foreground)]"
-                      : "font-normal text-[var(--muted)] hover:text-[var(--foreground)]"
-                  }`}
-                >
-                  {label}
-                  {active ? (
-                    <span className="animate-tab-indicator absolute inset-x-0 bottom-[-1px] h-[2px] bg-emerald-600" />
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
+            ).map(({ id, label }) => (
+              <TabsTrigger
+                key={id}
+                active={tab === id}
+                onClick={() => setTab(id)}
+                className="px-3"
+              >
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
           {tab === "timeline" ? (
             <div className="flex items-center gap-3 pb-2 text-xs">
@@ -479,13 +467,13 @@ export default function TeamTimelinePage() {
 
         {/* Main content */}
         {loading ? (
-          <div className="flex items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] py-16 text-sm text-[var(--muted)] dark:bg-[var(--surface-secondary)]">
+          <div data-slot="card" className="shadow-card flex items-center justify-center gap-2 rounded-[8px] bg-[var(--card)] py-16 text-[13px] text-[var(--muted-foreground)]">
             <IconLoader2 size={16} className="animate-spin" />
             Memuat data tim…
           </div>
         ) : tab === "workload" ? (
           filteredMembers.length === 0 ? (
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] py-14 text-center text-sm text-[var(--muted)] dark:bg-[var(--surface-secondary)]">
+            <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] py-14 text-center text-[13px] text-[var(--muted-foreground)]">
               Belum ada anggota tim atau Form Request yang sesuai pencarian.
             </div>
           ) : (

@@ -41,7 +41,7 @@ export function useListPagination<T>(items: T[], resetKey: string) {
 }
 
 const BTN =
-  "rounded-[5px] border border-[var(--border)] px-3 py-1 text-[12px] text-[var(--muted)] hover:border-[var(--brand-primary)] hover:text-[var(--accent-light)] disabled:pointer-events-none disabled:opacity-50";
+  "shadow-button inline-flex h-7 items-center rounded-[6px] bg-[var(--secondary)] px-2.5 text-[12px] font-medium text-[var(--secondary-foreground)] transition-[background-color,transform] duration-150 hover:bg-[var(--accent)] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45";
 
 export function ListPagination({
   testId,
@@ -72,9 +72,9 @@ export function ListPagination({
   return (
     <div
       data-testid={testId}
-      className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-[12px]"
+      className="mt-4 flex flex-wrap items-center justify-between gap-2 px-1 py-1 text-[12px] tabular-nums"
     >
-      <span className="text-[var(--muted)]" data-testid={`${testId}-range`}>
+      <span className="text-[var(--muted-foreground)]" data-testid={`${testId}-range`}>
         Showing <span className="font-medium text-[var(--foreground)]">{start}–{end}</span> of{" "}
         <span className="font-medium text-[var(--foreground)]">{totalItems}</span> {noun}
         {totalPages > 1 && (
@@ -90,7 +90,7 @@ export function ListPagination({
           aria-label="Items per page"
           value={pageSize}
           onChange={(e) => onPageSizeChange(Number(e.target.value))}
-          className="h-7 rounded-[5px] border border-[var(--border)] bg-[var(--background)] px-2 text-[12px] text-[var(--ink-600)] outline-none"
+          className="field-surface h-7 rounded-[6px] px-2 text-[12px] font-medium text-[var(--foreground)] outline-none"
         >
           {LIST_PAGE_SIZE_OPTIONS.map((n) => (
             <option key={n} value={n}>{n} / page</option>

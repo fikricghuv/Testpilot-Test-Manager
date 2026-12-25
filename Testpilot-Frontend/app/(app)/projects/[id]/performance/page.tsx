@@ -654,7 +654,7 @@ export default function PerformanceTestsPage() {
               ) : null}
             </div>
 
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium transition-[background-color,border-color,transform] duration-[var(--motion-fast)] ease-[var(--ease-out)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-secondary)] active:scale-[0.98]">
+            <label className="shadow-button inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[6px] bg-[var(--secondary)] px-3 text-[12px] font-medium text-[var(--secondary-foreground)] transition-[background-color,transform] duration-150 ease-[var(--ease-out)] hover:bg-[var(--accent)] active:scale-[0.97]">
               <IconUpload size={14} />
               Import .har
               <input type="file" accept=".har,application/json" className="hidden" onChange={handleHarUpload} />

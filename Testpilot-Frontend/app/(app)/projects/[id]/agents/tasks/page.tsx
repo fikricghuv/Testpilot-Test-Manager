@@ -16,7 +16,7 @@ import {
   type AsistenQaTask,
   asistenQaTaskTicketKeys,
 } from "@/lib/api";
-import { Button, Field, FieldLabel, Modal, Select, StatusChip, Textarea } from "@/components/ui";
+import { Button, Field, FieldLabel, Modal, Select, StatusChip, TabsList, TabsTrigger, Textarea } from "@/components/ui";
 import { AgentTasksListSkeleton } from "@/components/skeletons";
 import { PageHeader, StandardPageLayout, Breadcrumbs } from "@/components/workflows";
 import TaskQuickViewPanel, { JIRA_BADGE_CLASS, latestFailureDetail, normalizeTaskStatus as normalizeStatus, taskStatusLabel, taskStatusTone as tone } from "@/components/agents/TaskQuickViewPanel";
@@ -427,30 +427,24 @@ export default function ZyraTasksPage() {
       {message && <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-secondary)] px-3 py-2 text-sm">{message}</p>}
       {error && <p className="rounded-lg border border-[var(--error)]/40 bg-[var(--error-soft)] px-3 py-2 text-sm text-[var(--error-foreground)]">{error}</p>}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)]">
-        <div className="flex gap-1" role="tablist" aria-label="Asisten QA task views">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabsList aria-label="Asisten QA task views">
           {[
             { key: "tasks" as const, label: "Task window" },
             { key: "kanban" as const, label: "Kanban board" },
             { key: "review" as const, label: "Review Board" },
           ].map((tab) => (
-            <button
+            <TabsTrigger
               key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={activeView === tab.key}
+              active={activeView === tab.key}
               onClick={() => setActiveView(tab.key)}
-              className={`border-b-2 px-4 py-3 text-sm font-medium transition-colors ${
-                activeView === tab.key
-                  ? "border-[var(--brand-primary)] text-[var(--accent-light)]"
-                  : "border-transparent text-[var(--muted)] hover:text-[var(--foreground)]"
-              }`}
+              className="px-3"
             >
               {tab.label}
-            </button>
+            </TabsTrigger>
           ))}
-        </div>
-        <div className="flex items-center gap-1.5 pb-2.5">
+        </TabsList>
+        <div className="flex items-center gap-1.5">
           <span
             className="h-[7px] w-[7px] rounded-full"
             style={{ background: state.agent.active ? "var(--success)" : "var(--muted-soft)" }}
@@ -496,7 +490,7 @@ export default function ZyraTasksPage() {
       )}
 
       {activeView === "tasks" ? (
-        <section className="animate-page-enter overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <section data-slot="card" className="animate-page-enter shadow-card overflow-hidden rounded-[8px] bg-[var(--card)]">
           <div className="grid grid-cols-[minmax(240px,1fr)_140px_180px_150px_120px] gap-3 border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-3 text-xs font-semibold uppercase text-[var(--muted)] max-lg:hidden">
             <span>Task</span>
             <span>Status</span>

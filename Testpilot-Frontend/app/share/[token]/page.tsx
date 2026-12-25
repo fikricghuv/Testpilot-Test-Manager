@@ -58,7 +58,7 @@ function DonutChart({
             transform="rotate(-90 18 18)"
           />
       ))}
-      <text x="18" y="17" textAnchor="middle" className="text-[5px] font-bold fill-[var(--foreground)]">
+      <text x="18" y="17" textAnchor="middle" className="text-[5px] font-medium fill-[var(--foreground)]">
         {total}
       </text>
       <text x="18" y="21" textAnchor="middle" className="text-[2.5px] fill-[var(--muted-soft)] font-medium">
@@ -113,12 +113,12 @@ function MetricCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 flex items-center gap-3">
+    <div className="shadow-card rounded-[8px] bg-[var(--card)] p-4 flex items-center gap-3">
       <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${color}`}>
         {icon}
       </div>
       <div>
-        <p className="text-2xl font-bold text-[var(--foreground)]">
+        <p className="text-2xl font-medium tracking-[-0.01em] tabular-nums text-[var(--foreground)]">
           {value}
           {typeof percent === "number" && (
             <span className="ml-1 text-sm font-normal text-[var(--muted)]">({percent}%)</span>
@@ -189,7 +189,7 @@ export default function PublicSharedRunPage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
             </svg>
           </div>
-          <h1 className="text-xl font-bold text-[var(--foreground)] mb-2">Link Not Available</h1>
+          <h1 className="text-[20px] font-medium tracking-[-0.01em] text-[var(--foreground)] mb-2">Link Not Available</h1>
           <p className="text-sm text-[var(--muted)]">
             {error || "This shared test run link is not available."}
           </p>
@@ -224,7 +224,7 @@ export default function PublicSharedRunPage() {
         {/* ───── Title + Status ───── */}
         <div className="mb-6">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-[var(--foreground)]">
+            <h1 className="text-2xl font-medium tracking-[-0.01em] tabular-nums text-[var(--foreground)]">
               {run.name}
             </h1>
             <RunStatusBadge status={run.status} />
@@ -312,7 +312,7 @@ export default function PublicSharedRunPage() {
           </div>
 
           {/* Donut chart */}
-          <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+          <div className="flex flex-col items-center justify-center shadow-card rounded-[8px] bg-[var(--card)] p-4">
             <DonutChart data={chartData} size={160} />
             <div className="flex flex-wrap justify-center gap-3 mt-3">
               {chartData

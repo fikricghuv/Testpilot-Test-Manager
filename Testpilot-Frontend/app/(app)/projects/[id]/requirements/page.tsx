@@ -198,7 +198,7 @@ function SourceBadge({ source }: { source: TicketSource }) {
   if (!provider) return null;
   return (
     <span
-      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-[9px] font-bold text-white"
+      className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] text-[9px] font-medium text-white"
       style={{ background: provider.logoBg }}
       title={provider.label}
     >
@@ -753,19 +753,19 @@ export default function RequirementsPage() {
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-[54px] min-w-[72px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-center">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[72px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3 text-center tabular-nums">
               <div className="text-base font-semibold leading-tight tabular-nums text-[var(--foreground)]">{stats.total}</div>
               <div className="mt-0.5 text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Total</div>
             </div>
-            <div className="flex h-[54px] min-w-[72px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-center">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[72px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3 text-center tabular-nums">
               <div className="text-base font-semibold leading-tight tabular-nums text-[var(--success-foreground)]">{stats.covered}</div>
               <div className="mt-0.5 text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Covered</div>
             </div>
-            <div className="flex h-[54px] min-w-[72px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-center">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[72px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3 text-center tabular-nums">
               <div className="text-base font-semibold leading-tight tabular-nums text-[var(--warning-foreground)]">{stats.uncovered}</div>
               <div className="mt-0.5 text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Uncovered</div>
             </div>
-            <div className="flex h-[54px] min-w-[128px] flex-col justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3">
+            <div data-slot="card" className="shadow-card flex h-[54px] min-w-[128px] flex-col justify-center rounded-[8px] bg-[var(--card)] px-3 tabular-nums">
               <div className="mb-1.5 flex items-baseline justify-between gap-2">
                 <span className="text-[10px] uppercase tracking-wide text-[var(--muted-soft)]">Coverage</span>
                 <span className="text-sm font-semibold leading-none tabular-nums text-[var(--foreground)]">{coveragePct}%</span>

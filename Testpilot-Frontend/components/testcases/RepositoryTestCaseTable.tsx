@@ -586,7 +586,7 @@ export function RepositoryTestCaseTable({
         Columns
       </button>
       {columnsMenuOpen && (
-        <div className="absolute right-0 top-full z-30 mt-1 w-72 max-h-80 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2 shadow-lg">
+        <div data-slot="popover-content" className="shadow-menu absolute right-0 top-full z-30 mt-1 max-h-80 w-72 overflow-y-auto rounded-[8px] bg-[var(--popover)] p-2 text-[var(--popover-foreground)]">
           <p className="px-3 pb-2 text-xs font-medium uppercase tracking-wide text-[var(--muted-soft)]">
             Show fields · {visibleDataColumns.length} of {DATA_COLUMN_IDS.length}
           </p>

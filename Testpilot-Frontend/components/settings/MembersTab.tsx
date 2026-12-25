@@ -2,6 +2,7 @@
 
 import { IconMail, IconPlus, IconTrash, IconRefresh, IconX } from "@tabler/icons-react";
 import { useCallback, useEffect, useState } from "react";
+import { toast as sonnerToast } from "sonner";
 import {
   changeWorkspaceMemberRole,
   listWorkspaceMembers,
@@ -225,7 +226,6 @@ export default function MembersTab() {
   const [loading, setLoading] = useState(true);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
   const [actionId, setActionId] = useState<string | null>(null);
   const [expandedInviteIds, setExpandedInviteIds] = useState<Set<string>>(new Set());
   const [pendingRemoval, setPendingRemoval] = useState<{ userId: string; label: string } | null>(null);
@@ -250,8 +250,7 @@ export default function MembersTab() {
   }, [load]);
 
   function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3500);
+    sonnerToast(msg);
   }
 
   const myMember = members.find((m) => m.userId === currentUserId);
@@ -339,12 +338,6 @@ export default function MembersTab() {
       </div>
 
       <ErrorBanner message={error} onDismiss={() => setError("")} />
-
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-[var(--radius-control)] bg-[var(--toast-surface)] px-4 py-2.5 text-sm text-[var(--toast-foreground)] shadow-lg">
-          {toast}
-        </div>
-      )}
 
       {/* ── Active members ── */}
       <section>

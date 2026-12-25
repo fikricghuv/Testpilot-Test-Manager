@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toast as sonnerToast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   createPortalSession,
@@ -90,7 +91,6 @@ export default function BillingTab() {
   const [history, setHistory] = useState<BillingHistoryEntry[]>([]);
   const [invoices, setInvoices] = useState<BillingInvoice[]>([]);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
   const [redirecting, setRedirecting] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
 
@@ -117,8 +117,7 @@ export default function BillingTab() {
   }, [load]);
 
   function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(""), 4500);
+    sonnerToast(msg);
   }
 
   useEffect(() => {
@@ -185,12 +184,6 @@ export default function BillingTab() {
           RuangQA Cloud plan for this workspace — billed per workspace, with unlimited team members.
         </p>
       </div>
-
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 rounded-[var(--radius-control)] bg-[var(--toast-surface)] px-4 py-2.5 text-sm text-[var(--toast-foreground)] shadow-lg">
-          {toast}
-        </div>
-      )}
 
       {/* Payment is failing and Stripe is still retrying. Pro access continues for now, so this is
           the one screen that can recover the payment before it lapses — make it impossible to miss. */}

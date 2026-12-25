@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
           <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[rgba(123,110,224,.3)] bg-[rgba(123,110,224,.15)]">
             <IconMailOpened size={26} stroke={1.5} className="text-[var(--brand-primary)]" />
           </div>
-          <div className="mb-2 text-[20px] font-bold tracking-tight text-[var(--foreground)]">Check your email</div>
+          <div className="mb-2 text-[20px] font-medium tracking-[-0.015em] text-balance text-[var(--foreground)]">Check your email</div>
           <p className="mb-7 text-[13px] leading-relaxed text-[var(--muted)]">
             If an account exists for
             <br />
@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthSplitShell>
       <div className="auth-fade-slide">
-        <div className="mb-1 text-[22px] font-bold tracking-tight text-[var(--foreground)]">Forgot password?</div>
+        <div className="mb-1 text-[22px] font-medium tracking-[-0.015em] text-balance text-[var(--foreground)]">Forgot password?</div>
         <p className="mb-5 text-[13px] text-[var(--muted)]">
           Enter your email and we&apos;ll send you a link to reset your password.
         </p>

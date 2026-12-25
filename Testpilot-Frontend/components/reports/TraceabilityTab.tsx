@@ -179,7 +179,7 @@ export function TraceabilityTab({
       {loading ? (
         <LoadingBlock label="Loading matrix…" />
       ) : (
-        <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div className="overflow-hidden shadow-card rounded-[8px] bg-[var(--card)]">
           <div className="overflow-x-auto">
             <table className="border-collapse" style={{ minWidth: "100%", tableLayout: "fixed", width: Object.values(widths).reduce((a, b) => a + b, 0) }}>
               <colgroup>

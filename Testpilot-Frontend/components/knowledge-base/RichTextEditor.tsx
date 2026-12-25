@@ -152,7 +152,7 @@ export default function RichTextEditor({
   };
 
   return (
-    <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)]">
+    <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)]">
       {editable && (
         <div className="flex flex-wrap items-center gap-0.5 border-b border-[var(--border)] p-1.5">
           <ToolbarButton title="Paragraph" onClick={() => editor.chain().focus().setParagraph().run()} active={editor.isActive("paragraph")}>

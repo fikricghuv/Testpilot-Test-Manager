@@ -111,7 +111,7 @@ export default function QaOperationsTab() {
     <div className="space-y-5">
       <form
         onSubmit={handleSave}
-        className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-5"
+        className="shadow-card rounded-[8px] bg-[var(--card)] p-5 space-y-5"
       >
         <div className="border-b border-[var(--border)] pb-3">
           <h2 className="text-base font-semibold text-[var(--foreground)]">QA Operations</h2>
@@ -169,7 +169,7 @@ export default function QaOperationsTab() {
         </div>
       </form>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 shadow-card rounded-[8px] bg-[var(--card)] p-5">
         <div>
           <h3 className="text-sm font-semibold text-[var(--foreground)]">Backup Konfigurasi Workspace</h3>
           <p className="mt-0.5 text-xs text-[var(--muted)]">

@@ -140,15 +140,12 @@ function AnimatedNumber({
   value: number;
   duration?: number;
 }) {
-  const [display, setDisplay] = useState<number>(() =>
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? value : 0
-  );
+  const prefersReducedMotion =
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [display, setDisplay] = useState<number>(() => (prefersReducedMotion ? value : 0));
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setDisplay(value);
-      return;
-    }
+    if (prefersReducedMotion) return;
     let rafId = 0;
     const start = performance.now();
     const from = 0;
@@ -164,9 +161,9 @@ function AnimatedNumber({
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [value, duration]);
+  }, [value, duration, prefersReducedMotion]);
 
-  return <>{formatNumber(display)}</>;
+  return <>{formatNumber(prefersReducedMotion ? value : display)}</>;
 }
 
 export default function DashboardPage() {
@@ -290,7 +287,7 @@ export default function DashboardPage() {
       )}
     >
       {/* 1. QA Health & Execution Strip */}
-      <section className="animate-enter rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 space-y-5">
+      <section data-slot="card" className="animate-enter shadow-card rounded-[8px] bg-[var(--card)] p-5 space-y-5">
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 sm:divide-x sm:divide-[var(--border-subtle)]">
           <div className="sm:pr-4">
             <div className="text-[11px] font-medium text-[var(--muted)]">Pass Rate Eksekusi</div>
@@ -399,7 +396,7 @@ export default function DashboardPage() {
         style={{ animationDelay: "50ms" }}
       >
         {/* Pending Signatures Queue */}
-        <div className="flex flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] lg:col-span-5">
+        <div data-slot="card" className="shadow-card flex flex-col rounded-[8px] bg-[var(--card)] lg:col-span-5">
           <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
             <div className="flex items-center gap-2">
               <IconSignature size={16} stroke={1.75} className="text-[var(--muted)]" />
@@ -446,7 +443,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Weekly POD Pulse */}
-        <div className="flex flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] lg:col-span-7">
+        <div data-slot="card" className="shadow-card flex flex-col rounded-[8px] bg-[var(--card)] lg:col-span-7">
           <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
             <div>
               <h2 className="text-sm font-semibold text-[var(--foreground)]">Pulse Mingguan per POD</h2>
@@ -512,7 +509,8 @@ export default function DashboardPage() {
       {/* 3. Project Release Pipeline */}
       {projectOverviews.length > 0 && (
         <section
-          className="animate-enter rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden"
+          data-slot="card"
+          className="animate-enter shadow-card rounded-[8px] bg-[var(--card)] overflow-hidden"
           style={{ animationDelay: "100ms" }}
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-secondary)] px-4 py-3">

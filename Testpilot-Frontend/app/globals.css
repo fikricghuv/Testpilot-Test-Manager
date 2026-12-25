@@ -1,29 +1,67 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* ── TestPilot Zinc & Telemetry Scale (ai-agentic-testing) ── */
-  --denim: #0f172a;
-  --denim-400: #1e293b;
-  --denim-200: #334155;
-  --denim-50: #f1f5f9;
-  --raisin: #09090b;
+  /* ── Vega Tactile Design System (shadcn/ui restyle) ── */
+  /* Neutral 12-step grey scale (Radix gray / Vega ink-1..ink-12) */
+  --denim: #202020;
+  --denim-400: #3a3a3a;
+  --denim-200: #646464;
+  --denim-50: #f0f0f0;
+  --raisin: #202020;
 
-  /* CTA accent — crisp high-contrast dark ink on light */
-  --cta-primary: #0f172a;
-  --cta-hover: #1e293b;
-  --cta-soft: #f1f5f9;
+  /* CTA accent — single crisp dark primary action on light */
+  --cta-primary: #202020;
+  --cta-hover: #313131;
+  --cta-soft: #f0f0f0;
 
-  /* Primary interactive color */
-  --primary: #0f172a;
-  --brand-primary: #0f172a;
-  --accent-light: #0f172a;
-  --brand-hover: #1e293b;
-  --brand-pressed: #020617;
-  --brand-soft: #f1f5f9;
+  /* Primary interactive color (mapped to Vega ink-12) */
+  --primary: #202020;
+  --primary-foreground: #fcfcfc;
+  --brand-primary: #202020;
+  --accent-light: #202020;
+  --brand-hover: #313131;
+  --brand-pressed: #111111;
+  --brand-soft: #f0f0f0;
   --brand-surface: #ffffff;
-  --brand-border: #e2e8f0;
+  --brand-border: #d9d9d9;
+
+  /* Vega semantic roles */
+  --card: #ffffff;
+  --card-foreground: #202020;
+  --popover: #ffffff;
+  --popover-foreground: #202020;
+  --secondary: #ffffff;
+  --secondary-foreground: #202020;
+  /* Note: --muted is kept as muted TEXT color for legacy text-[var(--muted)] callers;
+     Tailwind bg-muted reads --muted-surface (#f0f0f0 light / #222222 dark). */
+  --muted-surface: #f0f0f0;
+  --muted-foreground: #646464;
+  --accent: rgb(32 32 32 / 0.05);
+  --accent-foreground: #202020;
+  --destructive: #ce2c31;
+  --input: #f0f0f0;
+  --ring: #838383;
+  --radius: 0.5rem;
+
+  /* Vega sidebar tokens */
+  --sidebar: #f9f9f9;
+  --sidebar-foreground: #202020;
+  --sidebar-primary: #202020;
+  --sidebar-primary-foreground: #fcfcfc;
+  --sidebar-accent: rgb(32 32 32 / 0.05);
+  --sidebar-accent-foreground: #202020;
+  --sidebar-border: #d9d9d9;
+  --sidebar-ring: #838383;
+
+  /* Vega chart palette (data series only) */
+  --chart-1: oklch(0.809 0.105 251.813);
+  --chart-2: oklch(0.623 0.214 259.815);
+  --chart-3: oklch(0.546 0.245 262.881);
+  --chart-4: oklch(0.488 0.243 264.376);
+  --chart-5: oklch(0.424 0.199 265.638);
 
   /* Signature TestPilot Yellow/Amber accent — high-value highlights (WCAG AA on light & dark) */
   --yellow: #b45309;
@@ -31,52 +69,52 @@
   --brand-highlight-foreground: #ffffff;
   --brand-highlight-soft: #fef3c7;
 
-  /* AI Accent tokens — refined neutral ink with amber highlight */
-  --ai-primary: #0f172a;
-  --ai-hover: #1e293b;
-  --ai-pressed: #020617;
-  --ai-soft: #f1f5f9;
-  --ai-surface: #f8fafc;
-  --ai-border: #e2e8f0;
+  /* AI Accent tokens — refined neutral ink */
+  --ai-primary: #202020;
+  --ai-hover: #313131;
+  --ai-pressed: #111111;
+  --ai-soft: #f0f0f0;
+  --ai-surface: #f9f9f9;
+  --ai-border: #d9d9d9;
 
-  /* ── Neutral ink scale (Zinc / Slate) ───────────────────────────── */
-  --ink-900: #09090b;
-  --ink-800: #0f172a;
-  --ink-600: #334155;
-  --ink-400: #64748b;
-  --ink-300: #64748b;
-  --ink-200: #e2e8f0;
-  --ink-100: #f1f5f9;
-  --ink-50: #f8fafc;
+  /* ── Neutral ink scale (Vega grey ladder) ───────────────────────── */
+  --ink-900: #202020;
+  --ink-800: #202020;
+  --ink-600: #404040;
+  --ink-400: #646464;
+  --ink-300: #646464;
+  --ink-200: #d9d9d9;
+  --ink-100: #f0f0f0;
+  --ink-50: #f9f9f9;
 
-  /* ── Surfaces — TestPilot Zinc Light ────────────────────────────── */
-  --background: #f8fafc;
-  --app-shell: #f8fafc;
+  /* ── Surfaces — Vega Soft Grey Ground & White Raised Cards ──────── */
+  --background: #f9f9f9;
+  --app-shell: #f9f9f9;
   --surface: #ffffff;
-  --surface-secondary: #f1f5f9;
-  --surface-tertiary: #e2e8f0;
+  --surface-secondary: #f0f0f0;
+  --surface-tertiary: #e8e8e8;
   --surface-overlay: #ffffff;
   --glass-surface: #ffffff;
   --glass-surface-strong: #ffffff;
-  --glass-surface-muted: #f1f5f9;
-  --glass-border: #e2e8f0;
+  --glass-surface-muted: #f0f0f0;
+  --glass-border: #d9d9d9;
   --glass-highlight: rgba(255, 255, 255, 0.95);
-  --glass-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.05);
-  --glass-ring: rgba(15, 23, 42, 0.12);
-  --shell-gradient: #f8fafc;
+  --glass-shadow: 0 1px 2px 0 rgb(32 32 32 / 0.08);
+  --glass-ring: rgb(32 32 32 / 0.08);
+  --shell-gradient: #f9f9f9;
 
   /* ── Toast chip ─────────────────────────────────────────────────── */
-  --toast-surface: #0f172a;
-  --toast-foreground: #f8fafc;
+  --toast-surface: #202020;
+  --toast-foreground: #fcfcfc;
 
   /* ── Foreground / text ───────────────────────────────────────────── */
-  --foreground: #09090b;
-  --muted: #475569;
-  --muted-soft: #475569;
-  --border: #e2e8f0;
-  --border-subtle: #f1f5f9;
-  --border-strong: #cbd5e1;
-  --overlay-backdrop: rgba(15, 23, 42, 0.45);
+  --foreground: #202020;
+  --muted: #646464;
+  --muted-soft: #646464;
+  --border: #d9d9d9;
+  --border-subtle: #e8e8e8;
+  --border-strong: #cecece;
+  --overlay-backdrop: rgb(0 0 0 / 0.30);
 
   /* ── Semantic status colors (High-Density Telemetry Standard) ────── */
   /* Pass */
@@ -147,9 +185,9 @@
   --confidence-low-soft: #fef2f2;
   --confidence-low-border: #fecaca;
 
-  /* ── Shadows & radius ────────────────────────────────────────────── */
-  --shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
-  --shadow-elevated: 0 4px 16px rgba(15, 23, 42, 0.08);
+  /* ── Shadows & radius (Vega Tactile Standard) ───────────────────── */
+  --shadow-card: 0 0 0 1px rgb(32 32 32 / 0.07), 0 1px 2px 0 rgb(32 32 32 / 0.12), 0 3px 4px -2px rgb(32 32 32 / 0.08);
+  --shadow-elevated: 0 0 0 1px rgb(32 32 32 / 0.08), 0 1px 2px 0 rgb(32 32 32 / 0.12), 0 4px 8px -4px rgb(32 32 32 / 0.16);
   --radius-card: 8px;
   --radius-control: 6px;
   --content-max: 1560px;
@@ -182,70 +220,100 @@
   --scrollbar-thumb-hover: rgba(250, 250, 250, 0.45);
   --scrollbar-thumb-active: rgba(250, 250, 250, 0.65);
 
-  /* ── TestPilot Zinc Dark Theme ── */
-  --denim: #fafafa;
-  --denim-400: #e4e4e7;
-  --denim-200: #a1a1aa;
-  --denim-50: #27272a;
-  --raisin: #09090b;
+  /* ── Vega Tactile Dark Theme ── */
+  --denim: #eeeeee;
+  --denim-400: #b4b4b4;
+  --denim-200: #7b7b7b;
+  --denim-50: #222222;
+  --raisin: #080808;
 
-  --cta-primary: #fafafa;
-  --cta-hover: #e4e4e7;
-  --cta-soft: #27272a;
+  --cta-primary: #eeeeee;
+  --cta-hover: #ffffff;
+  --cta-soft: #222222;
 
-  --primary: #fafafa;
-  --brand-primary: #fafafa;
-  --accent-light: #fafafa;
-  --brand-hover: #e4e4e7;
-  --brand-pressed: #d4d4d8;
-  --brand-soft: #27272a;
-  --brand-surface: #09090b;
-  --brand-border: #27272a;
+  --primary: #eeeeee;
+  --primary-foreground: #111111;
+  --brand-primary: #eeeeee;
+  --accent-light: #eeeeee;
+  --brand-hover: #ffffff;
+  --brand-pressed: #d9d9d9;
+  --brand-soft: #222222;
+  --brand-surface: #191919;
+  --brand-border: #313131;
+
+  /* Vega semantic roles (dark) */
+  --card: #191919;
+  --card-foreground: #eeeeee;
+  --popover: #191919;
+  --popover-foreground: #eeeeee;
+  --secondary: #222222;
+  --secondary-foreground: #eeeeee;
+  --muted-surface: #222222;
+  --muted-foreground: #b4b4b4;
+  --accent: rgb(238 238 238 / 0.06);
+  --accent-foreground: #eeeeee;
+  --destructive: #ff9592;
+  --input: #222222;
+  --ring: #7b7b7b;
+
+  /* Vega sidebar tokens (dark) */
+  --sidebar: #111111;
+  --sidebar-foreground: #eeeeee;
+  --sidebar-primary: #eeeeee;
+  --sidebar-primary-foreground: #111111;
+  --sidebar-accent: rgb(238 238 238 / 0.06);
+  --sidebar-accent-foreground: #eeeeee;
+  --sidebar-border: #313131;
+  --sidebar-ring: #7b7b7b;
 
   /* Signature TestPilot Yellow/Amber accent in Dark */
   --yellow: #f59e0b;
   --brand-highlight: #f59e0b;
+  --brand-highlight-foreground: #111111;
   --brand-highlight-soft: #451a03;
 
-  --ai-primary: #fafafa;
-  --ai-hover: #e4e4e7;
-  --ai-pressed: #d4d4d8;
-  --ai-soft: #27272a;
-  --ai-surface: #18181b;
-  --ai-border: #27272a;
+  --ai-primary: #eeeeee;
+  --ai-hover: #ffffff;
+  --ai-pressed: #d9d9d9;
+  --ai-soft: #222222;
+  --ai-surface: #191919;
+  --ai-border: #313131;
 
   /* Ink scale dark overrides */
-  --ink-900: #fafafa;
-  --ink-800: #fafafa;
-  --ink-600: #e4e4e7;
-  --ink-400: #a1a1aa;
-  --ink-300: #9ca3af;
-  --ink-200: #27272a;
-  --ink-100: #18181b;
-  --ink-50: #09090b;
+  --ink-900: #eeeeee;
+  --ink-800: #eeeeee;
+  --ink-600: #d9d9d9;
+  --ink-400: #b4b4b4;
+  --ink-300: #8e8e8e;
+  --ink-200: #313131;
+  --ink-100: #222222;
+  --ink-50: #111111;
 
-  --background: #09090b;
-  --app-shell: #09090b;
-  --surface: #09090b;
-  --surface-secondary: #18181b;
-  --surface-tertiary: #27272a;
-  --surface-overlay: #09090b;
-  --glass-surface: #09090b;
-  --glass-surface-strong: #09090b;
-  --glass-surface-muted: #18181b;
-  --glass-border: #27272a;
+  --background: #080808;
+  --app-shell: #080808;
+  --surface: #191919;
+  --surface-secondary: #222222;
+  --surface-tertiary: #2a2a2a;
+  --surface-overlay: #191919;
+  --glass-surface: #191919;
+  --glass-surface-strong: #191919;
+  --glass-surface-muted: #222222;
+  --glass-border: #313131;
   --glass-highlight: rgba(255, 255, 255, 0.05);
-  --glass-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-  --glass-ring: rgba(250, 250, 250, 0.18);
-  --shell-gradient: #09090b;
+  --glass-shadow: 0 0 0 0.5px #3a3a3a, 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --glass-ring: rgb(255 255 255 / 0.14);
+  --shell-gradient: #080808;
 
-  --foreground: #fafafa;
-  --muted: #a1a1aa;
-  --muted-soft: #a1a1aa;
-  --border: #27272a;
-  --border-subtle: #18181b;
-  --border-strong: #3f3f46;
-  --overlay-backdrop: rgba(0, 0, 0, 0.70);
+  --toast-surface: #191919;
+  --toast-foreground: #eeeeee;
+
+  --foreground: #eeeeee;
+  --muted: #b4b4b4;
+  --muted-soft: #b4b4b4;
+  --border: #313131;
+  --border-subtle: #222222;
+  --border-strong: #484848;
+  --overlay-backdrop: rgb(0 0 0 / 0.80);
 
   /* Status colors — Dark Telemetry */
   --status-pass-text: #4ade80;
@@ -306,8 +374,25 @@
   --confidence-low-soft: #450a0a;
   --confidence-low-border: #991b1b;
 
-  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
-  --shadow-elevated: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 0 0 0.5px #3a3a3a, 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 3px 4px -2px rgb(0 0 0 / 0.4);
+  --shadow-elevated: 0 0 0 0.5px #484848, 0 1px 2px 0 rgb(0 0 0 / 0.5), 0 4px 8px -4px rgb(0 0 0 / 0.5);
+}
+
+/*
+ * Vega dark step-shift: controls inside a raised surface sit two steps above it,
+ * so buttons, wells, and inputs remain visibly raised in dark mode.
+ */
+.dark
+  :is(
+    [data-slot="card"],
+    [data-slot="table-container"],
+    [data-slot$="-content"],
+    [data-slot$="-popup"],
+    .testpilot-card
+  ) {
+  --secondary: #2a2a2a;
+  --muted-surface: #2a2a2a;
+  --input: #2a2a2a;
 }
 
 @keyframes enterSlideUp {
@@ -600,8 +685,236 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted-surface);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) + 6px);
+  --font-heading: var(--font-sans);
   --font-sans: var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+/* ── Vega Tactile Shadow & Surface Utilities ───────────────────────── */
+@utility shadow-button {
+  --tw-shadow: 0 1px 2px 0 rgb(32 32 32 / 0.12), 0 0 0 1px rgb(32 32 32 / 0.08);
+  box-shadow:
+    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+
+  @variant dark {
+    --tw-shadow:
+      0 0 0 0.5px color-mix(in oklab, var(--secondary) 88%, white),
+      0 1px 2px 0 rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility shadow-primary {
+  --tw-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.12),
+    0 1px 2px 0 rgb(32 32 32 / 0.16);
+  box-shadow:
+    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+
+  @variant dark {
+    --tw-shadow: 0 0 0 0.5px var(--primary), 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility shadow-badge {
+  --tw-shadow:
+    0 1px 2px 0 color-mix(in srgb, currentColor 16%, transparent),
+    0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow:
+    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+
+  @variant dark {
+    --tw-shadow:
+      0 0 0 0.5px color-mix(in srgb, currentColor 34%, #000),
+      0 1px 2px 0 rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility shadow-card {
+  --tw-shadow:
+    0 0 0 1px rgb(32 32 32 / 0.07), 0 1px 2px 0 rgb(32 32 32 / 0.12),
+    0 3px 4px -2px rgb(32 32 32 / 0.08);
+  box-shadow:
+    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+
+  @variant dark {
+    --tw-shadow:
+      0 0 0 0.5px #3a3a3a, 0 1px 2px 0 rgb(0 0 0 / 0.5),
+      0 3px 4px -2px rgb(0 0 0 / 0.4);
+  }
+}
+
+@utility shadow-table {
+  --tw-shadow: 0 1px 2px 0 rgb(32 32 32 / 0.12);
+  box-shadow:
+    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+
+  @variant dark {
+    --tw-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility shadow-menu {
+  --tw-shadow:
+    0 0 0 1px rgb(32 32 32 / 0.08), 0 1px 2px 0 rgb(32 32 32 / 0.12),
+    0 4px 8px -4px rgb(32 32 32 / 0.16);
+  box-shadow:
+    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+
+  @variant dark {
+    --tw-shadow:
+      0 0 0 0.5px #484848, 0 1px 2px 0 rgb(0 0 0 / 0.5),
+      0 4px 8px -4px rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility shadow-modal {
+  --tw-shadow:
+    0 0 0 1px rgb(32 32 32 / 0.07), 0 1px 2px 0 rgb(32 32 32 / 0.14),
+    0 6px 8px -4px rgb(32 32 32 / 0.14);
+  box-shadow:
+    var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow);
+
+  @variant dark {
+    --tw-shadow:
+      0 0 0 0.5px #484848, 0 1px 2px 0 rgb(0 0 0 / 0.5),
+      0 6px 8px -4px rgb(0 0 0 / 0.5);
+  }
+}
+
+@utility field-surface {
+  background-color: var(--card);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 1px -1px rgb(0 0 0 / 0.1),
+    0 1px 2px 0 rgb(0 0 0 / 0.05);
+  transition-property: box-shadow, background-color, color;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-out);
+
+  &:hover {
+    box-shadow:
+      0 0 0 0.5px rgb(0 0 0 / 0.13), 0 1px 1px -1px rgb(0 0 0 / 0.12),
+      0 1px 2px 0 rgb(0 0 0 / 0.06);
+  }
+  &:is(:focus, [data-open], :focus-within) {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 0.28), 0 1px 2px 0 rgb(0 0 0 / 0.06);
+  }
+  &:is([aria-invalid="true"]) {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--destructive) 55%, transparent),
+      0 1px 2px 0 rgb(0 0 0 / 0.05);
+  }
+  &:is([aria-invalid="true"]):is(:focus, :focus-within) {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--destructive) 80%, transparent),
+      0 1px 2px 0 rgb(0 0 0 / 0.05);
+  }
+  &:is(:disabled, [data-disabled]) {
+    background-color: rgb(0 0 0 / 0.02);
+    box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.06);
+  }
+
+  @variant dark {
+    box-shadow:
+      0 0 0 0.5px rgb(255 255 255 / 0.14), 0 1px 2px 0 rgb(0 0 0 / 0.4);
+
+    &:hover {
+      box-shadow:
+        0 0 0 0.5px rgb(255 255 255 / 0.2),
+        0 1px 2px 0 rgb(0 0 0 / 0.4);
+    }
+    &:is(:focus, [data-open], :focus-within) {
+      box-shadow:
+        0 0 0 1px rgb(255 255 255 / 0.3), 0 1px 2px 0 rgb(0 0 0 / 0.4);
+    }
+    &:is([aria-invalid="true"]) {
+      box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--destructive) 50%, transparent),
+        0 1px 2px 0 rgb(0 0 0 / 0.4);
+    }
+    &:is(:disabled, [data-disabled]) {
+      background-color: rgb(255 255 255 / 0.03);
+      box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12);
+    }
+  }
+}
+
+@utility link-underline {
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.2em;
+  text-decoration-skip-ink: auto;
+  text-decoration-color: color-mix(in oklab, currentColor 35%, transparent);
+  transition-property: color, text-decoration-color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+@utility hit-area {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      translate: -50% -50%;
+    }
+  }
 }
 
 body {
@@ -609,16 +922,18 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   font-feature-settings: "cv11", "ss01";
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  line-height: 1.6;
+  line-height: 1.55;
   letter-spacing: 0;
   color-scheme: light;
 }
 
 html {
   background: var(--shell-gradient);
+  font-synthesis: none;
 }
 
 .dark body {
@@ -674,7 +989,7 @@ button[class~="bg-[var(--ai-primary)]"] {
 .dark button[class*="bg-[var(--ai-primary)]"],
 .dark button[class*="bg-[var(--denim)]"],
 .dark span[class*="bg-[var(--brand-primary)]"] {
-  color: #09090b !important;
+  color: #111111 !important;
 }
 
 a[class*="bg-[var(--surface)]"],
@@ -844,11 +1159,11 @@ button[class*="bg-[var(--surface-tertiary)]"] {
 }
 
 .testpilot-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: var(--card);
+  border: 0;
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
-  transition: border-color var(--motion-fast) var(--ease-out-quad), background-color var(--motion-fast) var(--ease-out-quad);
+  transition: background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 
 /*
@@ -856,13 +1171,12 @@ button[class*="bg-[var(--surface-tertiary)]"] {
  */
 a.group:hover > .testpilot-card {
   background: var(--surface-secondary);
-  border-color: var(--border-strong);
   box-shadow: var(--shadow-elevated);
 }
 
 .testpilot-card-elevated {
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
+  background: var(--card);
+  border: 0;
   box-shadow: var(--shadow-elevated);
   border-radius: var(--radius-card);
 }
@@ -914,8 +1228,8 @@ a.group:hover > .testpilot-card {
 }
 
 .testpilot-sidebar {
-  background: var(--surface);
-  border-color: var(--border);
+  background: var(--sidebar);
+  border-color: var(--sidebar-border);
   box-shadow: none;
   width: var(--sidebar-width);
   transition: width 200ms cubic-bezier(0.23, 1, 0.32, 1);
@@ -1034,8 +1348,12 @@ a.group:hover > .testpilot-card {
 }
 
 .sb-section-body-inner {
-  overflow: hidden;
+  overflow: visible;
   min-height: 0;
+}
+
+.sb-section-body[data-open="false"] .sb-section-body-inner {
+  overflow: hidden;
 }
 
 /* When the main sidebar is collapsed to the 48px icon rail, keep all icons reachable. */
@@ -1087,7 +1405,7 @@ a.group:hover > .testpilot-card {
   padding-inline: var(--sb-inset);
   padding-block: 0;
   border-radius: var(--sb-radius);
-  overflow: hidden;
+  overflow: visible;
   white-space: nowrap;
 }
 
@@ -1114,26 +1432,28 @@ a.group:hover > .testpilot-card {
 }
 
 .testpilot-nav-item-idle {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .testpilot-nav-item-idle:hover {
-  background: var(--surface-secondary);
-  color: var(--foreground);
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
 }
 
 .testpilot-nav-item-active {
-  background: var(--surface-secondary);
-  border-color: var(--border);
+  background: var(--card);
+  border-color: transparent;
+  box-shadow: 0 1px 2px 0 rgb(32 32 32 / 0.12), 0 0 0 1px rgb(32 32 32 / 0.08);
   color: var(--foreground);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .dark .testpilot-nav-item-active {
-  background: var(--surface-secondary);
-  border-color: var(--border);
+  background: var(--secondary);
+  border-color: transparent;
+  box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--secondary) 88%, white), 0 1px 2px 0 rgb(0 0 0 / 0.5);
   color: var(--foreground);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .testpilot-ai-accent {
@@ -1649,17 +1969,58 @@ button:disabled,
    outright and fails the production build. It's injected at runtime instead, next to the
    CSS.highlights call that needs it — see ensureFlashHighlightStyle in that page. */
 
-/* Keep all remaining raw native <select> elements cleanly spaced away from the right border. */
+/* Vega tactile defaults for remaining raw native form controls. */
 select {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 2rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  border-color: transparent;
+  background-color: var(--card);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.08),
+    0 1px 1px -1px rgb(0 0 0 / 0.1),
+    0 1px 2px 0 rgb(0 0 0 / 0.05);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23646464' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.65rem center;
   background-size: 14px 14px;
+  transition: box-shadow 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+
+select:hover {
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.14),
+    0 1px 1px -1px rgb(0 0 0 / 0.12),
+    0 1px 2px 0 rgb(0 0 0 / 0.06);
+}
+
+select:focus {
+  outline: none;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.28),
+    0 1px 2px 0 rgb(0 0 0 / 0.06);
 }
 
 .dark select {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.14),
+    0 1px 2px 0 rgb(0 0 0 / 0.4);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23b4b4b4' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.dark select:hover {
+  box-shadow:
+    0 0 0 0.5px rgb(255 255 255 / 0.22),
+    0 1px 2px 0 rgb(0 0 0 / 0.4);
+}
+
+.dark select:focus {
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.32),
+    0 1px 2px 0 rgb(0 0 0 / 0.4);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary);
 }

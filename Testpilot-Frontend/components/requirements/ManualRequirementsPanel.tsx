@@ -376,11 +376,11 @@ const ManualRequirementsPanel = forwardRef<
           </div>
         </div>
       ) : filteredItems.length === 0 ? (
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--muted)]">
+        <div data-slot="card" className="shadow-card rounded-[8px] bg-[var(--card)] p-8 text-center text-[13px] text-[var(--muted-foreground)]">
           No requirements match your current search or filter.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <div data-slot="card" className="shadow-card overflow-x-auto rounded-[8px] bg-[var(--card)]">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-[var(--border)] bg-[var(--surface-secondary)] text-[11px] font-semibold uppercase tracking-wide text-[var(--muted-soft)]">

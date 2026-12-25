@@ -94,7 +94,7 @@ function VerifyOtpForm() {
         <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[rgba(123,110,224,.3)] bg-[rgba(123,110,224,.15)]">
           <IconMailOpened size={26} stroke={1.5} className="text-[var(--accent-light)]" />
         </div>
-        <div className="mb-2 text-[20px] font-bold tracking-tight text-[var(--foreground)]">Check your email</div>
+        <div className="mb-2 text-[20px] font-medium tracking-[-0.015em] text-balance text-[var(--foreground)]">Check your email</div>
         <p className="mb-7 text-[13px] leading-relaxed text-[var(--muted)]">
           We sent a login code to
           <br />

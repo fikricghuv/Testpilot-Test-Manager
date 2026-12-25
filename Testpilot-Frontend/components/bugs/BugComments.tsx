@@ -600,7 +600,8 @@ export default function BugComments({
               <li
                 key={root.id}
                 data-testid="bug-comment"
-                className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5"
+                data-slot="card"
+                className="shadow-card rounded-[8px] bg-[var(--card)] px-4 py-3.5"
               >
                 {renderComment(root)}
                 {(replies.length > 0 || replyingTo === root.id) && (

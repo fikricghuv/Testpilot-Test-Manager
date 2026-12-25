@@ -277,7 +277,7 @@ export default function ExecutionDetailPage() {
 
       <main className="w-full px-6 py-8">
         <div className="flex items-center gap-3 mb-6">
-          <h1 className="text-xl font-bold text-[var(--foreground)]">
+          <h1 className="text-[20px] font-medium tracking-[-0.01em] text-balance text-[var(--foreground)]">
             {executionTitle(execution)}
           </h1>
           <StatusChip tone={statusToTone(status)}>{status}</StatusChip>
@@ -287,7 +287,7 @@ export default function ExecutionDetailPage() {
           <p className="text-xs text-[var(--muted-soft)] font-mono mb-4">{execution.externalId}</p>
         )}
 
-        <section className="mb-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5">
+        <section data-slot="card" className="shadow-card mb-6 rounded-[8px] bg-[var(--card)] p-5">
           <h2 className="mb-3 text-sm font-semibold text-[var(--foreground)]">Test case details</h2>
           <div className="space-y-4 text-sm">
             {execution.description && (

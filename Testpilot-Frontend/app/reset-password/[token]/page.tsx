@@ -76,7 +76,7 @@ export default function ResetPasswordPage() {
           <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-[rgba(123,110,224,.3)] bg-[rgba(123,110,224,.15)]">
             <IconCircleCheck size={26} stroke={1.5} className="text-[var(--brand-primary)]" />
           </div>
-          <div className="mb-2 text-[20px] font-bold tracking-tight text-[var(--foreground)]">Password reset</div>
+          <div className="mb-2 text-[20px] font-medium tracking-[-0.015em] text-balance text-[var(--foreground)]">Password reset</div>
           <p className="mb-7 text-[13px] leading-relaxed text-[var(--muted)]">
             Your password has been updated and you have been signed out of every device. Sign in again with your new password.
           </p>
@@ -101,7 +101,7 @@ export default function ResetPasswordPage() {
     return (
       <AuthSplitShell>
         <div className="auth-fade-slide text-center">
-          <div className="mb-2 text-[20px] font-bold tracking-tight text-[var(--foreground)]">Link expired</div>
+          <div className="mb-2 text-[20px] font-medium tracking-[-0.015em] text-balance text-[var(--foreground)]">Link expired</div>
           <p className="mb-7 text-[13px] leading-relaxed text-[var(--muted)]">
             This password reset link is invalid or has expired. Request a new one to continue.
           </p>
@@ -116,7 +116,7 @@ export default function ResetPasswordPage() {
   return (
     <AuthSplitShell>
       <div className="auth-fade-slide">
-        <div className="mb-1 text-[22px] font-bold tracking-tight text-[var(--foreground)]">Set a new password</div>
+        <div className="mb-1 text-[22px] font-medium tracking-[-0.015em] text-balance text-[var(--foreground)]">Set a new password</div>
         <p className="mb-5 text-[13px] text-[var(--muted)]">Choose a new password for your account.</p>
         <ResetImpactNotice className="mb-6" />
 
